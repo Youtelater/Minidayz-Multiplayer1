@@ -155,9 +155,12 @@ renderer = text("source/engine.cpp")
 floor = text("tools/stage1/build_ground_floor.py")
 ui_builder = text("tools/stage2/build_inventory_ui_art.py")
 makefile = text("Makefile")
-require("start_new_game()" in game and
-        'begin_source_generation(world_seed_, "Map", world_level_, 0, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, !legacy_start_order_, !legacy_category3_events_, !legacy_category5_events_, !legacy_category46_events_, !legacy_category7_events_, !legacy_exact_crash_selection_, !legacy_active_location_events_)' in game and
-        'world_level_ = 0;' in game and
+start_game = game.partition("void start_new_game() noexcept {")[2].partition(
+    "bool place_new_player_on_generated_map")[0]
+require("world_level_ = 0;" in start_game and
+        "begin_world_generation();" in start_game and
+        re.search(r'loading_world_\s*=\s*world_\.begin_source_generation\('
+                  r'world_seed_,\s*"Map",\s*world_level_,\s*0,', game) and
         "advance_source_generation()" in game and
         "generation_complete()" in game,
         "New Game starts staged source Map generation before gameplay")
