@@ -2,6 +2,8 @@
 
 #include "minidayz/player.hpp"
 #include "minidayz/generated/item_medical_catalog.hpp"
+#include "minidayz/source_consume_rules.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -27,10 +29,25 @@ public:
     static constexpr float kOriginalScoutHandbookSeconds = 10.0f;
     static constexpr float kOriginalNewspaperSeconds = 5.0f;
     using ExperienceGrant = bool (*)(void* user, std::uint32_t amount) noexcept;
+    using ConsumeComplete = bool (*)(void* user, std::uint16_t id,
+                                      bool secondary) noexcept;
 
     bool busy() const noexcept { return pending_.pending_medical_item_id != 0; }
     float remaining() const noexcept { return pending_.seconds_remaining; }
     ItemUseRuntimeSnapshot snapshot() const noexcept { return pending_; }
+    const SourceConsumeRule* consuming() const noexcept {
+        return source_consume_rule(pending_.pending_medical_item_id);
+    }
+    float consume_elapsed() const noexcept {
+        const auto* row=consuming();
+        return row?std::max(0.0f,row->seconds-remaining()):0.0f;
+    }
+    bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
+        const auto* row=source_consume_rule(id,secondary);
+        if(busy() || !row)return false;
+        pending_={id,row->seconds};
+        return true;
+    }
 
     static const SourceMedicalRule* medical_rule(std::uint16_t item_id) noexcept {
         for (const auto& rule : kSourceMedicalRules)
@@ -81,11 +98,22 @@ public:
 
     void update(float seconds, PlayerSystem& player,
                 ExperienceGrant award_experience = nullptr,
-                void* experience_context = nullptr) noexcept {
+                void* experience_context = nullptr,
+                ConsumeComplete complete_consume=nullptr,
+                void* consume_context=nullptr) noexcept {
         if (!busy() || !std::isfinite(seconds) || seconds <= 0.0f)
             return;
         if (seconds < pending_.seconds_remaining) {
             pending_.seconds_remaining -= seconds;
+            return;
+        }
+        if(const auto* row=consuming()){
+            if(!complete_consume ||
+               !complete_consume(consume_context,row->item_id,row->secondary)){
+                pending_.seconds_remaining=0.001f;
+                return;
+            }
+            pending_={};
             return;
         }
         float reading_seconds = 0.0f;
@@ -124,7 +152,9 @@ public:
                     : medical_rule(saved.pending_medical_item_id)
                         ? static_cast<float>(
                             medical_rule(saved.pending_medical_item_id)->cooldown_seconds)
-                        : 0.0f;
+                        : source_consume_rule(saved.pending_medical_item_id)
+                            ? source_consume_rule(saved.pending_medical_item_id)->seconds
+                            : 0.0f;
             if (max_seconds == 0.0f || saved.seconds_remaining <= 0.0f ||
                 saved.seconds_remaining > max_seconds)
                 return false;

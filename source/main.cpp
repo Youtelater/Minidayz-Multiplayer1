@@ -293,11 +293,30 @@ public:
             perks_.item_use_flags(),&item_use_runtime_);
         // Game_events item_activate(63) is the original Edrink boost;
         // a failed item activation must never create a free speed buff.
-        if(source_energy_drink_.on_successful_item_use(
-                item_id,secondary,used))
-            stage2_audio_.play_original_world_sound(
-                minidayz::OriginalWorldSound::drinkSoda0);
+        if(used){
+            using minidayz::items::SourceConsumeSound;
+            if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
+                const auto cue=row->sound==SourceConsumeSound::drink
+                    ?minidayz::OriginalWorldSound::drinkSoda0
+                    :row->sound==SourceConsumeSound::crunchy
+                        ?minidayz::OriginalWorldSound::eatingCrunchy0
+                        :minidayz::OriginalWorldSound::eatingSoft0;
+                stage2_audio_.play_original_world_sound(cue);
+            }
+        }
         return used;
+    }
+
+    static bool complete_source_consumption(void* context,std::uint16_t id,
+                                              bool secondary) noexcept {
+        auto* scene=static_cast<WorldPreviewScene*>(context);
+        if(!scene)return false;
+        if(!scene->player_.state().alive)return true;
+        if(!minidayz::items::apply_source_item_use_effect(id,secondary,
+               scene->player_,scene->preview_rules_,scene->perks_.item_use_flags()))
+            return false;
+        (void)scene->source_energy_drink_.on_successful_item_use(id,secondary,true);
+        return true;
     }
 
     bool write_survivor_save(const minidayz::WorldSystem& world,
@@ -1498,7 +1517,8 @@ public:
             !source_pump_pending_.runtime_uid)
             chop_facing_tree();
         update_source_automatic_doors();
-        if(source_bed_build_.active || source_pump_pending_.runtime_uid)movement={};
+        if(source_bed_build_.active || source_pump_pending_.runtime_uid ||
+           item_use_runtime_.consuming())movement={};
         // Source PlayerBase193 AltMove MaxSpeed UID156884066447061.
         // Apply only the verified runtime modifiers currently provided by
         // their original event subsystems. Remaining original damage,
@@ -1567,7 +1587,8 @@ public:
                 source_weather_exposure_);
         }
         item_use_runtime_.update(dt, player_,
-            &WorldPreviewScene::award_source_experience, &perks_);
+            &WorldPreviewScene::award_source_experience, &perks_,
+            &WorldPreviewScene::complete_source_consumption,this);
         if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
                                      &WorldPreviewScene::blocked, this);
         // The old 2-second synchronous world journal + survivor write
@@ -2818,7 +2839,15 @@ public:
             held_visual,p.animation!=minidayz::PlayerAnimation::idle,true);
         const bool outlined=source_player_outline_ &&
             minidayz::stage1::source_family_contains(1064,source_skin_object);
+        const bool using_item=item_use_runtime_.consuming()!=nullptr;
+        const float use_elapsed=item_use_runtime_.consume_elapsed();
         bool sprite_drawn=false;
+        if(p.alive && using_item){
+            const auto frame=minidayz::stage1::source_equipment_animation_frame(
+                source_skin_object,"using_item",use_elapsed);
+            sprite_drawn=renderer.draw_source_animation(source_skin_object,
+                "using_item",frame,p.x,p.y,1.0f,1.0f,player_depth,0.0f,outlined);
+        }
         if(!p.alive) {
             // Original Construct death events spawn Sprite813 and select
             // "id_" + source survivor skin type. Use only animations
@@ -2838,7 +2867,7 @@ public:
                     minidayz::world_source::source_world_layer_depth(18,0,1));
             }
         }
-        if(p.alive && weapon_pose &&
+        if(p.alive && !using_item && weapon_pose &&
             std::strcmp(weapon_pose,"idle")!=0 &&
             std::strcmp(weapon_pose,"run")!=0) {
             char armed_animation[32]{};
@@ -2883,7 +2912,15 @@ public:
                 const auto* visual=minidayz::stage1::original_equipment_visual(item_id);
                 const auto* prefix=minidayz::stage1::original_equipment_pose(
                     visual,moving,weapon);
-                if(!visual||!prefix)return;
+                if(!visual)return;
+                if(using_item){
+                    if(weapon)return; // original Animation_using hides held weapon
+                    const auto use_frame=minidayz::stage1::source_equipment_animation_frame(
+                        visual->object,"using_item",use_elapsed);
+                    if(renderer.draw_source_animation(visual->object,"using_item",
+                        use_frame,p.x,p.y,1.0f,1.0f,depth))return;
+                }
+                if(!prefix)return;
                 char name[32]{};
                 std::snprintf(name,sizeof(name),"%s_%s",prefix,skin_direction);
                 // Overlay animation metadata belongs to the original
@@ -2914,12 +2951,12 @@ public:
                 const auto draw_original_hands=[&](const char* animation) noexcept {
                     const auto hand_frame =
                         minidayz::stage1::source_equipment_animation_frame(
-                            source_hands,animation,p.animation_elapsed);
+                            source_hands,animation,using_item?use_elapsed:p.animation_elapsed);
                     return renderer.draw_source_animation(source_hands,animation,
                         hand_frame,p.x,p.y,1.0f,1.0f,hands_depth);
                 };
-                bool hand_drawn=false;
-                if(weapon_pose &&
+                bool hand_drawn=using_item && draw_original_hands("using_item");
+                if(!hand_drawn && !using_item && weapon_pose &&
                    std::strcmp(weapon_pose,"idle")!=0 &&
                    std::strcmp(weapon_pose,"run")!=0) {
                     char armed_hands[32]{};

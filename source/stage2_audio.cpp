@@ -250,7 +250,9 @@ void Stage2Audio::play(std::size_t which) noexcept {
         const bool source_car_open=which==13u &&
             loaded_world_cue_==static_cast<int>(OriginalWorldSound::carTrunkOpen);
         const bool source_item_drink=which==13u &&
-            loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0);
+            (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
         const float gain=(which==12 && menu_ambience_)?0.31622777f:
                          (source_car_open || (which>=7 && which<=10))?0.56234133f:
                          source_item_drink?0.31622777f:1.0f;
@@ -270,7 +272,9 @@ void Stage2Audio::play(std::size_t which) noexcept {
     const bool source_car_open=which==13u &&
         loaded_world_cue_==static_cast<int>(OriginalWorldSound::carTrunkOpen);
     const bool source_item_drink=which==13u &&
-        loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0);
+        (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
     const float gain=(source_car_open || (which>=7 && which<=10))?0.56234133f:
                      source_item_drink?0.31622777f:1.0f;
     mix[0]=gain;
@@ -309,7 +313,9 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/open_door_metal.wav",
         "romfs:/wav/close_door_metal.wav",
         "romfs:/wav/open.wav", // Root car Sprite241 Audio.Play("open",-5)
-        "romfs:/wav/drinksoda_0.wav" // Root item63 Audio.Play("DrinkSoda_0",-10)
+        "romfs:/wav/drinksoda_0.wav", // Root item63 Audio.Play("DrinkSoda_0",-10)
+        "romfs:/wav/eatingsoft_0.wav",
+        "romfs:/wav/eatingcrunchy_0.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

@@ -28,6 +28,11 @@ bool source_item_use_effect(std::uint16_t item_id, bool secondary,
                             const ItemUsePerks& perks,
                             ItemUseEffect& effect) noexcept;
 
+// Apply an already verified source stat effect without consuming a second item.
+bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
+                                  PlayerSystem& player,const PlayerRules& rules,
+                                  const ItemUsePerks& perks) noexcept;
+
 bool is_ammo_box(std::uint16_t item_id) noexcept;
 std::uint16_t ammo_box_rounds(const InventorySlot& box) noexcept;
 bool can_pack_ammo_type(std::uint16_t ammo_id, std::uint16_t box_id) noexcept;

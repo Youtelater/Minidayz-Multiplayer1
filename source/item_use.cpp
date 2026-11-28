@@ -202,8 +202,23 @@ bool use_item_from_inventory(InventorySystem& inventory,
         }
         return false;
     }
+    const auto item_id=item->item_id;
+    // Construct consumes the selected stack before its Wait and updates
+    // stats afterwards. Persist the pending action using the existing save
+    // item-use snapshot; each mapped ID has exactly one activation variant.
+    if(delayed && source_consume_rule(item_id,secondary)){
+        if(!inventory.remove(inventory_slot,1))return false;
+        return delayed->begin_consuming(item_id,secondary);
+    }
     if (!inventory.remove(inventory_slot, 1)) return false;
+    return apply_source_item_use_effect(item_id,secondary,player,rules,perks);
+}
 
+bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
+                                  PlayerSystem& player,const PlayerRules& rules,
+                                  const ItemUsePerks& perks) noexcept {
+    ItemUseEffect effect{};
+    if(!source_item_use_effect(item_id,secondary,perks,effect))return false;
     if (effect.hunger != 0.0f && rules.max_hunger > 0.0f)
         player.adjust_hunger(effect.hunger, rules.max_hunger);
     if (effect.thirst != 0.0f && rules.max_thirst > 0.0f)
@@ -218,5 +233,4 @@ bool use_item_from_inventory(InventorySystem& inventory,
                                   rules.max_temperature);
     return true;
 }
-
 } // namespace minidayz::items

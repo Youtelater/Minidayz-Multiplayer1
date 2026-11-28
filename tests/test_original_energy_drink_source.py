@@ -98,3 +98,31 @@ assert any(numeric_param(a, 10) == 4 and numeric_param(a, 7) == 0
            for a in called(stop_event, 193, 88)), "Timer expiry var4 reset missing"
 print(f"PASS: source item63 at Game_events:{'.'.join(map(str,path))} "
       "starts Edrink(60s), PlayerBase193.var4=15; expiry resets var4=0")
+
+# Verify all consume sound, activation mode and first-Wait mappings from
+# the supplied root source, not a manually categorized list of food.
+import re
+header=(ROOT/"include/minidayz/source_consume_rules.hpp").read_text()
+rows=re.findall(r"\{(\d+),(true|false),SourceConsumeSound::(\w+),(\d+)\.0f,(\d+)ULL\}",header)
+assert len(rows)==46
+events={e[4]:(e,ancestors) for _,e,ancestors in records}
+sounds={"soft":"EatingSoft_0","crunchy":"EatingCrunchy_0","drink":"DrinkSoda_0"}
+for id,secondary,sound,seconds,uid in rows:
+    e,ancestors=events[int(uid)]
+    assert any(c[:2]==[189,112] and c[9][0]==[0,[0,0]] and
+               c[9][2]==[7,[0,int(id)]] for parent in (*ancestors,e) for c in parent[5])
+    assert any(text_present(parent[5],"item_activate2" if secondary=="true" else "item_activate")
+               for parent in ancestors)
+    assert any(a[:2]==[187,111] and text_present(a[5],sounds[sound])
+               and [0,[0,-10]] in a[5] for a in e[6])
+    wait=next(a for a in e[6] if a[:2]==[-1,54])
+    assert wait[5]==[[0,[0,int(seconds)]]]
+    assert any(a[:2]==[181,88] and [10,21] in a[5] and [7,[0,1]] in a[5] for a in e[6])
+    assert any(a[:2]==[181,88] and [10,21] in a[5] and [7,[0,0]] in a[5] for a in e[6])
+for filename in ("eatingsoft_0.wav","eatingcrunchy_0.wav","drinksoda_0.wav"):
+    assert (ROOT/"romfs/wav"/filename).is_file()
+animation,parents=events[9116540799440794]
+assert any(c[:2]==[181,71] and [10,21] in c[9] and [7,[0,1]] in c[9] for c in animation[5])
+assert any(a[:2]==[193,240] for a in animation[6])
+assert any(text_present(child[6],"using_item") for child in animation[7] if isinstance(child,list) and len(child)>6)
+print("PASS: 46 source consume timing/sound records and Animation_using guard")

@@ -260,5 +260,36 @@ int main() {
     assert(!use_item_from_inventory(full_box_inventory, 0, healthy, rules));
     assert(ammo_box_rounds(*full_box_inventory.slot(0)) == 50);
     assert(full_box_inventory.count(11) == 0);
+    // Food and drink keep original Wait ordering and save the in-flight action.
+    {
+        InventorySystem food;
+        PlayerState hungry=initial;
+        hungry.hunger=10.0f;
+        PlayerSystem eater(hungry);
+        ItemUseRuntime eating;
+        assert(food.add_to_slot(0,1,1));
+        assert(use_item_from_inventory(food,0,eater,rules,false,{},&eating));
+        assert(food.count(1)==0 && eating.consuming());
+        assert(eating.remaining()==2.0f && eater.state().hunger==10.0f);
+        auto snap=eating.snapshot();
+        ItemUseRuntime resumed;
+        assert(resumed.restore(snap));
+        struct Context {PlayerSystem* player; const PlayerRules* rules;};
+        Context ctx{&eater,&rules};
+        auto complete=[](void* ptr,std::uint16_t id,bool secondary) noexcept {
+            auto& c=*static_cast<Context*>(ptr);
+            return apply_source_item_use_effect(id,secondary,*c.player,*c.rules,{});
+        };
+        resumed.update(1.0f,eater,nullptr,nullptr,complete,&ctx);
+        assert(resumed.busy() && eater.state().hunger==10.0f);
+        resumed.update(1.0f,eater,nullptr,nullptr,complete,&ctx);
+        ItemUseEffect e{};
+        assert(source_item_use_effect(1,false,e));
+        assert(!resumed.busy() && eater.state().hunger==10.0f+e.hunger);
+        assert(source_consume_rule(4,false)->sound==SourceConsumeSound::crunchy);
+        assert(source_consume_rule(8,false)->sound==SourceConsumeSound::drink);
+        assert(source_consume_rule(725,false)->seconds==4.0f);
+        assert(source_consume_rule(60,true) && !source_consume_rule(60,false));
+    }
     return 0;
 }
