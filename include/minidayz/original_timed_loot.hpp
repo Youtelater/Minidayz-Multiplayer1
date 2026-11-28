@@ -1,5 +1,6 @@
 #pragma once
 #include "minidayz/generated/original_timed_loot.hpp"
+#include "minidayz/generated/original_initial_building_loot.hpp"
 #include "minidayz/ground_loot.hpp"
 #include <cmath>
 #include <cstddef>
@@ -58,6 +59,7 @@ inline bool source_timed_loot_respawn(
         const auto choice = static_cast<std::size_t>(
             (static_cast<std::uint64_t>(item_random) * source.count) >> 32);
         const auto id = kOriginalTimedLootChoices[source.first + choice];
+        if (id == kSourceUnspawnableItem) return false;
         // Construct round() of marker X/Y (Math.round behavior).
         return ground.add({id, 1, kUseSourceItemCondition},
                           std::floor(marker.x + 0.5f),

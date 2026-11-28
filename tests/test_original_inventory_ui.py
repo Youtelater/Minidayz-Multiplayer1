@@ -22,7 +22,9 @@ for filename in (
 # The original gui_slot sprite SHEET contains item icons (the first is a
 # soda can), NOT an empty slot texture. Never paint it on empty cells.
 assert "kOriginalSlotArt" not in src
-assert "renderer.draw_item_icon(item->item_id," in src
+assert "draw_inventory_item(renderer,item->item_id," in src
+assert "renderer.draw_item_icon(item_id, x, y, width, height, depth, rotation)" in src
+assert "renderer.draw_text(label, x - width * 0.45f, y - 3.0f, 0.16f)" in src
 # The original cyan gui_slot_bg is a drag selection graphic, not the
 # parchment base, so the new square cells deliberately do not use it.
 assert "kOriginalSlotBackgroundArt" not in src.split(

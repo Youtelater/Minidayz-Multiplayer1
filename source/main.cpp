@@ -2213,7 +2213,7 @@ public:
                 if (!item_id) continue;
                 const float icon_height=h-15.0f;
                 const float icon_width=std::min(34.0f,w-8.0f);
-                (void)renderer.draw_item_icon(item_id,x+w*0.5f,y+11.0f+icon_height*0.5f,
+                draw_inventory_item(renderer,item_id,x+w*0.5f,y+11.0f+icon_height*0.5f,
                     icon_width,icon_height,0.86f,i==7?1.5707963268f:0.0f);
                 const auto condition=i==5 ? inventory_.equipped_backpack_condition()
                     : i==6 ? inventory_.equipped_satchel_condition()
@@ -2322,7 +2322,7 @@ public:
                             renderer.draw_solid_rect(x,y,28.0f,28.0f,
                                 C2D_Color32(37,31,26,220),0.30f);
                             if (!item || item->empty()) continue;
-                            (void)renderer.draw_item_icon(item->item_id,
+                            draw_inventory_item(renderer,item->item_id,
                                 x + 14.0f, y + 15.0f, 24.0f, 24.0f);
                             char amount[12]{};
                             std::snprintf(amount, sizeof(amount), "%u",
@@ -2394,7 +2394,7 @@ public:
                 renderer.draw_solid_rect(12.0f, y, 296.0f, 36.0f,
                     ready ? C2D_Color32(65, 95, 64, 255)
                           : C2D_Color32(49, 56, 49, 255));
-                (void)renderer.draw_item_icon(recipe->result_id,
+                draw_inventory_item(renderer,recipe->result_id,
                     27.0f, y + 16.0f, 24.0f, 24.0f);
                 // The result name is original localization where available.
                 const char* result_name = minidayz::items::source_item_name(
@@ -2498,10 +2498,10 @@ public:
                     std::snprintf(heading, sizeof(heading), "AMMO BOX  %u ROUNDS",
                         static_cast<unsigned>(minidayz::items::ammo_box_rounds(*selected)));
                 } else {
+                    const char* name = minidayz::items::source_item_name(item_id);
                     std::snprintf(heading, sizeof(heading),
-                        "ITEM %u x%u CONDITION %u.%02u%%",
-                        static_cast<unsigned>(item_id),
-                        count,
+                        "%.20s x%u  CONDITION %u.%02u%%",
+                        name ? name : "ITEM", count,
                         exact_hundredths / 100u, exact_hundredths % 100u);
                 }
                 renderer.draw_text(heading, 16.0f, 101.0f, 0.27f);
@@ -2603,7 +2603,7 @@ public:
             }
             if(!item||item->empty())continue;
             // Item-ID to source Construct object comes from MDZItemTable.
-            (void)renderer.draw_item_icon(item->item_id,
+            draw_inventory_item(renderer,item->item_id,
                 x+size*0.5f,y+size*0.5f,size-4.0f,size-4.0f,0.86f);
             const bool ammo_box = minidayz::items::is_ammo_box(item->item_id);
             const unsigned amount_to_show = ammo_box
@@ -2642,7 +2642,7 @@ public:
                     :equipment_.equipped(gear_slot_for_card(ui_slot));
             }
             if(moving_id!=0)
-                (void)renderer.draw_item_icon(moving_id,
+                draw_inventory_item(renderer,moving_id,
                     static_cast<float>(drag_touch_x_),
                     static_cast<float>(drag_touch_y_),
                     27.0f,27.0f,0.98f);
@@ -3426,6 +3426,18 @@ private:
     static constexpr std::size_t kInventoryPageSize = minidayz::items::ui::kPageSize;
     static constexpr std::size_t kCraftPageSize = 3;
 
+    static void draw_inventory_item(minidayz::Renderer& renderer,
+                                    std::uint16_t item_id, float x, float y,
+                                    float width, float height,
+                                    float depth = 0.87f, float rotation = 0.0f) noexcept {
+        if (renderer.draw_item_icon(item_id, x, y, width, height, depth, rotation))
+            return;
+        // Legacy items and missing textures must remain visible and selectable.
+        char label[6]{};
+        std::snprintf(label, sizeof(label), "%u", static_cast<unsigned>(item_id));
+        renderer.draw_text(label, x - width * 0.45f, y - 3.0f, 0.16f);
+    }
+
     static int equipment_slot_at(int x, int y) noexcept {
         return minidayz::items::ui::equipment_at(x,y);
     }
@@ -3539,7 +3551,7 @@ private:
             const auto& item=ground_loot_.entry(page.indices[row])->item;
             const auto box=nearby_row(static_cast<int>(row));
             renderer.draw_solid_rect(box.x,box.y,box.w,box.h,C2D_Color32(72,61,48,255),0.24f);
-            (void)renderer.draw_item_icon(item.item_id,box.x+15,box.y+12,21,21,0.80f);
+            draw_inventory_item(renderer,item.item_id,box.x+15,box.y+12,21,21,0.80f);
             const char* name=minidayz::items::source_item_name(item.item_id);
             char label[46]{};
             std::snprintf(label,sizeof(label),"%.34s x%u",name?name:"ITEM",

@@ -77,6 +77,31 @@ int main() {
         0, 0, std::numeric_limits<float>::infinity(), 0.0f));
     assert(spawned.count() == 2);
 
+    // A weighted choice can resolve to Shirt even though its spawn handler
+    // is absent. Preserve the draw and leave the existing ground list intact.
+    bool found_unspawnable = false;
+    for (std::size_t pool = 0; pool < kSourceLootPoolCount; ++pool) {
+        const auto choices = source_loot_pool(pool)->choices;
+        for (std::size_t choice = 0; choice < choices; ++choice) {
+            if (source_loot_choice(pool, choice) != 351) continue;
+            found_unspawnable = true;
+            const auto draw = static_cast<std::uint32_t>(
+                ((static_cast<std::uint64_t>(choice) << 32) + choices - 1) / choices);
+            assert(!spawned.spawn_verified_source_choice(pool, draw, 11.0f, 12.0f));
+        }
+    }
+    assert(found_unspawnable && spawned.count() == 2);
+    // Existing saves and manually dropped legacy items remain recoverable.
+    InventorySystem legacy_inventory;
+    assert(legacy_inventory.add_to_slot(0, 351, 1, 0, 74));
+    GroundLootSystem legacy_ground;
+    assert(legacy_ground.drop_from_inventory(legacy_inventory, 0, 1, 2, 3));
+    GroundLootSystem legacy_loaded;
+    assert(legacy_loaded.restore(legacy_ground.snapshot()));
+    assert(legacy_loaded.pickup_at(legacy_inventory, 0, 2, 3, 1));
+    assert(legacy_inventory.slot(0)->item_id == 351 &&
+           legacy_inventory.slot(0)->condition == 74);
+
     // Native world dispatch rejects every skipped original guard, without
     // adding any random loot or mutating the existing ground list.
     const auto previous_count = spawned.count();

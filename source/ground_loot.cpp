@@ -1,5 +1,6 @@
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/loot_source.hpp"
+#include "minidayz/generated/original_initial_building_loot.hpp"
 
 #include <cmath>
 
@@ -33,7 +34,8 @@ bool GroundLootSystem::spawn_verified_source_choice(
     std::size_t source_record, std::uint32_t random_draw,
     float x, float y) noexcept {
     std::uint16_t selected = 0;
-    if (!source_loot_choose_from_draw(source_record, random_draw, selected))
+    if (!source_loot_choose_from_draw(source_record, random_draw, selected) ||
+        selected == kSourceUnspawnableItem)
         return false;
     // No source event is dispatched here: the caller must verify the
     // category, marker, and conditional ancestry before invoking this.

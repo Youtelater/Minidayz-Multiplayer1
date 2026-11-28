@@ -1472,3 +1472,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Empty and loaded ammo boxes now support the 15 ammo types defined by the item-use data. Drag loose ammo onto the box to pack it. Use unloads one loose stack at a time and returns the empty box after the last round.
 - An incompatible ammo type, a full box, or insufficient room to unload leaves both items intact. The amount shown in the inventory and Item Details is the stored round count. It persists through existing item transfers and saves.
 - Native item-use, inventory, crafting, and save round-trip checks and a 3DS build passed. Ammo-box touchscreen interaction still needs an emulator run.
+
+### Step 4B — unsupported loot and icon fallback
+
+- Initial loot already treated Shirt (351) as a no-drop result. Weighted respawn dispatch now does the same, with no extra roll. Existing Shirt entries remain transferable and retain condition when loaded from older saves.
+- Occupied inventory, storage, and equipment cards show the item ID if their icon cannot draw. Item Details shows the item name. This also covers a texture failing to load during play.
+- A wearable animation for Shirt and in-emulator inventory verification remain open.
