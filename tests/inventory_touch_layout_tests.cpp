@@ -5,15 +5,13 @@ int main(){
     using namespace minidayz::items::ui;
     static_assert(kPageSize==15);
     static_assert(kEquipment.size()==9);
-    static_assert(kEquipment[7].h>kEquipment[4].h,
-                  "Original gun uses a separate portrait card from melee");
-    static_assert(kSlotSize==24);
-    static_assert(kColumns==9 && kRows==2);
+    static_assert(kSlotSize==28);
     // Equipment hitboxes match the cards and leave room for status text.
     for(int i=0;i<static_cast<int>(kEquipment.size());++i){
         const auto& r=kEquipment[static_cast<std::size_t>(i)];
         assert(equipment_at(r.x+r.w/2,r.y+r.h/2)==i);
-        assert(r.x>=0 && r.y>=41 && r.x+r.w<=320 && r.y+r.h<140);
+        assert(kEquipmentPanel.contains(r.x,r.y));
+        assert(kEquipmentPanel.contains(r.x+r.w-1,r.y+r.h-1));
         for(int j=i+1;j<static_cast<int>(kEquipment.size());++j){
             const auto& b=kEquipment[static_cast<std::size_t>(j)];
             const bool overlap=r.x<b.x+b.w && b.x<r.x+r.w &&
@@ -24,30 +22,35 @@ int main(){
     // Each carried-storage cell uses the same square for input and drawing.
     for(int page=0;page<3;++page){
         for(int local=0;local<kPageSize;++local){
-            const auto cell=inventory_cell(local);
+            const auto cell=inventory_cell(local,page);
             const int cx=cell.x+cell.w/2;
             const int cy=cell.y+cell.h/2;
             assert(inventory_at(cell.x+cell.w,cy,page)==-1);
             assert(inventory_at(cx,cy,page)==page*kPageSize+local);
             assert(equipment_at(cx,cy)==-1);
+            assert(kStoragePanel.contains(cell.x,cell.y));
+            assert(kStoragePanel.contains(cell.x+cell.w-1,cell.y+cell.h-1));
+            assert(!kActions.contains(cx,cy));
         }
     }
-    assert(equipment_at(285,89)==7);
-    assert(equipment_at(285,119)==8); // independent MP quick pistol
-    assert(equipment_at(285,103)==-1); // gun / quick separator
-    assert(equipment_at(94,119)==4); // melee
-    assert(equipment_at(48,119)==3); // pants
-    assert(equipment_at(150,119)==5); // backpack
-    assert(equipment_at(220,119)==6); // satchel
+    assert(equipment_at(59,65)==-1); // equipment card gutter
+    assert(equipment_at(85,123)==7); // rifle is independent of melee
+    assert(equipment_at(33,179)==8); // quick pistol
+    assert(inventory_at(303,79,0)==5);
+    assert(inventory_at(303,79,1)==-1);
+    assert(inventory_at(137,165,0)==9);
+    assert(inventory_at(137,165,1)==25);
+    assert(inventory_at(248,123,0)==-1); // no carry slots in vest row
     assert(inventory_at(0,0,0)==-1);
     assert(inventory_at(305,222,0)==-1); // unused 16th tile
     assert(inventory_at(300,238,0)==-1);
-    assert(kActions.y>=137 && kActions.y+kActions.h<=kSlotY);
-    assert(action_at(32,146)==0);
-    assert(action_at(96,146)==1);
-    assert(action_at(160,146)==2);
-    assert(action_at(224,146)==3);
-    assert(action_at(288,146)==4);
+    assert(kActions.y>=kStoragePanel.y+kStoragePanel.h);
+    assert(kActions.y+kActions.h<=kPageNavigation.y);
+    assert(action_at(32,209)==0);
+    assert(action_at(96,209)==1);
+    assert(action_at(160,209)==2);
+    assert(action_at(224,209)==3);
+    assert(action_at(288,209)==4);
     assert(action_at(160,160)==-1);
     assert(kPageNavigation.contains(12,230));
     assert(!kPageNavigation.contains(30,215));

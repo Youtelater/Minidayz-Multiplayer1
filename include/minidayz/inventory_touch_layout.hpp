@@ -12,25 +12,21 @@ struct Rect {
     }
 };
 inline constexpr std::array<Rect,9> kEquipment{{
-    {8,42,56,50},     // head
-    {68,42,92,59},    // coat
-    {162,42,92,59},   // vest
-    {8,103,56,34},    // pants
-    {68,103,52,34},   // hands
-    {124,103,64,34},  // backpack
-    {192,103,62,34},  // satchel
-    {257,42,55,61},   // firearm
-    {257,105,55,32}   // MP quick pistol: separate Drop_pistol slot
+    {9,55,49,25},     // head
+    {61,55,49,25},    // coat
+    {9,83,49,25},     // vest
+    {61,83,49,25},    // pants
+    {9,111,49,25},    // hands
+    {9,139,49,25},    // backpack
+    {61,139,49,25},   // satchel
+    {61,111,49,25},   // firearm
+    {9,167,49,25}     // quick pistol
 }};
-inline constexpr int kColumns=9;
-inline constexpr int kRows=2;
 inline constexpr int kPageSize=15;
-inline constexpr int kSlotX=12;
-inline constexpr int kSlotY=162;
-inline constexpr int kSlotStepX=34;
-inline constexpr int kSlotStepY=36;
-inline constexpr int kSlotSize=24;
-inline constexpr Rect kActions{0,140,320,13};
+inline constexpr Rect kEquipmentPanel{6,43,107,152};
+inline constexpr Rect kStoragePanel{117,43,197,152};
+inline constexpr int kSlotSize=28;
+inline constexpr Rect kActions{0,198,320,22};
 inline constexpr Rect kPageNavigation{9,225,302,14};
 
 constexpr int equipment_at(int x,int y) noexcept {
@@ -40,14 +36,22 @@ constexpr int equipment_at(int x,int y) noexcept {
 }
 // Keep stable inventory indices so old saves and drag transactions use
 // the same slots regardless of the displayed storage group.
-constexpr Rect inventory_cell(int local) noexcept {
-    return {kSlotX+(local%kColumns)*kSlotStepX,
-            kSlotY+(local/kColumns)*kSlotStepY,kSlotSize,kSlotSize};
+constexpr Rect inventory_cell(int local, std::size_t page = 0) noexcept {
+    if (local < 0 || local >= kPageSize) return {};
+    if (page != 0)
+        return {125+(local%5)*37, 68+(local/5)*42, kSlotSize,kSlotSize};
+    // Keep the three clothing groups contiguous in the model. The six
+    // general carry slots share the bottom row.
+    if (local < 6)
+        return {123+local*31,68,kSlotSize,kSlotSize};
+    if (local < 9)
+        return {123+(local-6)*31,110,kSlotSize,kSlotSize};
+    return {123+(local-9)*31,154,kSlotSize,kSlotSize};
 }
 
 constexpr int inventory_at(int x,int y,std::size_t page) noexcept {
     for(int local=0;local<kPageSize;++local)
-        if(inventory_cell(local).contains(x,y))
+        if(inventory_cell(local,page).contains(x,y))
             return static_cast<int>(page*kPageSize)+local;
     return -1;
 }

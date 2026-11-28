@@ -1478,3 +1478,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Initial loot already treated Shirt (351) as a no-drop result. Weighted respawn dispatch now does the same, with no extra roll. Existing Shirt entries remain transferable and retain condition when loaded from older saves.
 - Occupied inventory, storage, and equipment cards show the item ID if their icon cannot draw. Item Details shows the item name. This also covers a texture failing to load during play.
 - A wearable animation for Shirt and in-emulator inventory verification remain open.
+
+### Step 4B — touchscreen inventory layout
+
+- Manic Emu showed oversized equipment cards crowding storage. The 3DS layout now gives equipment a compact column beside the larger pocket and carry cells. Bag pages use the same storage panel, and a separate bottom row holds item actions.
+- Drawing and touch use the same page-aware rectangles. Equipment and storage indices stay stable across the layout change. Emulator appearance and drag behavior still need an in-game check.

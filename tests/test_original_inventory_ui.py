@@ -38,7 +38,7 @@ assert "if(selected || (enabled && drag_target_slot_==index))" in grid
 assert "minidayz::items::ammo_box_rounds(*item) : item->count" in grid
 assert "amount_to_show > (ammo_box ? 0u : 1u)" in grid
 assert "minidayz::items::pack_ammo_into_box(inventory_, from, to)" in src
-assert "minidayz::items::ui::inventory_cell(local)" in src
+assert "minidayz::items::ui::inventory_cell(local,inventory_page_)" in src
 assert "ground_loot_.pickup_at(" in src
 assert "if (i!=3 && (!selected_item || selected_item->empty()" in src
 assert "minidayz::items::ui::kEquipment" in src
@@ -99,7 +99,7 @@ assert "if (details_open_)" in bottom
 assert "kOriginalSlotArt" not in top
 assert "active_held_slot_" in top
 
-assert "1.5707963268f" in src, "Original rifle art must rotate into portrait weapon card"
+assert "icon_width,icon_height,0.86f);" in src, "Gear art fits the compact card"
 assert "active_held_slot_" in src, "Separate firearm/melee mode must control player stance"
 assert "std::uint16_t item_id=selected && !selected->empty()" in src
 assert "source_item_description(item_id)" in src
