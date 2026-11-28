@@ -284,6 +284,7 @@ jobs:
           python3 tests/test_world_terrain_render_contract.py
 
       - name: Compile 3DS Executable
+        id: compile_3ds
         shell: bash
         run: |
           export DEVKITPRO=/opt/devkitpro
@@ -293,6 +294,7 @@ jobs:
           
           make clean
           make
+          test -s minidayz-3ds.3dsx
 
       - name: Trace original straight-road texture rectangle actions
         run: python3 tests/test_original_road_paint_geometry.py
@@ -568,12 +570,15 @@ jobs:
           /tmp/construct_event_interpreter_tests
 
       - name: Upload .3dsx Executable
+        # Preserve the compiled emulator build even if a later audit fails.
+        if: ${{ !cancelled() && steps.compile_3ds.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: 3DS-Executable
           path: |
             *.3dsx
             *.elf
+          if-no-files-found: error
 
       - name: Upload generated NPC runtime source for audit
         uses: actions/upload-artifact@v4

@@ -53,7 +53,13 @@ assert "boot_input_gate_.update" in main
 # C++ literal '\\\\n' compares the wrong value and can break text wrapping.
 assert "cursor[count]!='\\n'" in main
 assert "cursor[count]!='\\\\n'" not in main
-assert "char page_label[48]{};" in main
+page_hint = re.search(
+    r'std::snprintf\((\w+),\s*sizeof\(\1\),\s*"%u / %u  L/R PAGE",\s*'
+    r'static_cast<unsigned>\(menu_list_index_\+1\),\s*'
+    r'static_cast<unsigned>\(total\)\);\s*renderer\.draw_text\(\1,',
+    main,
+)
+assert page_hint, "Menu list must render its position, total and L/R page hint"
 print("PASS: original Menu_Events group provenance and source-based 3DS menu UI")
 print("ORIGINAL MENU EVENT GROUPS:",json.dumps(
     {key:groups[key] for key in sorted(required)},sort_keys=True))

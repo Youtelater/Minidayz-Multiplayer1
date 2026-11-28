@@ -98,8 +98,9 @@ stack_scene=(
     "engine.set_scene(&scene)" in main)
 heap_scene=(
     "std::unique_ptr<SavedGame> restored(new(std::nothrow) SavedGame{});" in main and
-    "load_saved_game(*restored)" in main and
-    "WorldPreviewScene(has_saved_game ? restored.get() : nullptr)" in main and
+    re.search(r"\bhas_saved_game\s*=\s*load_saved_game\(\*restored(?:\s*,[^;]*)?\);", main) and
+    re.search(r"WorldPreviewScene\(has_saved_game\s*\?\s*restored\.get\(\)\s*:\s*nullptr"
+              r"(?:\s*,[^;]*)?\)", main) and
     "engine.set_scene(scene.get())" in main)
 assert stack_scene or heap_scene, "Menu scene must use authoritative save for Continue"
 print("PASS: original root Construct artwork bundled, scene starts on menu, "
