@@ -25,6 +25,7 @@ struct GroundLootSnapshot {
 
 class GroundLootSystem {
 public:
+    bool can_add(const GroundItem& item, float x, float y) const noexcept;
     bool add(const GroundItem& item, float x, float y) noexcept;
     // A caller must first evaluate the exact original Construct event guards.
     // This method handles only the verified weighted Spawn_drop choice.

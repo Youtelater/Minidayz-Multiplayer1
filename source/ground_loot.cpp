@@ -18,9 +18,13 @@ bool valid_ground_item(const GroundItem& item) noexcept {
 
 } // namespace
 
+bool GroundLootSystem::can_add(const GroundItem& item, float x, float y) const noexcept {
+    return count_ < entries_.size() && valid_ground_item(item) &&
+        std::isfinite(x) && std::isfinite(y);
+}
+
 bool GroundLootSystem::add(const GroundItem& item, float x, float y) noexcept {
-    if (count_ >= entries_.size() || !valid_ground_item(item) ||
-        !std::isfinite(x) || !std::isfinite(y)) return false;
+    if (!can_add(item, x, y)) return false;
     entries_[count_++] = {item, x, y};
     return true;
 }

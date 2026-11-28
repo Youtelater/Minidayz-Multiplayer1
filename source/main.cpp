@@ -47,6 +47,8 @@
 #include "minidayz/inventory.hpp"
 #include "minidayz/inventory_touch_layout.hpp"
 #include "minidayz/equipment.hpp"
+#include "minidayz/generated/mp_quick_pistol_catalog.hpp"
+#include "minidayz/satchel_source.hpp"
 #include "minidayz/item_use.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
@@ -2168,6 +2170,11 @@ public:
             static constexpr const char* equipment_labels[] = {
                 "HELM", "COAT", "VEST", "PANTS", "HAND", "PACK", "SATCHEL", "GUN", "QUICK"
             };
+            const auto* selected_item=selected_inventory_slot_>=0
+                ? inventory_.slot(static_cast<std::size_t>(selected_inventory_slot_))
+                : nullptr;
+            const auto equip_item = selected_item && selected_item->count == 1
+                ? selected_item->item_id : 0;
             renderer.draw_solid_rect(6,41,308,182,C2D_Color32(44,38,32,255),0.14f);
             for (std::size_t i = 0; i < minidayz::items::ui::kEquipment.size(); ++i) {
                 const auto& card=minidayz::items::ui::kEquipment[i];
@@ -2178,9 +2185,19 @@ public:
                 const bool selected=drag_equipped_source_slot_==static_cast<int>(i) ||
                     drag_target_equipment_slot_==static_cast<int>(i) ||
                     selected_equipment_slot_==static_cast<int>(i);
+                using namespace minidayz::items;
+                const auto gear_slot = gear_slot_for_card(static_cast<int>(i));
+                const bool matched_slot = equip_item != 0 &&
+                    (i == 5 ? is_backpack_item(equip_item) && !is_source_satchel(equip_item)
+                     : i == 6 ? is_source_satchel(equip_item)
+                     : i == 8 ? is_mp_quick_pistol(equip_item)
+                     : EquipmentSystem::item_fits_slot(equip_item, gear_slot));
                 renderer.draw_solid_rect(x,y,w,h,selected
                     ? C2D_Color32(123,96,55,255)
                     : C2D_Color32(77,65,52,255),0.24f);
+                if (matched_slot)
+                    renderer.draw_solid_rect(x+3,y+h-2,w-6,1,
+                        C2D_Color32(149,190,132,255),0.88f);
                 renderer.draw_text(equipment_labels[i],x+4,y+2,0.18f);
 
                 const auto item_id=i==5 ? inventory_.equipped_backpack()
@@ -2203,9 +2220,6 @@ public:
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT"
             };
-            const auto* selected_item=selected_inventory_slot_>=0
-                ? inventory_.slot(static_cast<std::size_t>(selected_inventory_slot_))
-                : nullptr;
             for (int i = 0; i < 5; ++i) {
                 if (i!=3 && (!selected_item || selected_item->empty() ||
                              (i==4 && selected_item->count<2))) continue;

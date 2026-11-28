@@ -278,6 +278,18 @@ int main() {
     assert(rags_full.slot(0)->item_id == 41 && rags_full.slot(0)->count == 1);
     assert(rags_full.count(26) == 0 && rags_full_ground.count() == 0);
 
+    // A custom larger stack can leave no room for the output. Try the next
+    // eligible stack, which frees a cell when consumed.
+    InventorySystem mixed_rags;
+    assert(mixed_rags.add_to_slot(0, 26, 4, 4));
+    assert(mixed_rags.add_to_slot(1, 26, 3));
+    for (std::size_t i = 2; i < mixed_rags.capacity(); ++i)
+        assert(mixed_rags.add_to_slot(i, 42, 1));
+    assert(can_craft_from_inventory(mixed_rags, rags_full_ground, 0, 0, 9));
+    assert(mixed_rags.slot(0)->count == 4 && mixed_rags.slot(1)->count == 3);
+    assert(craft_from_inventory(mixed_rags, rags_full_ground, 0, 0, 9));
+    assert(mixed_rags.slot(0)->count == 4 && mixed_rags.slot(1)->item_id == 41);
+
     // Full original ground-entity container and nonfinite positions reject a
     // craft without changing the source inventory or dropping the output.
     InventorySystem failed;

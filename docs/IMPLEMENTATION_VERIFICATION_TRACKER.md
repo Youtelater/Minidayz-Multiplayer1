@@ -1460,3 +1460,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Clothing and backpack repairs apply their gains to exact condition and cap at 100%. Equipping, replacing, and removing backpacks and satchels preserve fractional condition. Item Details displays that precision for equipped bags.
 - Existing saves remain readable. A small save extension records fractional bag condition when present and rejects invalid values on load. Older builds cannot read saves that contain this extension.
 - Native equipment, inventory, fractional wear, and save round-trip tests passed. In-game wear triggers and the missing wearable animations still need verification.
+
+### Step 4B — crafting and equipment placement
+
+- Selecting a single equipable item marks its matching equipment cards on the touchscreen. The marks use the same item eligibility rules as the equip actions.
+- Crafting checks output capacity before committing ingredients. The recipe panel can use a later eligible stack if the first stack would leave no room for the result. Recipe previews no longer copy or mutate the world loot list.
+- The 3DS build, crafting, equipment, inventory, durability, save round-trip, touchscreen layout, and renderer checks passed. Equipment marking and crafting still need a run in an emulator.
