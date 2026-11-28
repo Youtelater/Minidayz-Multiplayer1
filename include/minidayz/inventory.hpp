@@ -23,6 +23,7 @@ struct InventorySlot {
     // explicit source variable 1 value can occupy this same native byte.
     std::uint8_t condition{100};
     // Exact source condition = condition*100 - fractional_loss.
+    // Loaded ammo boxes use the same encoding for their stored round count.
     // Occupies previous padding byte, retaining v10 item layout.
     std::uint8_t fractional_loss{};
     bool empty() const noexcept { return item_id == 0 || count == 0; }

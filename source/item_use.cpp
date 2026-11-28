@@ -4,8 +4,97 @@
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace minidayz::items {
+namespace {
+
+constexpr std::uint16_t kEmptyAmmoBox = 761;
+constexpr std::uint16_t kFirstLoadedAmmoBox = kEmptyAmmoBox + 1;
+// Each box ID represents one ammo type in the item table. A box holds ten
+// loose stacks. Use releases up to one loose stack at a time.
+constexpr std::uint16_t kBoxAmmoTypes[]{
+    11, 12, 13, 14, 15, 16, 17, 58, 69, 100, 101, 138, 758, 105, 106
+};
+
+bool is_loaded_ammo_box(std::uint16_t item_id) noexcept {
+    return item_id >= kFirstLoadedAmmoBox &&
+        item_id < kFirstLoadedAmmoBox + std::size(kBoxAmmoTypes);
+}
+
+bool add_loaded_box(InventorySystem& inventory, std::size_t slot,
+                    std::uint16_t item_id, std::uint16_t rounds) noexcept {
+    // The existing two-byte item state survives transfers and saves.
+    // For loaded boxes it stores round count in place of durability.
+    const auto whole = static_cast<std::uint8_t>((rounds + 99u) / 100u);
+    const auto fraction = static_cast<std::uint8_t>(whole * 100u - rounds);
+    return inventory.add_to_slot(slot, item_id, 1, 0, whole, fraction);
+}
+
+bool unpack_ammo_box(InventorySystem& inventory, std::size_t slot,
+                     const InventorySlot& box) noexcept {
+    const auto rounds = ammo_box_rounds(box);
+    if (rounds == 0) return false;
+    const auto ammo_id = kBoxAmmoTypes[box.item_id - kFirstLoadedAmmoBox];
+    const auto releasing = std::min(rounds, source_max_stack(ammo_id));
+    auto candidate = inventory;
+    if (!candidate.remove(slot, 1)) return false;
+    if (rounds > releasing) {
+        if (!add_loaded_box(candidate, slot, box.item_id, rounds - releasing))
+            return false;
+    } else if (!candidate.add(kEmptyAmmoBox, 1)) {
+        return false;
+    }
+    if (!candidate.add(ammo_id, releasing)) return false;
+    inventory = candidate;
+    return true;
+}
+
+} // namespace
+
+bool is_ammo_box(std::uint16_t item_id) noexcept {
+    return item_id == kEmptyAmmoBox || is_loaded_ammo_box(item_id);
+}
+
+std::uint16_t ammo_box_rounds(const InventorySlot& box) noexcept {
+    if (!is_loaded_ammo_box(box.item_id) || box.count != 1) return 0;
+    const auto rounds = box.condition * 100u - box.fractional_loss;
+    const auto ammo_id = kBoxAmmoTypes[box.item_id - kFirstLoadedAmmoBox];
+    // Older saves could contain a box item without any encoded rounds.
+    return rounds <= source_max_stack(ammo_id) * 10u
+        ? static_cast<std::uint16_t>(rounds) : 0;
+}
+
+bool can_pack_ammo_type(std::uint16_t ammo_id, std::uint16_t box_id) noexcept {
+    if (!is_ammo_box(box_id)) return false;
+    if (box_id != kEmptyAmmoBox)
+        return ammo_id == kBoxAmmoTypes[box_id - kFirstLoadedAmmoBox];
+    return std::find(std::begin(kBoxAmmoTypes), std::end(kBoxAmmoTypes), ammo_id)
+        != std::end(kBoxAmmoTypes);
+}
+
+bool pack_ammo_into_box(InventorySystem& inventory, std::size_t ammo_slot,
+                        std::size_t box_slot) noexcept {
+    const auto* ammo = inventory.slot(ammo_slot);
+    const auto* box = inventory.slot(box_slot);
+    if (!ammo || ammo->empty() || !box || box->count != 1 ||
+        !can_pack_ammo_type(ammo->item_id, box->item_id)) return false;
+    const auto rounds = ammo_box_rounds(*box);
+    if (box->item_id != kEmptyAmmoBox && rounds == 0) return false;
+    const auto capacity = static_cast<std::uint16_t>(source_max_stack(ammo->item_id) * 10u);
+    const auto moving = std::min(ammo->count, static_cast<std::uint16_t>(capacity - rounds));
+    if (moving == 0) return false;
+    const auto* kind = std::find(std::begin(kBoxAmmoTypes), std::end(kBoxAmmoTypes),
+                                 ammo->item_id);
+    const auto loaded_id = static_cast<std::uint16_t>(
+        kFirstLoadedAmmoBox + (kind - std::begin(kBoxAmmoTypes)));
+    auto candidate = inventory;
+    if (!candidate.remove(ammo_slot, moving) || !candidate.remove(box_slot, 1) ||
+        !add_loaded_box(candidate, box_slot, loaded_id, rounds + moving))
+        return false;
+    inventory = candidate;
+    return true;
+}
 
 bool source_item_use_effect(std::uint16_t item_id, bool secondary,
                             ItemUseEffect& effect) noexcept {
@@ -48,6 +137,8 @@ bool use_item_from_inventory(InventorySystem& inventory,
     if (!item || item->empty() || !player.state().alive) return false;
 
     if (delayed && delayed->busy()) return false;
+    if (is_loaded_ammo_box(item->item_id))
+        return !secondary && unpack_ammo_box(inventory, inventory_slot, *item);
     // Original Newspapers and Scout Handbook item-activate events consume
     // one item, wait 5/10 seconds respectively and award 50/200 XP.
     // Without a scheduler, don't consume an item and discard its source XP.

@@ -1466,3 +1466,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Selecting a single equipable item marks its matching equipment cards on the touchscreen. The marks use the same item eligibility rules as the equip actions.
 - Crafting checks output capacity before committing ingredients. The recipe panel can use a later eligible stack if the first stack would leave no room for the result. Recipe previews no longer copy or mutate the world loot list.
 - The 3DS build, crafting, equipment, inventory, durability, save round-trip, touchscreen layout, and renderer checks passed. Equipment marking and crafting still need a run in an emulator.
+
+### Step 4B — ammo box loading and unloading
+
+- Empty and loaded ammo boxes now support the 15 ammo types defined by the item-use data. Drag loose ammo onto the box to pack it. Use unloads one loose stack at a time and returns the empty box after the last round.
+- An incompatible ammo type, a full box, or insufficient room to unload leaves both items intact. The amount shown in the inventory and Item Details is the stored round count. It persists through existing item transfers and saves.
+- Native item-use, inventory, crafting, and save round-trip checks and a 3DS build passed. Ammo-box touchscreen interaction still needs an emulator run.

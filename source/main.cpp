@@ -1317,8 +1317,14 @@ public:
                 }
             } else if (drag_source_slot_ >= 0 && drag_target_slot_ >= 0 &&
                        drag_target_slot_ != drag_source_slot_) {
-                if (inventory_.move(static_cast<std::size_t>(drag_source_slot_),
-                                    static_cast<std::size_t>(drag_target_slot_)))
+                const auto from = static_cast<std::size_t>(drag_source_slot_);
+                const auto to = static_cast<std::size_t>(drag_target_slot_);
+                const auto* source = inventory_.slot(from);
+                const auto* target = inventory_.slot(to);
+                const bool packing = source && target &&
+                    minidayz::items::can_pack_ammo_type(source->item_id, target->item_id);
+                if (packing ? minidayz::items::pack_ammo_into_box(inventory_, from, to)
+                            : inventory_.move(from, to))
                     selected_inventory_slot_ = drag_target_slot_;
             } else if (drag_source_slot_ >= 0 &&
                        drag_target_slot_ == drag_source_slot_ &&
@@ -2488,11 +2494,16 @@ public:
                 const char* description =
                     minidayz::items::source_item_description(item_id);
                 char heading[80]{};
-                std::snprintf(heading, sizeof(heading),
-                    "ITEM %u x%u CONDITION %u.%02u%%",
-                    static_cast<unsigned>(item_id),
-                    count,
-                    exact_hundredths / 100u, exact_hundredths % 100u);
+                if (selected && minidayz::items::is_ammo_box(item_id)) {
+                    std::snprintf(heading, sizeof(heading), "AMMO BOX  %u ROUNDS",
+                        static_cast<unsigned>(minidayz::items::ammo_box_rounds(*selected)));
+                } else {
+                    std::snprintf(heading, sizeof(heading),
+                        "ITEM %u x%u CONDITION %u.%02u%%",
+                        static_cast<unsigned>(item_id),
+                        count,
+                        exact_hundredths / 100u, exact_hundredths % 100u);
+                }
                 renderer.draw_text(heading, 16.0f, 101.0f, 0.27f);
                 minidayz::items::SourceItemProtection protection{};
                 if (minidayz::items::source_item_protection(item_id,protection)) {
@@ -2594,15 +2605,17 @@ public:
             // Item-ID to source Construct object comes from MDZItemTable.
             (void)renderer.draw_item_icon(item->item_id,
                 x+size*0.5f,y+size*0.5f,size-4.0f,size-4.0f,0.86f);
-            if(item->count>1){
+            const bool ammo_box = minidayz::items::is_ammo_box(item->item_id);
+            const unsigned amount_to_show = ammo_box
+                ? minidayz::items::ammo_box_rounds(*item) : item->count;
+            if (amount_to_show > (ammo_box ? 0u : 1u)) {
                 char amount[10]{};
-                std::snprintf(amount,sizeof(amount),"%u",
-                    static_cast<unsigned>(item->count));
-                renderer.draw_text(amount,x+11.0f,y+14.0f,0.16f);
+                std::snprintf(amount,sizeof(amount),"%u",amount_to_show);
+                renderer.draw_text(amount,x+(ammo_box ? 3.0f : 11.0f),y+14.0f,0.16f);
             }
             const float condition=static_cast<float>(item->condition)-
                 static_cast<float>(item->fractional_loss)/100.0f;
-            if(condition>0.0f && condition<100.0f){
+            if(!ammo_box && condition>0.0f && condition<100.0f){
                 renderer.draw_solid_rect(x+2.0f,y+size-3.0f,
                     size-4.0f,2.0f,C2D_Color32(31,33,27,255),0.94f);
                 renderer.draw_solid_rect(x+2.0f,y+size-3.0f,

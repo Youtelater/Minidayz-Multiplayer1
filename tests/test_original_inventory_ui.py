@@ -33,7 +33,9 @@ grid=src.split("const int page_start=static_cast<int>(inventory_page_*kInventory
 assert "kOriginalInventoryCardArt" not in grid, (
     "Backpack slots must not be composed from full equipment cards")
 assert "if(selected || (enabled && drag_target_slot_==index))" in grid
-assert "if(item->count>1)" in grid
+assert "minidayz::items::ammo_box_rounds(*item) : item->count" in grid
+assert "amount_to_show > (ammo_box ? 0u : 1u)" in grid
+assert "minidayz::items::pack_ammo_into_box(inventory_, from, to)" in src
 assert "minidayz::items::ui::inventory_cell(local)" in src
 assert "ground_loot_.pickup_at(" in src
 assert "if (i!=3 && (!selected_item || selected_item->empty()" in src

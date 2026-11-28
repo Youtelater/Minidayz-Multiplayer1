@@ -219,5 +219,46 @@ int main() {
     guide_restore.update(1.0f, player, grant, &earned);
     assert(earned == 300 && !guide_restore.busy());
     assert(!guide_restore.restore({116, 11.0f}));
+
+    InventorySystem packed;
+    assert(packed.add_to_slot(0, 761, 1));
+    assert(packed.add_to_slot(1, 58, 80));
+    assert(pack_ammo_into_box(packed, 1, 0));
+    assert(packed.slot(0)->item_id == 769 && packed.slot(1)->empty());
+    for (unsigned i = 1; i < 10; ++i) {
+        assert(packed.add_to_slot(1, 58, 80));
+        assert(pack_ammo_into_box(packed, 1, 0));
+    }
+    assert(ammo_box_rounds(*packed.slot(0)) == 800);
+    assert(packed.add_to_slot(1, 58, 1));
+    assert(!pack_ammo_into_box(packed, 1, 0));
+    assert(packed.slot(1)->count == 1);
+    assert(packed.add_to_slot(2, 11, 1));
+    assert(!pack_ammo_into_box(packed, 2, 0));
+
+    GroundItem boxed_ground{};
+    assert(packed.drop(0, 1, boxed_ground));
+    assert(packed.pickup(boxed_ground));
+    InventorySystem loaded_box;
+    assert(loaded_box.restore(packed.snapshot()));
+    assert(ammo_box_rounds(*loaded_box.slot(0)) == 800);
+    PlayerSystem healthy(initial);
+    assert(!use_item_from_inventory(loaded_box, 0, healthy, rules, true));
+    for (unsigned i = 1; i <= 10; ++i) {
+        assert(use_item_from_inventory(loaded_box, 0, healthy, rules));
+        assert(loaded_box.count(58) == 1 + 80 * i);
+        assert(ammo_box_rounds(*loaded_box.slot(0)) == 800 - 80 * i);
+    }
+    assert(loaded_box.slot(0)->item_id == 761);
+
+    InventorySystem full_box_inventory;
+    assert(full_box_inventory.add_to_slot(0, 761, 1));
+    assert(full_box_inventory.add_to_slot(1, 11, 50));
+    assert(pack_ammo_into_box(full_box_inventory, 1, 0));
+    for (std::size_t i = 1; i < full_box_inventory.capacity(); ++i)
+        assert(full_box_inventory.add_to_slot(i, 1, 1));
+    assert(!use_item_from_inventory(full_box_inventory, 0, healthy, rules));
+    assert(ammo_box_rounds(*full_box_inventory.slot(0)) == 50);
+    assert(full_box_inventory.count(11) == 0);
     return 0;
 }
