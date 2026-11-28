@@ -61,6 +61,23 @@ int main(){
         assert(!nearby_row(row+1).contains(20,target.y+12));
         assert(!kNearbyClose.contains(160,target.y+12));
     }
+    // Live inventory hand slot and nearby rows are independent of bag slots.
+    assert(kInventoryPanel.contains(kHandCell.x,kHandCell.y));
+    assert(kInventoryPanel.contains(kHandCell.x+kHandCell.w-1,kHandCell.y+kHandCell.h-1));
+    for(auto gear:kEquipment)assert(!overlaps(kHandCell,gear));
+    for(auto cell:kInventoryCells)assert(!overlaps(kHandCell,cell));
+    for(int row=0;row<kLiveNearbyRows;++row){
+        const auto rect=live_nearby_row(row);
+        assert(kInventoryPanel.contains(rect.x,rect.y));
+        assert(kInventoryPanel.contains(rect.x+rect.w-1,rect.y+rect.h-1));
+        for(auto gear:kEquipment)assert(!overlaps(rect,gear));
+        for(auto cell:kInventoryCells)assert(!overlaps(rect,cell));
+        assert(!overlaps(rect,kHandCell));
+        assert(!overlaps(rect,kDetails));
+        assert(!overlaps(rect,kLiveNearbyPrevious));
+        assert(!overlaps(rect,kLiveNearbyNext));
+        if(row+1<kLiveNearbyRows)assert(!overlaps(rect,live_nearby_row(row+1)));
+    }
     // Dual-column tent/stash uses 28x37 source-icon cells in a 30x40 grid;
     // taps in gutters or outside the visible storage pane must do nothing.
     for(int side=0;side<2;++side){

@@ -747,7 +747,7 @@ int main() {
     assert(satchel_first.slot(16)->item_id == 24);
     assert(satchel_first.equipped_satchel_condition() == 69);
 
-    return 0;
+    {
     // GUI_layout source has one hand cell, no free backpack cells.
     InventorySystem strict;
     strict.bind_source_storage({false,false,false});
@@ -770,4 +770,6 @@ int main() {
     assert(!recovered.slot_enabled(10) && recovered.slot(10)->item_id==18);
     assert(recovered.move(10,9));
     assert(recovered.slot(10)->empty() && recovered.slot(9)->item_id==18);
+    }
+    return 0;
 }

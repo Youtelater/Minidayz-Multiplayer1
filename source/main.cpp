@@ -3740,7 +3740,7 @@ private:
         if(nearby_page_>0)renderer.draw_text("<",kLiveNearbyPrevious.x+10,kLiveNearbyPrevious.y,0.18f);
         if((nearby_page_+1)*page.indices.size()<page.total)
             renderer.draw_text(">",kLiveNearbyNext.x+10,kLiveNearbyNext.y,0.18f);
-        if(nearby_pickup_failed_ && page.total)renderer.draw_text("NO ROOM",11,181,0.15f);
+        if(nearby_pickup_failed_ && page.total)renderer.draw_text("NO ROOM",11,217,0.15f);
     }
 
     const minidayz::WorldPlacement* near_bunker_entrance() const noexcept {
