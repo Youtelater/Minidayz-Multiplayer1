@@ -1483,3 +1483,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Manic Emu showed oversized equipment cards crowding storage. The 3DS layout now gives equipment a compact column beside the larger pocket and carry cells. Bag pages use the same storage panel, and a separate bottom row holds item actions.
 - Drawing and touch use the same page-aware rectangles. Equipment and storage indices stay stable across the layout change. Emulator appearance and drag behavior still need an in-game check.
+
+### Step 4B — source-layout correction (2026-11-28)
+
+- User rejected the invented equipment/storage panel layout. Replaced it with a uniform 31% projection of original Construct `GUI_layout` background object 22/UID 4775, original four garment/backpack cards (496/502/503/504), original Rust_layer equipment/slot instance positions, original selection/hider art and original vertical submenu/pickpile artwork. The firearm is rotated as in UID 3106. Rendering and hit-testing share the same geometry.
+- Existing save indices, inventory transactions and modal screens are preserved. Additional native bag pages, separate MP satchel target, enlarged submenu touch rows, native status/footer and existing action routing are 3DS adaptations; the original capacities, dynamic UI event branches, item-frame variants, full context actions and side-by-side runtime appearance are not yet verified as equivalent.
+- Added source-coordinate and touch-overlap regression checks. Source file compared directly with supplied `data.deobfuscated.js`; GitHub Actions and emulator verification remain pending. Step 4B remains open.

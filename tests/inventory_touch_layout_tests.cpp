@@ -5,52 +5,50 @@ int main(){
     using namespace minidayz::items::ui;
     static_assert(kPageSize==15);
     static_assert(kEquipment.size()==9);
-    static_assert(kSlotSize==28);
-    // Equipment hitboxes match the cards and leave room for status text.
+    static_assert(kSlotSize==19);
+    auto overlaps=[](Rect a,Rect b){
+        return a.x<b.x+b.w && b.x<a.x+a.w &&
+               a.y<b.y+b.h && b.y<a.y+a.h;
+    };
     for(int i=0;i<static_cast<int>(kEquipment.size());++i){
-        const auto& r=kEquipment[static_cast<std::size_t>(i)];
+        const auto r=kEquipment[static_cast<std::size_t>(i)];
+        assert(kInventoryPanel.contains(r.x,r.y));
+        assert(kInventoryPanel.contains(r.x+r.w-1,r.y+r.h-1));
         assert(equipment_at(r.x+r.w/2,r.y+r.h/2)==i);
-        assert(kEquipmentPanel.contains(r.x,r.y));
-        assert(kEquipmentPanel.contains(r.x+r.w-1,r.y+r.h-1));
-        for(int j=i+1;j<static_cast<int>(kEquipment.size());++j){
-            const auto& b=kEquipment[static_cast<std::size_t>(j)];
-            const bool overlap=r.x<b.x+b.w && b.x<r.x+r.w &&
-                               r.y<b.y+b.h && b.y<r.y+r.h;
-            assert(!overlap);
-        }
+        for(int j=i+1;j<static_cast<int>(kEquipment.size());++j)
+            assert(!overlaps(r,kEquipment[static_cast<std::size_t>(j)]));
+        for(auto cell:kInventoryCells) assert(!overlaps(r,cell));
     }
-    // Each carried-storage cell uses the same square for input and drawing.
     for(int page=0;page<3;++page){
         for(int local=0;local<kPageSize;++local){
             const auto cell=inventory_cell(local,page);
-            const int cx=cell.x+cell.w/2;
-            const int cy=cell.y+cell.h/2;
-            assert(inventory_at(cell.x+cell.w,cy,page)==-1);
+            const int cx=cell.x+cell.w/2,cy=cell.y+cell.h/2;
             assert(inventory_at(cx,cy,page)==page*kPageSize+local);
             assert(equipment_at(cx,cy)==-1);
-            assert(kStoragePanel.contains(cell.x,cell.y));
-            assert(kStoragePanel.contains(cell.x+cell.w-1,cell.y+cell.h-1));
-            assert(!kActions.contains(cx,cy));
+            assert(kInventoryPanel.contains(cell.x,cell.y));
+            assert(kInventoryPanel.contains(cell.x+cell.w-1,cell.y+cell.h-1));
+            assert(action_at(cx,cy)==-1);
+            for(int other=local+1;other<kPageSize;++other)
+                assert(!overlaps(cell,inventory_cell(other,page)));
         }
     }
-    assert(equipment_at(59,65)==-1); // equipment card gutter
-    assert(equipment_at(85,123)==7); // rifle is independent of melee
-    assert(equipment_at(33,179)==8); // quick pistol
-    assert(inventory_at(303,79,0)==5);
-    assert(inventory_at(303,79,1)==-1);
-    assert(inventory_at(137,165,0)==9);
-    assert(inventory_at(137,165,1)==25);
-    assert(inventory_at(248,123,0)==-1); // no carry slots in vest row
+    // Original order: vest above coat, coat above pants, backpack below.
+    assert(kEquipment[2].y<kEquipment[1].y);
+    assert(kEquipment[1].y<kEquipment[3].y);
+    assert(kEquipment[3].y<kEquipment[5].y);
+    assert(kEquipment[7].h>kEquipment[7].w*2);
+    assert(inventory_cell(6).y<inventory_cell(0).y);
+    assert(inventory_cell(0).y<inventory_cell(3).y);
+    assert(inventory_cell(3).y<inventory_cell(9).y);
     assert(inventory_at(0,0,0)==-1);
-    assert(inventory_at(305,222,0)==-1); // unused 16th tile
     assert(inventory_at(300,238,0)==-1);
-    assert(kActions.y>=kStoragePanel.y+kStoragePanel.h);
-    assert(kActions.y+kActions.h<=kPageNavigation.y);
-    assert(action_at(32,209)==0);
-    assert(action_at(96,209)==1);
-    assert(action_at(160,209)==2);
-    assert(action_at(224,209)==3);
-    assert(action_at(288,209)==4);
+    for(int i=0;i<5;++i){
+        const auto b=action_rect(i);
+        assert(action_at(b.x+b.w/2,b.y+b.h/2)==i);
+        for(auto cell:kInventoryCells) assert(!overlaps(b,cell));
+        for(auto gear:kEquipment) assert(!overlaps(b,gear));
+        assert(!overlaps(b,kPageNavigation));
+    }
     assert(action_at(160,160)==-1);
     assert(kPageNavigation.contains(12,230));
     assert(!kPageNavigation.contains(30,215));

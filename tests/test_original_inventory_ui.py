@@ -2,7 +2,7 @@
 """Source-art and touch-integrity regression for MiniDAYZ's 3DS inventory.
 
 The underlying artwork is authored in the supplied root Construct project;
-the 3DS 320x240 card positions are an adaptation, not original pixel parity.
+the original GUI_layout coordinates share a uniform 3DS touchscreen projection.
 """
 from pathlib import Path
 R=Path(__file__).resolve().parents[1]
@@ -25,11 +25,8 @@ assert "kOriginalSlotArt" not in src
 assert "draw_inventory_item(renderer,item->item_id," in src
 assert "renderer.draw_item_icon(item_id, x, y, width, height, depth, rotation)" in src
 assert "renderer.draw_text(label, x - width * 0.45f, y - 3.0f, 0.16f)" in src
-# The original cyan gui_slot_bg is a drag selection graphic, not the
-# parchment base, so the new square cells deliberately do not use it.
-assert "kOriginalSlotBackgroundArt" not in src.split(
-    "const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);",1)[1].split(
-    "const std::size_t page_count",1)[0]
+# The original cyan gui_slot_bg is used only on a selected/drag target.
+assert "ui_art({294,0,0}" in src
 grid=src.split("const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);",1)[1].split(
     "const std::size_t page_count",1)[0]
 assert "kOriginalInventoryCardArt" not in grid, (
@@ -42,7 +39,8 @@ assert "minidayz::items::ui::inventory_cell(local,inventory_page_)" in src
 assert "ground_loot_.pickup_at(" in src
 assert "if (i!=3 && (!selected_item || selected_item->empty()" in src
 assert "minidayz::items::ui::kEquipment" in src
-assert "minidayz::items::ui::kActions" in src
+assert "minidayz::items::ui::action_at" in src
+assert "minidayz::items::ui::action_rect" in src
 assert "minidayz::items::ui::kPageNavigation" in src
 # Touch down must not instantly unequip gear, or original item condition
 # and drop targets are lost before the release event.
@@ -90,7 +88,12 @@ assert "kOriginalSlotArt" not in bottom
 assert "inventory_.equipped_backpack()" in bottom
 assert "inventory_.equipped_satchel()" in bottom
 assert "drag_target_equipment_slot_==static_cast<int>(i)" in bottom
-assert "renderer.draw_text(equipment_labels[i],x+4,y+2" in bottom
+assert "equipment_labels" not in bottom
+assert "kClothingCards" in bottom
+assert "card_objects[]{496,502,503,504}" in bottom
+assert "kEquipmentPanel" not in bottom and "kStoragePanel" not in bottom
+assert "ui_art({hider,0,0}" in bottom
+assert "ui_art({294,0,0}" in bottom
 assert '%.24s' in bottom
 assert 'return inventory_.slot_enabled(index) || (item && !item->empty())' in src
 assert "if (crafting_open_)" in bottom
@@ -99,7 +102,7 @@ assert "if (details_open_)" in bottom
 assert "kOriginalSlotArt" not in top
 assert "active_held_slot_" in top
 
-assert "icon_width,icon_height,0.86f);" in src, "Gear art fits the compact card"
+assert "icon_width,icon_height,0.86f,i==7?-1.5707963268f:0.0f);" in src, "Original firearm orientation"
 assert "active_held_slot_" in src, "Separate firearm/melee mode must control player stance"
 assert "std::uint16_t item_id=selected && !selected->empty()" in src
 assert "source_item_description(item_id)" in src
@@ -119,3 +122,36 @@ assert "ui::kEquipment" in src
 # Original artwork must not vanish under its own fallback panel.
 assert "C2D_Color32(70, 60, 48, 255),0.01f" in src
 print("PASS: original inventory art, selection, equipment drag and depth checks")
+
+# Independently check all source-derived projected positions against the
+# original Construct layout, not another native UI design.
+import json, math, re
+project=json.loads(re.sub(r"(?<![A-Za-z0-9_.])-\s+(?=\d)","-",
+    (R/"data/stage1/construct_project_parsed.json").read_text(encoding="utf-8-sig")))["project"]
+layout=next(l for l in project[5] if l[0]=="GUI_layout")
+layers={l[0]:l[14] for l in layout[6]}
+def instance(layer, obj, uid):
+    return next(i[0] for i in layers[layer] if i[1:3]==[obj,uid])
+def source_rect(g):
+    x,y,_,w,h,_,angle,_,ax,ay=g[:10]
+    pts=[(x+math.cos(angle)*a-math.sin(angle)*b,
+          y+math.sin(angle)*a+math.cos(angle)*b)
+         for a in (-w*ax,w*(1-ax)) for b in (-h*ay,h*(1-ay))]
+    xx,yy=zip(*pts)
+    return tuple(round(v) for v in (min(xx),min(yy),max(xx)-min(xx),max(yy)-min(yy)))
+header=(R/"include/minidayz/inventory_touch_layout.hpp").read_text()
+def array_rects(name):
+    block=header.split(name+"{{",1)[1].split("}};",1)[0]
+    return [tuple(map(int,m)) for m in re.findall(r"project_rect\((-?\d+),(-?\d+),(\d+),(\d+)\)",block)]
+assert source_rect(instance("GUI",22,4775))==(-2351,236,838,566)
+assert array_rects("kClothingCards")==[
+    source_rect(instance("GUI",o,u)) for o,u in
+    ((496,8809),(502,8822),(503,8823),(504,8824))]
+gear=array_rects("kEquipment")
+for n,o,u in ((0,5,3110),(1,9,3112),(2,12,3109),(3,13,3104),
+              (4,19,3105),(5,4,3111),(7,1,3106),(8,24,1048)):
+    assert gear[n]==source_rect(instance("Rust_layer",o,u))
+assert array_rects("kInventoryCells")==[
+    source_rect(instance("Rust_layer",6,u)) for u in
+    (4660,4661,4664,3107,3113,3108,3126,4659,4665,3114,3116,3118,3115,3117,3119)]
+print("PASS: inventory projected rectangles match original GUI_layout instance geometry")

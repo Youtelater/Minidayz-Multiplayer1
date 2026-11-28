@@ -11,22 +11,69 @@ struct Rect {
         return px>=x && px<x+w && py>=y && py<y+h;
     }
 };
+// Original GUI_layout, GUI background object 22, UID 4775:
+// anchor (-1932,528), size 838x566, origin (0.5,292/566).
+// All source rectangles below are absolute Construct coordinates, before
+// the uniform 31% touchscreen projection. The only layout adaptation is
+// the screen offset/scale, the separate MP satchel target and paging.
+inline constexpr int kSourceLeft=-2351;
+inline constexpr int kSourceTop=236;
+inline constexpr int kScaleNumerator=31;
+inline constexpr int kScaleDenominator=100;
+inline constexpr int project_length(int n) noexcept {
+    return (n*kScaleNumerator+kScaleDenominator/2)/kScaleDenominator;
+}
+constexpr Rect project_rect(int x,int y,int w,int h) noexcept {
+    return {6+project_length(x-kSourceLeft),
+            42+project_length(y-kSourceTop),
+            project_length(w),project_length(h)};
+}
+inline constexpr Rect kInventoryPanel=project_rect(-2351,236,838,566);
 inline constexpr std::array<Rect,9> kEquipment{{
-    {9,55,49,25},     // head
-    {61,55,49,25},    // coat
-    {9,83,49,25},     // vest
-    {61,83,49,25},    // pants
-    {9,111,49,25},    // hands
-    {9,139,49,25},    // backpack
-    {61,139,49,25},   // satchel
-    {61,111,49,25},   // firearm
-    {9,167,49,25}     // quick pistol
+    project_rect(-1879,269,71,81),   // Rust_layer object 5, UID 3110 helmet
+    project_rect(-2100,385,56,56),   // object 9, UID 3112 outerwear
+    project_rect(-2100,257,56,56),   // object 12, UID 3109 vest
+    project_rect(-2100,514,56,56),   // object 13, UID 3104 pants
+    project_rect(-1884,529,82,100),  // object 19, UID 3105 melee
+    project_rect(-2096,648,56,56),   // object 4, UID 3111 backpack
+    project_rect(-1635,273,64,64),   // 3DS adapter: t1150 shares the pistol's source anchor
+    project_rect(-1747,376,79,242),  // object 1, UID 3106 firearm, rotated -pi/2
+    project_rect(-1744,273,66,46)    // object 24, UID 1048 pistol
+}};
+// Original GUI layer card objects 496, 502, 503 and 504 (UIDs 8809,
+// 8822, 8823, 8824). These surround the matching Rust_layer slots.
+inline constexpr std::array<Rect,4> kClothingCards{{
+    project_rect(-2099,256,182,124), // vest
+    project_rect(-2099,388,182,124), // outerwear
+    project_rect(-2099,516,182,124), // pants
+    project_rect(-2097,646,432,124)  // backpack
 }};
 inline constexpr int kPageSize=15;
-inline constexpr Rect kEquipmentPanel{6,43,107,152};
-inline constexpr Rect kStoragePanel{117,43,197,152};
-inline constexpr int kSlotSize=28;
-inline constexpr Rect kActions{0,198,320,22};
+inline constexpr int kSlotSize=project_length(60);
+// Source object 6 slots in Rust_layer. Native save indices are kept
+// unchanged: outerwear 0..2, pants 3..5, vest 6..8, carry 9..14.
+// Extended storage still uses the same physical targets on a bag page.
+inline constexpr std::array<Rect,kPageSize> kInventoryCells{{
+    project_rect(-2099,445,60,60), // UID 4660
+    project_rect(-2038,445,60,60), // UID 4661
+    project_rect(-1976,445,60,60), // UID 4664
+    project_rect(-2102,574,60,60), // UID 3107
+    project_rect(-2038,574,60,60), // UID 3113
+    project_rect(-1976,574,60,60), // UID 3108
+    project_rect(-2099,316,60,60), // UID 3126
+    project_rect(-2037,316,60,60), // UID 4659
+    project_rect(-1975,316,60,60), // UID 4665
+    project_rect(-2098,706,60,60), // UID 3114
+    project_rect(-2034,706,60,60), // UID 3116
+    project_rect(-1972,706,60,60), // UID 3118
+    project_rect(-1910,706,60,60), // UID 3115
+    project_rect(-1848,706,60,60), // UID 3117
+    project_rect(-1786,706,60,60)  // UID 3119
+}};
+inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
+// Original submenu t292 (UID 3148) is on the right. Enlarge its row
+// spacing for stylus taps, and retain the existing native action IDs.
+inline constexpr Rect kActions{256,124,64,80};
 inline constexpr Rect kPageNavigation{9,225,302,14};
 
 constexpr int equipment_at(int x,int y) noexcept {
@@ -34,26 +81,22 @@ constexpr int equipment_at(int x,int y) noexcept {
         if(kEquipment[i].contains(x,y))return static_cast<int>(i);
     return -1;
 }
-// Keep stable inventory indices so old saves and drag transactions use
-// the same slots regardless of the displayed storage group.
 constexpr Rect inventory_cell(int local, std::size_t page = 0) noexcept {
+    (void)page;
     if (local < 0 || local >= kPageSize) return {};
-    if (page != 0)
-        return {125+(local%5)*37, 68+(local/5)*42, kSlotSize,kSlotSize};
-    // Keep the three clothing groups contiguous in the model. The six
-    // general carry slots share the bottom row.
-    if (local < 6)
-        return {123+local*31,68,kSlotSize,kSlotSize};
-    if (local < 9)
-        return {123+(local-6)*31,110,kSlotSize,kSlotSize};
-    return {123+(local-9)*31,154,kSlotSize,kSlotSize};
+    return kInventoryCells[static_cast<std::size_t>(local)];
 }
-
 constexpr int inventory_at(int x,int y,std::size_t page) noexcept {
     for(int local=0;local<kPageSize;++local)
         if(inventory_cell(local,page).contains(x,y))
             return static_cast<int>(page*kPageSize)+local;
     return -1;
+}
+constexpr Rect action_rect(int action) noexcept {
+    if(action==3) return kNearby;
+    if(action<0 || action>4) return {};
+    const int row=action==4?3:action;
+    return {kActions.x,kActions.y+20*row,kActions.w,20};
 }
 inline constexpr int kNearbyRows=6;
 inline constexpr Rect kNearbyPrevious{12,209,80,22};
@@ -64,7 +107,9 @@ constexpr Rect nearby_row(int index) noexcept {
 }
 
 constexpr int action_at(int x,int y) noexcept {
-    return kActions.contains(x,y) ? x/64 : -1;
+    for(int action=0;action<5;++action)
+        if(action_rect(action).contains(x,y))return action;
+    return -1;
 }
 
 // Tent / Supplies Stash is a different 5x3 dual-pane inventory.

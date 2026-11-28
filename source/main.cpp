@@ -1076,8 +1076,7 @@ public:
            input.touch.py>=94 && input.touch.py<220)
             details_scroll_+=3;
         if (!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed &&
-            minidayz::items::ui::kActions.contains(
-                input.touch.px,input.touch.py)) {
+            minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0) {
             const int action = minidayz::items::ui::action_at(
                 input.touch.px,input.touch.py);
             if (action == 3) {
@@ -2068,10 +2067,17 @@ public:
             return renderer.draw_source_sprite_fitted(art.object,
                 art.animation, art.frame, x, y, w, h, depth);
         };
-        // Original inventory backdrop: 419x283. Preserve its aspect ratio
-        // as 320x216, rather than deforming it to the 320x240 display.
+        // Match the original Construct inventory backdrop to the same
+        // projection as the equipment and pocket hitboxes. Other native
+        // modal panels keep their existing full-screen backdrop.
+        const bool standard_inventory =
+            !storage_open_ && !crafting_open_ && !perks_open_ && !details_open_;
+        const auto inventory_panel=minidayz::items::ui::kInventoryPanel;
         if (!ui_art(minidayz::stage1::kOriginalInventoryBackgroundArt,
-                    0.0f, 12.0f, 320.0f, 216.0f, 0.05f)) {
+                    standard_inventory?inventory_panel.x:0.0f,
+                    standard_inventory?inventory_panel.y:12.0f,
+                    standard_inventory?inventory_panel.w:320.0f,
+                    standard_inventory?inventory_panel.h:216.0f,0.05f)) {
             // The fallback must be BEHIND every original inventory sprite,
             // not at the default .5f depth where it hides its own artwork.
             renderer.draw_solid_rect(0.0f, 0.0f, 320.0f, 240.0f,
@@ -2177,21 +2183,18 @@ public:
             renderer.draw_text(cold_status,10.0f,33.0f,0.15f);
         }
         if (!storage_open_ && !crafting_open_ && !perks_open_ && !details_open_) {
-            static constexpr const char* equipment_labels[] = {
-                "HELM", "COAT", "VEST", "PANTS", "HAND", "PACK", "SATCHEL", "GUN", "QUICK"
-            };
             const auto* selected_item=selected_inventory_slot_>=0
                 ? inventory_.slot(static_cast<std::size_t>(selected_inventory_slot_))
                 : nullptr;
             const auto equip_item = selected_item && selected_item->count == 1
                 ? selected_item->item_id : 0;
-            const auto gear_panel = minidayz::items::ui::kEquipmentPanel;
-            const auto storage_panel = minidayz::items::ui::kStoragePanel;
-            renderer.draw_solid_rect(gear_panel.x,gear_panel.y,gear_panel.w,gear_panel.h,
-                C2D_Color32(39,44,42,255),0.14f);
-            renderer.draw_solid_rect(storage_panel.x,storage_panel.y,storage_panel.w,storage_panel.h,
-                C2D_Color32(44,50,47,255),0.14f);
-            renderer.draw_text("EQUIPMENT",10,44,0.18f);
+            // Paint the original GUI instances, not native colored cards.
+            // Frame zero is the authored initial frame for each card.
+            constexpr std::uint16_t card_objects[]{496,502,503,504};
+            for(std::size_t n=0;n<minidayz::items::ui::kClothingCards.size();++n){
+                const auto card=minidayz::items::ui::kClothingCards[n];
+                (void)ui_art({card_objects[n],0,0},card.x,card.y,card.w,card.h,0.20f);
+            }
             for (std::size_t i = 0; i < minidayz::items::ui::kEquipment.size(); ++i) {
                 const auto& card=minidayz::items::ui::kEquipment[i];
                 const float x=static_cast<float>(card.x);
@@ -2208,30 +2211,36 @@ public:
                      : i == 6 ? is_source_satchel(equip_item)
                      : i == 8 ? is_mp_quick_pistol(equip_item)
                      : EquipmentSystem::item_fits_slot(equip_item, gear_slot));
-                renderer.draw_solid_rect(x,y,w,h,selected
-                    ? C2D_Color32(123,96,55,255)
-                    : C2D_Color32(59,66,62,255),0.24f);
-                if (matched_slot)
-                    renderer.draw_solid_rect(x+3,y+h-2,w-6,1,
-                        C2D_Color32(149,190,132,255),0.88f);
-                renderer.draw_text(equipment_labels[i],x+4,y+2,0.18f);
+                // The source backdrop/card contains the slot outlines.
+                // Use the original selection sprite for the selected/valid target.
+                if(i==6) (void)ui_art({1141,0,0},x,y,w,h,0.26f);
+                if(selected || matched_slot)
+                    (void)ui_art({294,0,0},x,y,w,h,0.75f);
+
 
                 const auto item_id=i==5 ? inventory_.equipped_backpack()
                     : i==6 ? inventory_.equipped_satchel()
                     : i==8 ? equipment_.quick_pistol()
                     : equipment_.equipped(gear_slot_for_card(static_cast<int>(i)));
-                if (!item_id) continue;
-                const float icon_height=h-11.0f;
-                const float icon_width=std::min(34.0f,w-8.0f);
-                draw_inventory_item(renderer,item_id,x+w*0.5f,y+9.0f+icon_height*0.5f,
-                    icon_width,icon_height,0.86f);
+                if (!item_id) {
+                    // Original cover frames for empty garment/bag cards.
+                    const int cover=i==2?0:i==1?1:i==3?2:i==5?3:-1;
+                    if(cover>=0)
+                        (void)ui_art({628,0,static_cast<std::uint32_t>(cover)},x,y,w,h,0.66f);
+                    continue;
+                }
+                const float icon_height=h-3.0f;
+                const float icon_width=w-2.0f;
+                draw_inventory_item(renderer,item_id,x+w*0.5f,y+h*0.5f,
+                    icon_width,icon_height,0.86f,i==7?-1.5707963268f:0.0f);
                 const auto condition=i==5 ? inventory_.equipped_backpack_condition()
                     : i==6 ? inventory_.equipped_satchel_condition()
                     : i==8 ? equipment_.quick_pistol_snapshot().condition
                     : equipment_.snapshot().conditions[gear_index_for_card(static_cast<int>(i))];
-                renderer.draw_solid_rect(x+4,y+h-3,w-8,1,C2D_Color32(34,30,25,255),0.87f);
-                renderer.draw_solid_rect(x+4,y+h-3,(w-8)*condition/100.0f,1,
-                    C2D_Color32(216,175,103,255),0.88f);
+                char gear_condition[8]{};
+                std::snprintf(gear_condition,sizeof(gear_condition),"%u%%",
+                              static_cast<unsigned>(condition));
+                renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
             }
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT"
@@ -2239,13 +2248,10 @@ public:
             for (int i = 0; i < 5; ++i) {
                 if (i!=3 && (!selected_item || selected_item->empty() ||
                              (i==4 && selected_item->count<2))) continue;
-                const float x = static_cast<float>(i * 64);
-                renderer.draw_solid_rect(x+1.0f,
-                    static_cast<float>(minidayz::items::ui::kActions.y),
-                    62.0f,static_cast<float>(minidayz::items::ui::kActions.h),
-                    C2D_Color32(77,87,76,255),0.61f);
-                renderer.draw_text(actions[i],x+13.0f,
-                    static_cast<float>(minidayz::items::ui::kActions.y+6),0.27f);
+                const auto button=minidayz::items::ui::action_rect(i);
+                const std::uint16_t object=i==3?537:292;
+                (void)ui_art({object,0,0},button.x,button.y,button.w,button.h,0.61f);
+                renderer.draw_text(actions[i],button.x+5.0f,button.y+6.0f,0.23f);
             }
         }
         if (perks_open_) {
@@ -2571,16 +2577,11 @@ public:
             renderer.draw_text("CRAFT", 132.0f, 226.0f, 0.29f);
             return;
         }
-        if (inventory_page_==0) {
-            constexpr const char* pocket_labels[]{"COAT POCKETS","PANTS POCKETS","VEST POCKETS","CARRY"};
-            constexpr int group_slots[]{0,3,6,9};
-            for (std::size_t i=0; i<std::size(group_slots); ++i) {
-                const auto cell=minidayz::items::ui::inventory_cell(group_slots[i]);
-                renderer.draw_text(pocket_labels[i],cell.x,cell.y-12,0.18f);
-            }
-        } else {
-            renderer.draw_text("BAG STORAGE",125,53,0.20f);
-        }
+        // Additional native storage pages preserve logical save indices.
+        // Explicitly identify them rather than describing bag contents
+        // as pockets of a different garment.
+        if(inventory_page_!=0)
+            renderer.draw_text("BAG PAGE",15,78,0.20f);
         const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);
         for(int local=0;local<minidayz::items::ui::kPageSize;++local) {
             const int index=page_start+local;
@@ -2600,19 +2601,18 @@ public:
             // whose first frame is a can. Painting that frame in EVERY
             // empty slot caused the sixteen identical cans in Manic Emu.
             // Keep the original panel visible, draw only actual owned items.
-            renderer.draw_solid_rect(x,y,size,size,
-                enabled ? C2D_Color32(69,78,71,255) : C2D_Color32(36,42,38,255),0.30f);
+            if(!enabled && (!item || item->empty())) {
+                // Original GUI slot hider, not a made-up green storage square.
+                const std::uint16_t hider=index<3?10:index<6?14:index<9?18:7;
+                (void)ui_art({hider,0,0},x,y,size,size,0.55f);
+            }
             if(selected || (enabled && drag_target_slot_==index)) {
-                const u32 gold=C2D_Color32(229,190,96,255);
-                renderer.draw_solid_rect(x,y,size,2.0f,gold,0.92f);
-                renderer.draw_solid_rect(x,y+size-2.0f,size,2.0f,gold,0.92f);
-                renderer.draw_solid_rect(x,y,2.0f,size,gold,0.92f);
-                renderer.draw_solid_rect(x+size-2.0f,y,2.0f,size,gold,0.92f);
+                (void)ui_art({294,0,0},x,y,size,size,0.76f);
             }
             if(restricted){
                 const auto satchel=inventory_.equipped_satchel();
-                renderer.draw_text(satchel==459||satchel==753?"ARMY":"MED",
-                                   x+3.0f,y+2.0f,0.14f);
+                renderer.draw_text(satchel==459||satchel==753?"A":"M",
+                                   x+1.0f,y+1.0f,0.14f);
             }
             if(!item||item->empty())continue;
             // Item-ID to source Construct object comes from MDZItemTable.
@@ -2624,7 +2624,7 @@ public:
             if (amount_to_show > (ammo_box ? 0u : 1u)) {
                 char amount[10]{};
                 std::snprintf(amount,sizeof(amount),"%u",amount_to_show);
-                renderer.draw_text(amount,x+(ammo_box ? 3.0f : 11.0f),y+14.0f,0.16f);
+                renderer.draw_text(amount,x+2.0f,y+size-8.0f,0.15f);
             }
             const float condition=static_cast<float>(item->condition)-
                 static_cast<float>(item->fractional_loss)/100.0f;
