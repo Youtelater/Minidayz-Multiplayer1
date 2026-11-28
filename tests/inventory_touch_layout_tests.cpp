@@ -5,7 +5,9 @@ int main(){
     using namespace minidayz::items::ui;
     static_assert(kPageSize==15);
     static_assert(kEquipment.size()==9);
-    static_assert(kSlotSize==19);
+    static_assert(kSlotSize==23);
+    static_assert(kInventoryPanel.x==0 && kInventoryPanel.y==0 &&
+                  kInventoryPanel.w==320 && kInventoryPanel.h==240);
     auto overlaps=[](Rect a,Rect b){
         return a.x<b.x+b.w && b.x<a.x+a.w &&
                a.y<b.y+b.h && b.y<a.y+a.h;
@@ -51,6 +53,7 @@ int main(){
     }
     assert(action_at(160,160)==-1);
     assert(kPageNavigation.contains(12,230));
+    assert(!overlaps(kDetails,kNearby));
     assert(!kPageNavigation.contains(30,215));
     for (int row=0;row<kNearbyRows;++row) {
         const auto target=nearby_row(row);

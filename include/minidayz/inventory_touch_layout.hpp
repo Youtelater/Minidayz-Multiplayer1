@@ -13,20 +13,18 @@ struct Rect {
 };
 // Original GUI_layout, GUI background object 22, UID 4775:
 // anchor (-1932,528), size 838x566, origin (0.5,292/566).
-// All source rectangles below are absolute Construct coordinates, before
-// the uniform 31% touchscreen projection. The only layout adaptation is
-// the screen offset/scale, the separate MP satchel target and paging.
+// Source layout occupies the entire 320x240 lower touchscreen. Apply
+// the SAME edge-to-edge projection to art, slots and touch input.
+// The original 838:566 aspect is adapted to 320:240 (no hidden margins).
 inline constexpr int kSourceLeft=-2351;
 inline constexpr int kSourceTop=236;
-inline constexpr int kScaleNumerator=31;
-inline constexpr int kScaleDenominator=100;
-inline constexpr int project_length(int n) noexcept {
-    return (n*kScaleNumerator+kScaleDenominator/2)/kScaleDenominator;
-}
+constexpr int project_x(int n) noexcept {return (n*320+419)/838;}
+constexpr int project_y(int n) noexcept {return (n*240+283)/566;}
+constexpr int project_length(int n) noexcept {return project_x(n);}
 constexpr Rect project_rect(int x,int y,int w,int h) noexcept {
-    return {6+project_length(x-kSourceLeft),
-            42+project_length(y-kSourceTop),
-            project_length(w),project_length(h)};
+    const int left=project_x(x-kSourceLeft),top=project_y(y-kSourceTop);
+    return {left,top,project_x(x+w-kSourceLeft)-left,
+                     project_y(y+h-kSourceTop)-top};
 }
 inline constexpr Rect kInventoryPanel=project_rect(-2351,236,838,566);
 inline constexpr std::array<Rect,9> kEquipment{{
@@ -73,8 +71,15 @@ inline constexpr std::array<Rect,kPageSize> kInventoryCells{{
 inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
 // Original submenu t292 (UID 3148) is on the right. Enlarge its row
 // spacing for stylus taps, and retain the existing native action IDs.
-inline constexpr Rect kActions{256,124,64,80};
-inline constexpr Rect kPageNavigation{9,225,302,14};
+inline constexpr Rect kActions{273,78,47,100};
+inline constexpr Rect kDetails{12,45,76,20}; // native item-info affordance in empty left pane
+inline constexpr Rect kPageNavigation{0,230,320,10};
+inline constexpr std::array<Rect,4> kEmptyCovers{{
+    project_rect(-2051,270,82,88), // t628 vest UID 734
+    project_rect(-2061,400,100,96), // outerwear UID 736
+    project_rect(-2065,526,94,98), // pants UID 739
+    project_rect(-1927,662,98,98) // backpack UID 740
+}};
 
 constexpr int equipment_at(int x,int y) noexcept {
     for(std::size_t i=0;i<kEquipment.size();++i)
@@ -96,7 +101,7 @@ constexpr Rect action_rect(int action) noexcept {
     if(action==3) return kNearby;
     if(action<0 || action>4) return {};
     const int row=action==4?3:action;
-    return {kActions.x,kActions.y+20*row,kActions.w,20};
+    return {kActions.x,kActions.y+25*row,kActions.w,25};
 }
 inline constexpr int kNearbyRows=6;
 inline constexpr Rect kNearbyPrevious{12,209,80,22};

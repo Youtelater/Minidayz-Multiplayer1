@@ -809,8 +809,7 @@ public:
         // B/Y or a lower-screen close tap returns to the backpack.
         // This screen is an adaptation of the original minimap/map display,
         // and MUST be compared to its Construct MiniMap_legend/GUI events.
-        const bool map_button_tap=input.touching && !touch_down_ &&
-            input.touch.px>=258 && input.touch.py<14;
+        const bool map_button_tap=false; // Y is the dedicated 3DS map control
         if(!source_bed_build_.active && !nearby_open_ &&
            ((input.pressed & KEY_Y) || map_button_tap)) {
             map_open_=!map_open_;
@@ -929,7 +928,8 @@ public:
 
         // Cycle inventory -> crafting -> tent storage -> perks -> inventory.
         // Every Stage 2 panel stays on the lower 3DS touchscreen.
-        if (touch_pressed && input.touch.py >= 223 &&
+        if (touch_pressed && input.touch.py >=
+                ((!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_)?230:223) &&
             input.touch.px >= 110 && input.touch.px < 210) {
             if (perks_open_) {
                 perks_open_ = false;
@@ -1067,7 +1067,10 @@ public:
         // Source-backed item operations are accessible without physical
         // buttons. This narrow action strip stays on the lower touchscreen.
         if (!crafting_open_ && !storage_open_ && !perks_open_ && touch_pressed &&
-            input.touch.py >= 25 && input.touch.py < 38) {
+            ((details_open_ && input.touch.py>=25 && input.touch.py<38) ||
+             (!details_open_ && (selected_inventory_slot_>=0 || selected_equipment_slot_>=0) &&
+              minidayz::items::ui::kDetails.contains(
+                 input.touch.px,input.touch.py)))) {
             details_open_ = !details_open_;
             details_scroll_=0;
         }
@@ -2067,47 +2070,15 @@ public:
             return renderer.draw_source_sprite_fitted(art.object,
                 art.animation, art.frame, x, y, w, h, depth);
         };
-        // Match the original Construct inventory backdrop to the same
-        // projection as the equipment and pocket hitboxes. Other native
-        // modal panels keep their existing full-screen backdrop.
         const bool standard_inventory =
             !storage_open_ && !crafting_open_ && !perks_open_ && !details_open_;
         const auto inventory_panel=minidayz::items::ui::kInventoryPanel;
         if (!ui_art(minidayz::stage1::kOriginalInventoryBackgroundArt,
-                    standard_inventory?inventory_panel.x:0.0f,
-                    standard_inventory?inventory_panel.y:12.0f,
-                    standard_inventory?inventory_panel.w:320.0f,
-                    standard_inventory?inventory_panel.h:216.0f,0.05f)) {
-            // The fallback must be BEHIND every original inventory sprite,
-            // not at the default .5f depth where it hides its own artwork.
+                    0.0f, 0.0f, 320.0f, 240.0f, 0.05f)) {
             renderer.draw_solid_rect(0.0f, 0.0f, 320.0f, 240.0f,
                                      C2D_Color32(70, 60, 48, 255),0.01f);
         }
-        renderer.draw_solid_rect(6.0f, 6.0f, 308.0f, 25.0f, C2D_Color32(54, 68, 55, 255));
-        renderer.draw_solid_rect(258.0f,1.0f,56.0f,13.0f,
-            C2D_Color32(92,81,52,255),0.68f);
-        renderer.draw_text("Y MAP",267.0f,3.0f,0.27f);
-        // Compact live player status meters. Values are normalized against
-        // the preview caps above; exact source caps/rates remain under audit.
-        const auto meter = [&](float x, float value, float maximum, u32 color) {
-            renderer.draw_solid_rect(x, 15.0f, 68.0f, 8.0f,
-                                     C2D_Color32(8, 12, 10, 255));
-            const float ratio = maximum > 0.0f
-                ? std::max(0.0f, std::min(1.0f, value / maximum)) : 0.0f;
-            renderer.draw_solid_rect(x + 1.0f, 16.0f, 66.0f * ratio, 6.0f, color);
-        };
-        const auto& stats = player_.state();
-        meter(10.0f, stats.health, preview_rules_.max_health,
-              C2D_Color32(190, 65, 55, 255));
-        meter(88.0f, stats.hunger, preview_rules_.max_hunger,
-              C2D_Color32(204, 151, 65, 255));
-        meter(166.0f, stats.thirst, preview_rules_.max_thirst,
-              C2D_Color32(65, 145, 205, 255));
-        const float temperature_ratio = (stats.temperature -
-            preview_rules_.min_temperature) /
-            (preview_rules_.max_temperature - preview_rules_.min_temperature);
-        meter(244.0f, temperature_ratio * 100.0f, 100.0f,
-              C2D_Color32(75, 180, 165, 255));
+        (void)inventory_panel;
         // Show the exact source-localized item name above the touch slots.
         // The source is the original root l_eng_items.xml, never a guessed ID
         // or a name from the excluded newer Minidayz folder.
@@ -2130,70 +2101,48 @@ public:
                 if(const char* name=minidayz::items::source_item_name(selected_id)){
                     char label[25]{};
                     std::snprintf(label,sizeof(label),"%.24s",name);
-                    renderer.draw_text(label,10.0f,25.0f,0.19f);
+                    renderer.draw_text(label,standard_inventory?12.0f:10.0f,
+                        standard_inventory?68.0f:25.0f,0.19f);
                 }
             }
         }
-        // Bleeding/infection and temperature remain visible while managing
-        // items. These are the actual player state values, not guessed effects.
-        char survival_labels[96]{};
-        std::snprintf(survival_labels, sizeof(survival_labels),
-                      "T %.1f  B %.1f  I %.1f",
-                      static_cast<double>(stats.temperature),
-                      static_cast<double>(stats.bleeding),
-                      static_cast<double>(stats.infection));
-        renderer.draw_text(survival_labels, 163.0f, 25.0f, 0.14f);
-        // Show the ACTIVE original-source exposure, not the day-only
-        // expression during rain or nighttime. Original cold branches apply
-        // different rules to clothing warmth; the already-computed
-        // source_weather_exposure_ preserves those source conditions.
-        const char* weather_phase = rain_timer_.active()
-            ? "RAIN" : day_night_.day_mode() ? "DAY" : "NIGHT";
-        char cold_status[64]{};
-        std::snprintf(cold_status, sizeof(cold_status),
-            "%s  EXPOSURE %.1f  WARMTH %.1f",
-            weather_phase,
-            static_cast<double>(source_weather_exposure_),
-            static_cast<double>(equipment_.temperature_offset()));
-
-        if (item_use_runtime_.busy()) {
-            char treatment[48]{};
-            const auto* rule = minidayz::items::ItemUseRuntime::medical_rule(
-                item_use_runtime_.snapshot().pending_medical_item_id);
-            const auto pending_item_id = item_use_runtime_.snapshot().pending_medical_item_id;
-            std::snprintf(treatment, sizeof(treatment), "%s %.1fs",
-                pending_item_id == minidayz::items::ItemUseRuntime::kOriginalNewspaperItemId
-                    ? "READING +50XP" :
-                pending_item_id == minidayz::items::ItemUseRuntime::kOriginalScoutHandbookItemId
-                    ? "READING +200XP" :
-                    rule && rule->action == minidayz::items::SourceMedicalAction::stop_bleeding
-                        ? "BANDAGING" : "TREATMENT",
-                static_cast<double>(item_use_runtime_.remaining()));
-            renderer.draw_text(treatment,10.0f,33.0f,0.18f);
-        } else if (near_bunker_entrance()) {
-            renderer.draw_text("A: ENTER BUNKER",10.0f,33.0f,0.18f);
-        } else if (near_bridge_platform()) {
-            renderer.draw_text("A: ENTER BRIDGE",10.0f,33.0f,0.18f);
-        } else if (source_furniture_feedback_seconds_>0.0f &&
-                   source_furniture_feedback_ && *source_furniture_feedback_) {
-            char notice[51]{};
-            std::snprintf(notice,sizeof(notice),"%.50s",source_furniture_feedback_);
-            renderer.draw_text(notice,10.0f,33.0f,0.18f);
-        } else {
-            renderer.draw_text(cold_status,10.0f,33.0f,0.15f);
-        }
+        // Survival HUD and gameplay feedback are rendered on TOP, not
+        // in the inventory. The bottom is reserved for item interaction.
         if (!storage_open_ && !crafting_open_ && !perks_open_ && !details_open_) {
             const auto* selected_item=selected_inventory_slot_>=0
                 ? inventory_.slot(static_cast<std::size_t>(selected_inventory_slot_))
                 : nullptr;
             const auto equip_item = selected_item && selected_item->count == 1
                 ? selected_item->item_id : 0;
-            // Paint the original GUI instances, not native colored cards.
-            // Frame zero is the authored initial frame for each card.
+            // Recheck_inventory_cards: unequipped garment cards move offscreen,
+            // and t628 displays the full-sized garment cover at its own anchor.
+            // Select the card frame from the currently usable native slots.
             constexpr std::uint16_t card_objects[]{496,502,503,504};
+            constexpr int gear_indices[]{2,1,3,5};
+            constexpr int first_slots[]{6,0,3,9};
             for(std::size_t n=0;n<minidayz::items::ui::kClothingCards.size();++n){
                 const auto card=minidayz::items::ui::kClothingCards[n];
-                (void)ui_art({card_objects[n],0,0},card.x,card.y,card.w,card.h,0.20f);
+                const int gear_index=gear_indices[n];
+                const auto equipped=gear_index==5?inventory_.equipped_backpack()
+                    :equipment_.equipped(gear_slot_for_card(gear_index));
+                unsigned slots=0;
+                const int count=n==3?6:3;
+                for(int j=0;j<count;++j)
+                    if(inventory_.slot_enabled(first_slots[n]+j))++slots;
+                if(inventory_page_!=0)slots=static_cast<unsigned>(count);
+                if(equipped || slots!=0){
+                    (void)ui_art({card_objects[n],0,slots},
+                                  card.x,card.y,card.w,card.h,0.20f);
+                } else {
+                    const auto cover=minidayz::items::ui::kEmptyCovers[n];
+                    (void)ui_art({628,0,static_cast<std::uint32_t>(n)},
+                                  cover.x,cover.y,cover.w,cover.h,0.30f);
+                }
+            }
+            const auto detail=minidayz::items::ui::kDetails;
+            if(selected_inventory_slot_>=0 || selected_equipment_slot_>=0){
+                (void)ui_art({292,0,0},detail.x,detail.y,detail.w,detail.h,0.61f);
+                renderer.draw_text("INFO",detail.x+8,detail.y+6,0.24f);
             }
             for (std::size_t i = 0; i < minidayz::items::ui::kEquipment.size(); ++i) {
                 const auto& card=minidayz::items::ui::kEquipment[i];
@@ -2223,10 +2172,12 @@ public:
                     : i==8 ? equipment_.quick_pistol()
                     : equipment_.equipped(gear_slot_for_card(static_cast<int>(i)));
                 if (!item_id) {
-                    // Original cover frames for empty garment/bag cards.
-                    const int cover=i==2?0:i==1?1:i==3?2:i==5?3:-1;
-                    if(cover>=0)
-                        (void)ui_art({628,0,static_cast<std::uint32_t>(cover)},x,y,w,h,0.66f);
+                    // The source garment cover was drawn at its own geometry
+                    // above. The original helmet and melee objects have their
+                    // own empty frame, not a generated equipment label.
+                    if(i==0 || i==4)
+                        (void)ui_art({static_cast<std::uint16_t>(i==0?5:19),0,0},
+                                      x,y,w,h,0.65f);
                     continue;
                 }
                 const float icon_height=h-3.0f;
@@ -2581,7 +2532,7 @@ public:
         // Explicitly identify them rather than describing bag contents
         // as pockets of a different garment.
         if(inventory_page_!=0)
-            renderer.draw_text("BAG PAGE",15,78,0.20f);
+            renderer.draw_text("BAG PAGE",15,96,0.20f);
         const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);
         for(int local=0;local<minidayz::items::ui::kPageSize;++local) {
             const int index=page_start+local;
@@ -2590,7 +2541,7 @@ public:
             const auto cell=minidayz::items::ui::inventory_cell(local,inventory_page_);
             const float x=static_cast<float>(cell.x);
             const float y=static_cast<float>(cell.y);
-            const float size=static_cast<float>(minidayz::items::ui::kSlotSize);
+            const float size=static_cast<float>(std::min(cell.w,cell.h));
             const auto* item=inventory_.slot(static_cast<std::size_t>(index));
             const bool enabled=inventory_.slot_enabled(static_cast<std::size_t>(index));
             const bool selected=index==selected_inventory_slot_;
@@ -2601,11 +2552,9 @@ public:
             // whose first frame is a can. Painting that frame in EVERY
             // empty slot caused the sixteen identical cans in Manic Emu.
             // Keep the original panel visible, draw only actual owned items.
-            if(!enabled && (!item || item->empty())) {
-                // Original GUI slot hider, not a made-up green storage square.
-                const std::uint16_t hider=index<3?10:index<6?14:index<9?18:7;
-                (void)ui_art({hider,0,0},x,y,size,size,0.55f);
-            }
+            // Disabled pockets are hidden by the original garment card/cover,
+            // not by stretching the one-pixel logic-only hider template.
+            if(!enabled && (!item || item->empty())) continue;
             if(selected || (enabled && drag_target_slot_==index)) {
                 (void)ui_art({294,0,0},x,y,size,size,0.76f);
             }
@@ -2670,10 +2619,15 @@ public:
         else
             std::snprintf(page_label,sizeof(page_label),"%u SLOTS",
                 static_cast<unsigned>(inventory_.available_slots()));
-        renderer.draw_solid_rect(10,225,300,13,C2D_Color32(74,66,50,255),0.61f);
-        if(inventory_page_>0) renderer.draw_text("< PAGE",14,226,0.25f);
-        renderer.draw_text("CRAFT",132,226,0.30f);
-        renderer.draw_text(page_label,244,226,0.23f);
+        // Native navigation only: overlay the original submenu artwork in
+        // the bottom border, below the final source slot row.
+        const auto nav=minidayz::items::ui::kPageNavigation;
+        (void)ui_art({292,0,0},nav.x,nav.y,110,nav.h,0.61f);
+        (void)ui_art({292,0,0},110,nav.y,100,nav.h,0.61f);
+        (void)ui_art({292,0,0},210,nav.y,110,nav.h,0.61f);
+        if(inventory_page_>0) renderer.draw_text("< PAGE",14,231,0.18f);
+        renderer.draw_text("CRAFT",132,231,0.18f);
+        renderer.draw_text(page_label,244,231,0.18f);
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -2781,6 +2735,7 @@ public:
                                camera_x + 12.0f, camera_y + 12.0f, 0.30f);
         }
 
+        reserve_original_interface(renderer);
         // Reserve the actual selected actor pages before scenery can fill
         // the 32-page GPU cache. The second call submits the same original
         // source frames at their actual layer, not before the background.
@@ -3368,9 +3323,84 @@ public:
         renderer.set_world_sprite_stats(
             visible_world_placements_.size(),world_source_requested,
             world_source_drawn,world_source_bad_frames);
+        render_original_survival_hud(renderer);
     }
 
 private:
+    void render_original_survival_hud(minidayz::Renderer& renderer) noexcept {
+        renderer.reset_camera();
+        const auto& p=player_.state();
+        // GUI_controls original coordinates; 0.5x display projection, centered
+        // across 400px. Source Update_Stats UID 6090484104052963 scales body
+        // temperature, food, water and blood by .72 (normal 100-point state).
+        // Temperature is actor var16, NOT the signed weather exposure.
+        const auto x=[](float source){return 60.0f+(source-261.0f)*0.5f;};
+        const auto y=[](float source){return 3.0f+(source-9.0f)*0.5f;};
+        const auto art=[&](std::uint16_t object,std::uint32_t frame,float sx,
+                           float sy,float w,float h,float depth){
+            (void)renderer.draw_source_sprite_fitted(object,0,frame,
+                x(sx),y(sy),w*0.5f,h*0.5f,depth);
+        };
+        const auto bar=[&](std::uint16_t object,float sx,float sy,float value){
+            const float w=std::clamp(value,0.0f,100.0f)*0.72f;
+            if(w>0.0f) art(object,0,sx,sy,w,10.0f,0.91f);
+        };
+        // Draw the source fill strips behind the original GUI panel frames.
+        bar(2,304,23,p.health);
+        bar(8,438,23,p.thirst);
+        bar(3,584,24,p.hunger);
+        bar(11,743,24,p.temperature);
+        art(0,0,261,9,120,40,0.92f);
+        art(0,1,395,9,120,40,0.92f);
+        art(0,2,541,10,120,40,0.92f);
+        art(0,3,700,10,120,40,0.92f);
+        // Original status icons and two-frame starvation/dehydration/cold
+        // state from Player stats / States and Update_Stats.
+        art(20,p.hunger<=0.0f?1u:0u,553,14,28,36,0.94f);
+        art(21,p.thirst<=0.0f?1u:0u,411,13,22,34,0.94f);
+        art(23,p.temperature<=0.0f?1u:0u,716,14,22,36,0.94f);
+        if(p.bleeding>0.0f) art(15,0,331,16,14,22,0.95f);
+        if(p.infection>0.0f) art(440,0,347,15,26,30,0.95f);
+        // Original temperature trend frames: 0 cooling, 1 warming.
+        if(p.temperature>0.0f && source_weather_exposure_!=0.0f)
+            art(16,source_weather_exposure_>0.0f?1u:0u,754,42,24,26,0.95f);
+        // Gameplay notifications must remain accessible after moving the HUD.
+        if(item_use_runtime_.busy()){
+            char treatment[48]{};
+            std::snprintf(treatment,sizeof(treatment),"%.1fs",
+                static_cast<double>(item_use_runtime_.remaining()));
+            renderer.draw_text(treatment,8.0f,29.0f,0.22f);
+        } else if(near_bunker_entrance()) renderer.draw_text("A: ENTER BUNKER",8,29,0.22f);
+        else if(near_bridge_platform()) renderer.draw_text("A: ENTER BRIDGE",8,29,0.22f);
+        else if(source_furniture_feedback_seconds_>0.0f && source_furniture_feedback_)
+            renderer.draw_text(source_furniture_feedback_,8,29,0.22f);
+    }
+
+    void reserve_original_interface(minidayz::Renderer& renderer) noexcept {
+        // The sprite cache is shared between TOP and BOTTOM. Reserve the
+        // source HUD and inventory before the world consumes its atlas slots.
+        const auto pin=[&](std::uint16_t o,std::uint32_t f){
+            (void)renderer.pin_source_sprite_texture(o,0,f);
+        };
+        pin(0,0);pin(0,2);pin(2,0);pin(3,0);pin(8,0);pin(11,0);
+        pin(20,0);pin(21,0);pin(23,0);
+        if(player_.state().bleeding>0.0f)pin(15,0);
+        if(player_.state().infection>0.0f)pin(440,0);
+        if(source_weather_exposure_!=0.0f)pin(16,0);
+        if(map_open_ || nearby_open_)return;
+        pin(22,0);pin(628,0);pin(628,1);pin(292,0);pin(537,0);
+        pin(5,0);pin(19,0);pin(1141,0);pin(294,0);
+        constexpr std::uint16_t cards[]{496,502,503,504};
+        constexpr int first[]{6,0,3,9};
+        for(unsigned n=0;n<4;++n){
+            unsigned slots=0;
+            const int count=n==3?6:3;
+            for(int i=0;i<count;++i)if(inventory_.slot_enabled(first[n]+i))++slots;
+            if(inventory_page_!=0)slots=static_cast<unsigned>(count);
+            if(slots>0)pin(cards[n],slots);
+        }
+    }
+
     void play_original_drop_audio(std::uint16_t item_id) noexcept {
         if (minidayz::items::is_backpack_item(item_id)) {
             stage2_audio_.play_equipment_drop();

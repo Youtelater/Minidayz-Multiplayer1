@@ -92,7 +92,16 @@ assert "equipment_labels" not in bottom
 assert "kClothingCards" in bottom
 assert "card_objects[]{496,502,503,504}" in bottom
 assert "kEquipmentPanel" not in bottom and "kStoragePanel" not in bottom
-assert "ui_art({hider,0,0}" in bottom
+assert "kEmptyCovers" in bottom
+assert "ui_art({hider,0,0}" not in bottom
+assert "0.0f, 0.0f, 320.0f, 240.0f, 0.05f" in bottom
+assert "render_original_survival_hud(renderer);" in top
+assert "const auto meter" not in bottom
+assert "EXPOSURE" not in bottom
+assert "reserve_original_interface(renderer);" in top
+assert "p.temperature" in src.split("void render_original_survival_hud",1)[1]
+assert "art(0,0,261,9,120,40,0.92f)" in src
+assert "bar(11,743,24,p.temperature)" in src
 assert "ui_art({294,0,0}" in bottom
 assert '%.24s' in bottom
 assert 'return inventory_.slot_enabled(index) || (item && !item->empty())' in src
