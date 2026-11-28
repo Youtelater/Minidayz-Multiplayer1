@@ -97,6 +97,12 @@ public:
         clothing_pockets_=pockets;
         clothing_storage_bound_=true;
     }
+    // Exact source GUI_layout has nine clothing cells and ONE hand slot.
+    // Keep five old save indices reserved for lossless legacy recovery.
+    void bind_source_storage(ClothingPockets pockets) noexcept {
+        bind_clothing_pockets(pockets);
+        source_storage_bound_=true;
+    }
     // Changes from manual equipment swaps move contents out of closing
     // pockets. On failure the inventory and its pocket state stay intact.
     bool change_clothing_pockets(ClothingPockets pockets) noexcept;
@@ -186,12 +192,14 @@ public:
         equipped_satchel_fractional_loss_ = 0;
         clothing_pockets_ = {};
         clothing_storage_bound_ = false;
+        source_storage_bound_ = false;
     }
 
 private:
     bool clothing_slot_enabled(std::size_t index) const noexcept;
     ClothingPockets clothing_pockets_{};
     bool clothing_storage_bound_{};
+    bool source_storage_bound_{};
     std::array<InventorySlot, kMaximumInventorySlotCount> slots_{};
     std::size_t capacity_{kInventorySlotCount};
     std::uint16_t equipped_backpack_{};

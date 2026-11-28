@@ -46,6 +46,7 @@
 #include "minidayz/stage1_data_access.hpp"
 #include "minidayz/inventory.hpp"
 #include "minidayz/inventory_touch_layout.hpp"
+#include "minidayz/source_inventory_gui_icons.hpp"
 #include "minidayz/equipment.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 #include "minidayz/satchel_source.hpp"
@@ -154,7 +155,7 @@ public:
                 restored->equipment, restored->equipment_fraction) ||
                 !equipment_.restore_quick_pistol(restored->quick_pistol)))
             equipment_.clear();
-        inventory_.bind_clothing_pockets(equipment_.clothing_pockets());
+        inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (restored && !ground_loot_.restore(restored->ground_loot))
             ground_loot_.clear();
         if (restored && !tents_.restore(restored->tents))
@@ -245,7 +246,7 @@ public:
         if(!equipment_.restore_with_fraction(
                 restored->equipment,restored->equipment_fraction) ||
            !equipment_.restore_quick_pistol(restored->quick_pistol))return false;
-        inventory_.bind_clothing_pockets(equipment_.clothing_pockets());
+        inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
         if(!stashes_.restore(restored->stashes))return false;
@@ -379,7 +380,7 @@ public:
     }
 
     void update(const minidayz::InputState& input, float dt) noexcept override {
-        inventory_.bind_clothing_pockets(equipment_.clothing_pockets());
+        inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (loading_world_) {
             auto* destination = travel_.destination();
             const bool traveling = destination != nullptr;
@@ -920,14 +921,13 @@ public:
         }
         if (!nearby_open_ && (input.pressed & KEY_R) &&
             ground_loot_.pickup_nearest(
-                inventory_, player_.state().x, player_.state().y, 36.0f))
+                inventory_, player_.state().x, player_.state().y, kNearbyLootRadius))
             stage2_audio_.play_item_pickup();
         auto movement=read_player_movement(input);
-        const bool nearby_was_open=nearby_open_;
-        if (nearby_was_open)
-            update_nearby_loot(input);
-        const bool touch_pressed = !nearby_was_open && input.touching && !touch_down_;
-        const bool touch_released = !nearby_was_open && !input.touching && touch_down_;
+        const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
+            !perks_open_ && !details_open_ && update_live_nearby(input);
+        const bool touch_pressed = !nearby_consumed && input.touching && !touch_down_;
+        const bool touch_released = !input.touching && touch_down_;
 
         // Cycle inventory -> crafting -> tent storage -> perks -> inventory.
         // Every Stage 2 panel stays on the lower 3DS touchscreen.
@@ -1085,14 +1085,7 @@ public:
             minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0) {
             const int action = minidayz::items::ui::action_at(
                 input.touch.px,input.touch.py);
-            if (action == 3) {
-                nearby_open_=true;
-                nearby_page_=0;
-                nearby_pickup_failed_=false;
-                drag_source_slot_=drag_equipped_source_slot_=-1;
-                drag_target_slot_=drag_target_equipment_slot_=-1;
-                drag_moved_=false;
-            } else if (selected_inventory_slot_ >= 0) {
+            if (action != 3 && selected_inventory_slot_ >= 0) {
                 const auto selected = static_cast<std::size_t>(selected_inventory_slot_);
                 const auto* item = inventory_.slot(selected);
                 if (item && !item->empty()) {
@@ -1118,7 +1111,7 @@ public:
                                 inventory_.slot_accepts(i, item->item_id) &&
                                 inventory_.split_half(selected, i)) {
                                 selected_inventory_slot_ = static_cast<int>(i);
-                                inventory_page_=i/kInventoryPageSize;
+                                inventory_page_=standard_page_for_slot(i);
                                 break;
                             }
                         }
@@ -1170,9 +1163,7 @@ public:
             // Page through the clothing and bag storage views.
             if (minidayz::items::ui::kPageNavigation.contains(
                     input.touch.px,input.touch.py)) {
-                const std::size_t page_count =
-                    (inventory_.capacity() + kInventoryPageSize - 1) /
-                    kInventoryPageSize;
+                const std::size_t page_count=inventory_bag_pages().count;
                 if (input.touch.px < 110 && inventory_page_ > 0)
                     --inventory_page_;
                 else if (input.touch.px >= 210 &&
@@ -1362,8 +1353,9 @@ public:
         touch_down_ = input.touching;
         // A backpack can shrink the inventory back to its 15-slot base. Keep
         // the visible page and selection inside the new capacity immediately.
-        const std::size_t valid_page_count = std::max<std::size_t>(1,
-            (inventory_.capacity() + kInventoryPageSize - 1) / kInventoryPageSize);
+        const std::size_t valid_page_count = storage_open_
+            ?std::max<std::size_t>(1,(inventory_.capacity()+kInventoryPageSize-1)/kInventoryPageSize)
+            :inventory_bag_pages().count;
         if (inventory_page_ >= valid_page_count)
             inventory_page_ = valid_page_count - 1;
         if (selected_inventory_slot_ >= static_cast<int>(inventory_.capacity()))
@@ -2068,10 +2060,6 @@ public:
             render_source_map(renderer);
             return;
         }
-        if (nearby_open_) {
-            render_nearby_loot(renderer);
-            return;
-        }
         // Native 3DS inventory: use the actual Construct GUI frames
         // from assets/gfx, scaled to the 320x240 touch display.
         // Never use placeholder rectangles when the source sprite exists.
@@ -2112,8 +2100,8 @@ public:
                 if(const char* name=minidayz::items::source_item_name(selected_id)){
                     char label[25]{};
                     std::snprintf(label,sizeof(label),"%.24s",name);
-                    renderer.draw_text(label,standard_inventory?12.0f:10.0f,
-                        standard_inventory?68.0f:25.0f,0.19f);
+                    if(!standard_inventory)
+                        renderer.draw_text(label,10.0f,25.0f,0.19f);
                 }
             }
         }
@@ -2131,25 +2119,30 @@ public:
             constexpr std::uint16_t card_objects[]{496,502,503,504};
             constexpr int gear_indices[]{2,1,3,5};
             constexpr int first_slots[]{6,0,3,9};
+            const auto bag=active_bag_page();
             for(std::size_t n=0;n<minidayz::items::ui::kClothingCards.size();++n){
                 const auto card=minidayz::items::ui::kClothingCards[n];
                 const int gear_index=gear_indices[n];
                 const auto equipped=gear_index==5?inventory_.equipped_backpack()
                     :equipment_.equipped(gear_slot_for_card(gear_index));
                 unsigned slots=0;
-                const int count=n==3?6:3;
-                for(int j=0;j<count;++j)
+                if(n==3)slots=static_cast<unsigned>(bag.count);
+                else for(int j=0;j<3;++j)
                     if(inventory_.slot_enabled(first_slots[n]+j))++slots;
-                if(inventory_page_!=0)slots=static_cast<unsigned>(count);
-                if(equipped || slots!=0){
+                if((n==3 && (bag.count!=0 || (bag.kind==0 && equipped))) ||
+                   (n!=3 && equipped)){
                     (void)ui_art({card_objects[n],0,slots},
-                                  card.x,card.y,card.w,card.h,0.20f);
-                } else {
+                                  card.x,card.y,card.w,card.h,0.32f);
+                    if(n==3 && bag.kind!=0)
+                        renderer.draw_text(bag.kind==1?"SATCHEL":"OLD SAVE ITEMS",
+                                           card.x+25,card.y+5,0.18f);
+                }else{
                     const auto cover=minidayz::items::ui::kEmptyCovers[n];
                     (void)ui_art({628,0,static_cast<std::uint32_t>(n)},
                                   cover.x,cover.y,cover.w,cover.h,0.30f);
                 }
             }
+            render_live_nearby(renderer);
             const auto detail=minidayz::items::ui::kDetails;
             if(selected_inventory_slot_>=0 || selected_equipment_slot_>=0){
                 (void)ui_art({292,0,0},detail.x,detail.y,detail.w,detail.h,0.61f);
@@ -2173,7 +2166,8 @@ public:
                      : EquipmentSystem::item_fits_slot(equip_item, gear_slot));
                 // The source backdrop/card contains the slot outlines.
                 // Use the original selection sprite for the selected/valid target.
-                if(i==6) (void)ui_art({1141,0,0},x,y,w,h,0.26f);
+                if(i==6 && inventory_.equipped_satchel())
+                    (void)ui_art({1141,0,0},x,y,w,h,0.26f);
                 if(selected || matched_slot)
                     (void)ui_art({294,0,0},x,y,w,h,0.75f);
 
@@ -2191,8 +2185,17 @@ public:
                                       x,y,w,h,0.65f);
                     continue;
                 }
-                const float icon_height=h-3.0f;
-                const float icon_width=w-2.0f;
+                // Source t628 card covers for occupied helmet/melee, firearm
+                // and pistol (events 900496719027044 etc.). Their authored
+                // parchment sits below the full-size GUI item, not world art.
+                const int cover=i==0||i==4?7:i==7?8:i==8?9:-1;
+                if(cover>=0){
+                    const auto bg=minidayz::items::ui::special_gear_cover(i);
+                    (void)ui_art({628,0,static_cast<std::uint32_t>(cover)},
+                                  bg.x,bg.y,bg.w,bg.h,0.32f);
+                }
+                const float icon_height=h;
+                const float icon_width=w;
                 draw_inventory_item(renderer,item_id,x+w*0.5f,y+h*0.5f,
                     icon_width,icon_height,0.86f,i==7?-1.5707963268f:0.0f);
                 const auto condition=i==5 ? inventory_.equipped_backpack_condition()
@@ -2202,14 +2205,22 @@ public:
                 char gear_condition[8]{};
                 std::snprintf(gear_condition,sizeof(gear_condition),"%u%%",
                               static_cast<unsigned>(condition));
-                renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
+                if(i==1 || i==2 || i==3 || i==5){
+                    const char* name=source_item_name(item_id);
+                    const auto title_x=x+w+2;
+                    const auto max_chars=i==5?20u:7u;
+                    if(i!=5 || active_bag_page().kind==0){
+                        draw_wrapped_item_name(renderer,name,title_x,y+1,max_chars,2);
+                        renderer.draw_text(gear_condition,title_x,y+17,0.15f);
+                    }
+                }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
             }
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT"
             };
             for (int i = 0; i < 5; ++i) {
-                if (i!=3 && (!selected_item || selected_item->empty() ||
-                             (i==4 && selected_item->count<2))) continue;
+                if (i==3 || !selected_item || selected_item->empty() ||
+                             (i==4 && selected_item->count<2)) continue;
                 const auto button=minidayz::items::ui::action_rect(i);
                 const std::uint16_t object=i==3?537:292;
                 (void)ui_art({object,0,0},button.x,button.y,button.w,button.h,0.61f);
@@ -2539,17 +2550,14 @@ public:
             renderer.draw_text("CRAFT", 132.0f, 226.0f, 0.29f);
             return;
         }
-        // Additional native storage pages preserve logical save indices.
-        // Explicitly identify them rather than describing bag contents
-        // as pockets of a different garment.
-        if(inventory_page_!=0)
-            renderer.draw_text("BAG PAGE",15,96,0.20f);
-        const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);
-        for(int local=0;local<minidayz::items::ui::kPageSize;++local) {
-            const int index=page_start+local;
+        // Source pocket groups + one hand slot + actual equipped bag.
+        // Keep native save indices stable; old impossible slots are shown
+        // only if occupied, on a labelled recovery page.
+        for(int local=0;local<16;++local) {
+            const int index=visible_inventory_index(local,inventory_page_);
             if(index<0 || static_cast<std::size_t>(index)>=inventory_.capacity())
                 continue;
-            const auto cell=minidayz::items::ui::inventory_cell(local,inventory_page_);
+            const auto cell=visible_inventory_cell(local);
             const float x=static_cast<float>(cell.x);
             const float y=static_cast<float>(cell.y);
             const float size=static_cast<float>(std::min(cell.w,cell.h));
@@ -2577,7 +2585,7 @@ public:
             if(!item||item->empty())continue;
             // Item-ID to source Construct object comes from MDZItemTable.
             draw_inventory_item(renderer,item->item_id,
-                x+size*0.5f,y+size*0.5f,size-4.0f,size-4.0f,0.86f);
+                x+cell.w*0.5f,y+cell.h*0.5f,cell.w,cell.h,0.86f);
             const bool ammo_box = minidayz::items::is_ammo_box(item->item_id);
             const unsigned amount_to_show = ammo_box
                 ? minidayz::items::ammo_box_rounds(*item) : item->count;
@@ -2589,11 +2597,10 @@ public:
             const float condition=static_cast<float>(item->condition)-
                 static_cast<float>(item->fractional_loss)/100.0f;
             if(!ammo_box && condition>0.0f && condition<100.0f){
-                renderer.draw_solid_rect(x+2.0f,y+size-3.0f,
-                    size-4.0f,2.0f,C2D_Color32(31,33,27,255),0.94f);
-                renderer.draw_solid_rect(x+2.0f,y+size-3.0f,
-                    (size-4.0f)*condition/100.0f,2.0f,
-                    C2D_Color32(199,165,86,255),0.95f);
+                char percent[8]{};
+                std::snprintf(percent,sizeof(percent),"%u%%",
+                    static_cast<unsigned>(condition));
+                renderer.draw_text(percent,x+1,y+cell.h-8,0.15f);
             }
         }
         // Source item sprite follows the stylus during an actual drag,
@@ -2620,8 +2627,7 @@ public:
                     static_cast<float>(drag_touch_y_),
                     27.0f,27.0f,0.98f);
         }
-        const std::size_t page_count =
-            (inventory_.capacity() + kInventoryPageSize - 1) / kInventoryPageSize;
+        const std::size_t page_count=inventory_bag_pages().count;
         char page_label[20]{};
         if(page_count>1)
             std::snprintf(page_label,sizeof(page_label),"%u/%u%s",
@@ -3402,14 +3408,32 @@ private:
         pin(22,0);pin(628,0);pin(628,1);pin(292,0);pin(537,0);
         pin(5,0);pin(19,0);pin(1141,0);pin(294,0);
         constexpr std::uint16_t cards[]{496,502,503,504};
-        constexpr int first[]{6,0,3,9};
-        for(unsigned n=0;n<4;++n){
+        constexpr int first[]{6,0,3};
+        for(unsigned n=0;n<3;++n){
             unsigned slots=0;
-            const int count=n==3?6:3;
-            for(int i=0;i<count;++i)if(inventory_.slot_enabled(first[n]+i))++slots;
-            if(inventory_page_!=0)slots=static_cast<unsigned>(count);
-            if(slots>0)pin(cards[n],slots);
+            for(int i=0;i<3;++i)if(inventory_.slot_enabled(first[n]+i))++slots;
+            pin(cards[n],slots);
         }
+        pin(504,static_cast<std::uint32_t>(active_bag_page().count));
+        const auto pin_item=[&](std::uint16_t id){
+            const auto art=minidayz::items::ui::original_gui_icon(id);
+            if(id && art.object!=65535)pin(art.object,art.frame);
+        };
+        for(int i=0;i<9;++i)
+            pin_item(i==5?inventory_.equipped_backpack():
+                i==6?inventory_.equipped_satchel():i==8?equipment_.quick_pistol():
+                equipment_.equipped(gear_slot_for_card(i)));
+        for(int i=0;i<16;++i){
+            const int index=visible_inventory_index(i,inventory_page_);
+            if(index>=0){const auto* item=inventory_.slot(static_cast<std::size_t>(index));
+                if(item && !item->empty())pin_item(item->item_id);}
+        }
+        const auto pile=nearby_loot_page(nearby_page_);
+        for(std::size_t i=0;i<pile.rows;++i){
+            const auto* e=ground_loot_.entry(pile.indices[i]);
+            if(e)pin_item(e->item.item_id);
+        }
+        pin(628,7);pin(628,8);pin(628,9);
     }
 
     void play_original_drop_audio(std::uint16_t item_id) noexcept {
@@ -3485,6 +3509,27 @@ private:
                                     std::uint16_t item_id, float x, float y,
                                     float width, float height,
                                     float depth = 0.87f, float rotation = 0.0f) noexcept {
+        const auto gui=minidayz::items::ui::original_gui_icon(item_id);
+        if(gui.object!=65535){
+            const auto* first=minidayz::stage1::kSpriteFrames;
+            const auto* end=first+minidayz::stage1::kSpriteFrameCount;
+            const auto key=std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{gui.object,0,gui.frame};
+            const auto* f=std::lower_bound(first,end,key,[](const auto& a,const auto& b){
+                return std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{a.object,a.animation,a.frame}<b;
+            });
+            if(f!=end && f->object==gui.object && f->animation==0 && f->frame==gui.frame &&
+               f->width>0 && f->height>0){
+                const bool turn=std::fabs(rotation)>1.0f;
+                const float scale=std::min(width/(turn?f->height:f->width),
+                                            height/(turn?f->width:f->height));
+                const float dx=(f->origin_x-0.5f)*f->width*scale;
+                const float dy=(f->origin_y-0.5f)*f->height*scale;
+                if(renderer.draw_source_sprite(gui.object,0,gui.frame,
+                    x+dx*std::cos(rotation)-dy*std::sin(rotation),
+                    y+dx*std::sin(rotation)+dy*std::cos(rotation),
+                    scale,scale,depth,rotation))return;
+            }
+        }
         if (renderer.draw_item_icon(item_id, x, y, width, height, depth, rotation))
             return;
         // Legacy items and missing textures must remain visible and selectable.
@@ -3542,94 +3587,160 @@ private:
         return minidayz::items::kInventorySlotCount;
     }
 
-    static constexpr float kNearbyLootRadius=36.0f;
-    struct NearbyLootPage {
-        std::array<std::size_t,minidayz::items::ui::kNearbyRows> indices{};
-        std::size_t total{};
-        std::size_t rows{};
+    // Native pagination uses the source bag's actual six visible cells per
+    // page, with larger backpacks and independent satchels kept separate.
+    struct BagPage {
+        std::array<int,6> indices{};
+        std::size_t count{};
+        int kind{}; // main bag, satchel, legacy overflow
     };
-
-    NearbyLootPage nearby_loot_page() const noexcept {
+    struct BagPages {std::array<BagPage,5> pages{};std::size_t count{1};};
+    BagPages inventory_bag_pages() const noexcept {
+        using namespace minidayz::items;
+        BagPages out{};
+        auto& first=out.pages[0];
+        const std::size_t main=inventory_.equipped_backpack()
+            ?source_backpack_capacity(inventory_.equipped_backpack()):kInventorySlotCount;
+        for(std::size_t i=kInventorySlotCount;i<main && i<inventory_.capacity();++i){
+            auto* page=&out.pages[out.count-1];
+            if(page->count==page->indices.size())page=&out.pages[out.count++];
+            page->indices[page->count++]=static_cast<int>(i);
+        }
+        if(inventory_.equipped_satchel() && main<inventory_.capacity()){
+            auto& satchel=out.pages[out.count++];
+            satchel.kind=1;
+            for(std::size_t i=main;i<inventory_.capacity() && satchel.count<satchel.indices.size();++i)
+                satchel.indices[satchel.count++]=static_cast<int>(i);
+        }
+        BagPage old{};
+        old.kind=2;
+        for(std::size_t i=10;i<kInventorySlotCount;++i){
+            const auto* item=inventory_.slot(i);
+            if(item && !item->empty())old.indices[old.count++]=static_cast<int>(i);
+        }
+        if(old.count)out.pages[out.count++]=old;
+        (void)first;
+        return out;
+    }
+    BagPage active_bag_page() const noexcept {
+        const auto pages=inventory_bag_pages();
+        return pages.pages[std::min(inventory_page_,pages.count-1)];
+    }
+    std::size_t standard_page_for_slot(std::size_t slot) const noexcept {
+        if(slot<10)return inventory_page_;
+        const auto pages=inventory_bag_pages();
+        for(std::size_t p=0;p<pages.count;++p)
+            for(std::size_t i=0;i<pages.pages[p].count;++i)
+                if(pages.pages[p].indices[i]==static_cast<int>(slot))return p;
+        return 0;
+    }
+    static minidayz::items::ui::Rect visible_inventory_cell(int local) noexcept {
+        using namespace minidayz::items::ui;
+        if(local<9)return inventory_cell(local);
+        if(local==9)return kHandCell;
+        return inventory_cell(local-1); // source bag anchors 9..14
+    }
+    int visible_inventory_index(int local,std::size_t page) const noexcept {
+        if(local<0 || local>=16)return -1;
+        if(local<10)return local;
+        const auto pages=inventory_bag_pages();
+        if(page>=pages.count)return -1;
+        const auto& bag=pages.pages[page];
+        const auto i=static_cast<std::size_t>(local-10);
+        return i<bag.count?bag.indices[i]:-1;
+    }
+    int inventory_slot_at(int x,int y,std::size_t page) const noexcept {
+        for(int local=0;local<16;++local){
+            if(!visible_inventory_cell(local).contains(x,y))continue;
+            const int slot=visible_inventory_index(local,page);
+            if(slot<0)return -1;
+            const auto index=static_cast<std::size_t>(slot);
+            const auto* item=inventory_.slot(index);
+            return inventory_.slot_enabled(index) || (item && !item->empty()) ? slot : -1;
+        }
+        return -1;
+    }
+    // Original checkpile event UID 253517814133609 checks distance <=20.
+    static constexpr float kNearbyLootRadius=20.0f;
+    struct NearbyLootPage {
+        std::array<std::size_t,minidayz::items::ui::kLiveNearbyRows> indices{};
+        std::size_t total{},rows{};
+    };
+    NearbyLootPage nearby_loot_page(std::size_t page_index) const noexcept {
         NearbyLootPage page{};
-        const auto& player=player_.state();
-        const std::size_t skip=nearby_page_*page.indices.size();
-        for (std::size_t i=0;i<ground_loot_.count();++i) {
-            const auto* entry=ground_loot_.entry(i);
-            if (std::hypot(entry->x-player.x,entry->y-player.y)>kNearbyLootRadius)
-                continue;
-            if (page.total++>=skip && page.rows<page.indices.size())
+        const auto& p=player_.state();
+        const auto skip=page_index*page.indices.size();
+        for(std::size_t i=0;i<ground_loot_.count();++i){
+            const auto* e=ground_loot_.entry(i);
+            if(!e || std::hypot(e->x-p.x,e->y-p.y)>kNearbyLootRadius)continue;
+            if(page.total++>=skip && page.rows<page.indices.size())
                 page.indices[page.rows++]=i;
         }
         return page;
     }
-
-    void update_nearby_loot(const minidayz::InputState& input) noexcept {
+    bool update_live_nearby(const minidayz::InputState& input) noexcept {
         using namespace minidayz::items::ui;
-        if (input.pressed & KEY_B) {
-            nearby_open_=false;
-            return;
+        auto page=nearby_loot_page(nearby_page_);
+        if(page.rows==0 && nearby_page_>0){
+            nearby_page_=page.total?(page.total-1)/page.indices.size():0;
+            page=nearby_loot_page(nearby_page_);
         }
-        auto page=nearby_loot_page();
-        if (page.rows==0 && nearby_page_>0) {
-            nearby_page_=page.total ? (page.total-1)/page.indices.size() : 0;
-            page=nearby_loot_page();
-        }
-        if (!input.touching || touch_down_) return;
+        if(!input.touching || touch_down_)return false;
         const int x=input.touch.px,y=input.touch.py;
-        if (kNearbyClose.contains(x,y)) {
-            nearby_open_=false;
-        } else if (kNearbyPrevious.contains(x,y) && nearby_page_>0) {
-            --nearby_page_;
-            nearby_pickup_failed_=false;
-        } else if (kNearbyNext.contains(x,y) &&
-                   (nearby_page_+1)*page.indices.size()<page.total) {
-            ++nearby_page_;
-            nearby_pickup_failed_=false;
-        } else {
-            for (std::size_t row=0;row<page.rows;++row) {
-                if (!nearby_row(static_cast<int>(row)).contains(x,y)) continue;
-                const auto& player=player_.state();
-                nearby_pickup_failed_=!ground_loot_.pickup_at(
-                    inventory_,page.indices[row],player.x,player.y,kNearbyLootRadius);
-                if (!nearby_pickup_failed_) stage2_audio_.play_item_pickup();
-                break;
+        if(kLiveNearbyPrevious.contains(x,y) && nearby_page_>0){
+            --nearby_page_;nearby_pickup_failed_=false;return true;
+        }
+        if(kLiveNearbyNext.contains(x,y) &&
+           (nearby_page_+1)*page.indices.size()<page.total){
+            ++nearby_page_;nearby_pickup_failed_=false;return true;
+        }
+        for(std::size_t row=0;row<page.rows;++row){
+            if(!live_nearby_row(static_cast<int>(row)).contains(x,y))continue;
+            const auto& p=player_.state();
+            nearby_pickup_failed_=!ground_loot_.pickup_at(
+                inventory_,page.indices[row],p.x,p.y,kNearbyLootRadius);
+            if(!nearby_pickup_failed_)stage2_audio_.play_item_pickup();
+            return true;
+        }
+        return false;
+    }
+    static void draw_wrapped_item_name(minidayz::Renderer& renderer,const char* name,
+        float x,float y,unsigned chars,unsigned lines) noexcept {
+        if(!name || !chars)return;
+        for(unsigned row=0;row<lines && *name;++row){
+            char buf[32]{};
+            unsigned n=0;
+            while(name[n] && n<chars && n+1<sizeof(buf))++n;
+            if(name[n] && name[n]!=' '){
+                unsigned split=n;
+                while(split>0 && name[split-1]!=' ')--split;
+                if(split>0)n=split;
             }
+            std::memcpy(buf,name,n);
+            renderer.draw_text(buf,x,y+row*8,0.15f);
+            name+=n;while(*name==' ')++name;
         }
     }
-
-    void render_nearby_loot(minidayz::Renderer& renderer) noexcept {
+    void render_live_nearby(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::items;
         using namespace minidayz::items::ui;
-        renderer.draw_solid_rect(0,0,320,240,C2D_Color32(36,32,28,255),0.05f);
-        renderer.draw_text("NEARBY ITEMS",12,12,0.30f);
-        const auto page=nearby_loot_page();
-        for (std::size_t row=0;row<page.rows;++row) {
-            const auto& item=ground_loot_.entry(page.indices[row])->item;
-            const auto box=nearby_row(static_cast<int>(row));
-            renderer.draw_solid_rect(box.x,box.y,box.w,box.h,C2D_Color32(72,61,48,255),0.24f);
-            draw_inventory_item(renderer,item.item_id,box.x+15,box.y+12,21,21,0.80f);
-            const char* name=minidayz::items::source_item_name(item.item_id);
-            char label[46]{};
-            std::snprintf(label,sizeof(label),"%.34s x%u",name?name:"ITEM",
-                static_cast<unsigned>(item.count));
-            renderer.draw_text(label,box.x+32,box.y+8,0.22f);
+        const auto page=nearby_loot_page(nearby_page_);
+        for(std::size_t row=0;row<page.rows;++row){
+            const auto* e=ground_loot_.entry(page.indices[row]);
+            if(!e)continue;
+            const auto box=live_nearby_row(static_cast<int>(row));
+            (void)renderer.draw_source_sprite_fitted(537,0,0,box.x,box.y,box.w,box.h,0.32f);
+            draw_inventory_item(renderer,e->item.item_id,box.x+12,box.y+box.h*0.5f,24,30,0.84f);
+            draw_wrapped_item_name(renderer,source_item_name(e->item.item_id),
+                                   box.x+26,box.y+2,9,3);
+            char amount[12]{};
+            std::snprintf(amount,sizeof(amount),"x%u",static_cast<unsigned>(e->item.count));
+            renderer.draw_text(amount,box.x+26,box.y+27,0.16f);
         }
-        if (page.total==0) renderer.draw_text("NO ITEMS IN REACH",12,43,0.24f);
-        if (nearby_pickup_failed_) renderer.draw_text("NO ROOM",12,197,0.20f);
-        const auto button=[&](Rect rect,const char* label) {
-            renderer.draw_solid_rect(rect.x,rect.y,rect.w,rect.h,C2D_Color32(91,74,52,255),0.60f);
-            renderer.draw_text(label,rect.x+11,rect.y+7,0.23f);
-        };
-        if (nearby_page_>0) button(kNearbyPrevious,"< PREV");
-        button(kNearbyClose,"CLOSE");
-        if ((nearby_page_+1)*page.indices.size()<page.total) button(kNearbyNext,"NEXT >");
-    }
-
-    int inventory_slot_at(int x, int y, std::size_t page) const noexcept {
-        const int slot=minidayz::items::ui::inventory_at(x,y,page);
-        if (slot<0) return -1;
-        const auto index=static_cast<std::size_t>(slot);
-        const auto* item=inventory_.slot(index);
-        return inventory_.slot_enabled(index) || (item && !item->empty()) ? slot : -1;
+        if(nearby_page_>0)renderer.draw_text("<",kLiveNearbyPrevious.x+10,kLiveNearbyPrevious.y,0.18f);
+        if((nearby_page_+1)*page.indices.size()<page.total)
+            renderer.draw_text(">",kLiveNearbyNext.x+10,kLiveNearbyNext.y,0.18f);
+        if(nearby_pickup_failed_ && page.total)renderer.draw_text("NO ROOM",11,181,0.15f);
     }
 
     const minidayz::WorldPlacement* near_bunker_entrance() const noexcept {
@@ -4846,7 +4957,7 @@ private:
             minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object);
         inventory_.clear();
         equipment_.clear();
-        inventory_.bind_clothing_pockets(equipment_.clothing_pockets());
+        inventory_.bind_source_storage(equipment_.clothing_pockets());
         ground_loot_.clear();
         tents_.clear();
         stashes_.clear();

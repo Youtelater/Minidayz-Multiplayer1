@@ -72,7 +72,7 @@ inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
 // Original submenu t292 (UID 3148) is on the right. Enlarge its row
 // spacing for stylus taps, and retain the existing native action IDs.
 inline constexpr Rect kActions{273,78,47,100};
-inline constexpr Rect kDetails{12,45,76,20}; // native item-info affordance in empty left pane
+inline constexpr Rect kDetails{12,204,76,20}; // native item-info affordance in empty left pane
 inline constexpr Rect kPageNavigation{0,230,320,10};
 inline constexpr std::array<Rect,4> kEmptyCovers{{
     project_rect(-2051,270,82,88), // t628 vest UID 734
@@ -103,6 +103,24 @@ constexpr Rect action_rect(int action) noexcept {
     const int row=action==4?3:action;
     return {kActions.x,kActions.y+25*row,kActions.w,25};
 }
+// The actual source free hand slot, Rust_layer t6 UID 152.
+inline constexpr Rect kHandCell=project_rect(-1873,420,60,60);
+inline constexpr int kVisibleBagSlots=6;
+// Source t628 equipped-card frames 7/8/9, projected into their source
+// background compartments. Keep icon and status inside the parchment.
+constexpr Rect special_gear_cover(std::size_t gear) noexcept {
+    return gear==0?project_rect(-1917,256,136,124):
+           gear==4?project_rect(-1917,516,136,124):
+           gear==7?project_rect(-1781,376,114,264):
+                   project_rect(-1781,256,114,120);
+}
+inline constexpr int kLiveNearbyRows=5;
+// Original t537 row anchor, with slightly taller native rows for wrapped text.
+constexpr Rect live_nearby_row(int row) noexcept {
+    return {kNearby.x,kNearby.y+row*36,kNearby.w,35};
+}
+inline constexpr Rect kLiveNearbyPrevious{11,190,40,12};
+inline constexpr Rect kLiveNearbyNext{54,190,40,12};
 inline constexpr int kNearbyRows=6;
 inline constexpr Rect kNearbyPrevious{12,209,80,22};
 inline constexpr Rect kNearbyClose{120,209,80,22};

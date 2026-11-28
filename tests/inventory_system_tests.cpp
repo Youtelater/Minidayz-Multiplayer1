@@ -748,4 +748,26 @@ int main() {
     assert(satchel_first.equipped_satchel_condition() == 69);
 
     return 0;
+    // GUI_layout source has one hand cell, no free backpack cells.
+    InventorySystem strict;
+    strict.bind_source_storage({false,false,false});
+    assert(strict.available_slots()==1);
+    assert(strict.slot_enabled(9) && !strict.slot_enabled(10));
+    assert(!strict.add_to_slot(10,18,1));
+    assert(strict.add_to_slot(9,450,1));
+    assert(strict.equip_backpack_from_slot(9));
+    const auto capacity=source_backpack_capacity(450);
+    assert(strict.available_slots()==1+capacity-kInventorySlotCount);
+    for(std::size_t i=kInventorySlotCount;i<capacity;++i)assert(strict.slot_enabled(i));
+    assert(strict.unequip_backpack_to_slot(9));
+    assert(strict.available_slots()==1 && !strict.slot_enabled(15));
+    // An old save's extra carried items are still recoverable, not deleted.
+    InventorySystem legacy;
+    assert(legacy.add_to_slot(10,18,1));
+    InventorySystem recovered;
+    assert(recovered.restore(legacy.snapshot()));
+    recovered.bind_source_storage({false,false,false});
+    assert(!recovered.slot_enabled(10) && recovered.slot(10)->item_id==18);
+    assert(recovered.move(10,9));
+    assert(recovered.slot(10)->empty() && recovered.slot(9)->item_id==18);
 }

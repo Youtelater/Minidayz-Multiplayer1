@@ -170,6 +170,7 @@ bool InventorySystem::clothing_slot_enabled(std::size_t index) const noexcept {
     if (index<3) return clothing_pockets_.jacket;
     if (index<6) return clothing_pockets_.pants;
     if (index<9) return clothing_pockets_.vest;
+    if(source_storage_bound_ && index>=10 && index<kInventorySlotCount) return false;
     return true;
 }
 
@@ -178,8 +179,9 @@ bool InventorySystem::slot_enabled(std::size_t index) const noexcept {
 }
 
 std::size_t InventorySystem::available_slots() const noexcept {
-    return capacity_ - 3u*(!clothing_pockets_.jacket + !clothing_pockets_.pants +
-                           !clothing_pockets_.vest);
+    std::size_t count=0;
+    for(std::size_t i=0;i<capacity_;++i)if(slot_enabled(i))++count;
+    return count;
 }
 
 bool InventorySystem::change_clothing_pockets(ClothingPockets pockets) noexcept {

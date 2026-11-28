@@ -27,7 +27,7 @@ assert "renderer.draw_item_icon(item_id, x, y, width, height, depth, rotation)" 
 assert "renderer.draw_text(label, x - width * 0.45f, y - 3.0f, 0.16f)" in src
 # The original cyan gui_slot_bg is used only on a selected/drag target.
 assert "ui_art({294,0,0}" in src
-grid=src.split("const int page_start=static_cast<int>(inventory_page_*kInventoryPageSize);",1)[1].split(
+grid=src.split("for(int local=0;local<16;++local) {",1)[1].split(
     "const std::size_t page_count",1)[0]
 assert "kOriginalInventoryCardArt" not in grid, (
     "Backpack slots must not be composed from full equipment cards")
@@ -35,9 +35,16 @@ assert "if(selected || (enabled && drag_target_slot_==index))" in grid
 assert "minidayz::items::ammo_box_rounds(*item) : item->count" in grid
 assert "amount_to_show > (ammo_box ? 0u : 1u)" in grid
 assert "minidayz::items::pack_ammo_into_box(inventory_, from, to)" in src
-assert "minidayz::items::ui::inventory_cell(local,inventory_page_)" in src
+assert "visible_inventory_index(local,inventory_page_)" in src
+assert "visible_inventory_cell(local)" in src
+assert "render_live_nearby(renderer);" in src
+assert "nearby_open_=true" not in src
+assert "kNearbyLootRadius=20.0f" in src
+assert "bind_source_storage(" in src
+assert "original_gui_icon(item_id)" in src
+assert "source_backpack_capacity(inventory_.equipped_backpack())" in src
 assert "ground_loot_.pickup_at(" in src
-assert "if (i!=3 && (!selected_item || selected_item->empty()" in src
+assert "if (i==3 || !selected_item || selected_item->empty()" in src
 assert "minidayz::items::ui::kEquipment" in src
 assert "minidayz::items::ui::action_at" in src
 assert "minidayz::items::ui::action_rect" in src
@@ -103,6 +110,8 @@ assert "p.temperature" in src.split("void render_original_survival_hud",1)[1]
 assert "art(0,0,261,9,120,40,0.92f)" in src
 assert "bar(11,743,24,p.temperature)" in src
 assert "ui_art({294,0,0}" in bottom
+assert "bag.count!=0 || (bag.kind==0 && equipped)" in bottom
+assert "render_nearby_loot(renderer)" not in bottom
 assert '%.24s' in bottom
 assert 'return inventory_.slot_enabled(index) || (item && !item->empty())' in src
 assert "if (crafting_open_)" in bottom
@@ -164,3 +173,52 @@ assert array_rects("kInventoryCells")==[
     source_rect(instance("Rust_layer",6,u)) for u in
     (4660,4661,4664,3107,3113,3108,3126,4659,4665,3114,3116,3118,3115,3117,3119)]
 print("PASS: inventory projected rectangles match original GUI_layout instance geometry")
+
+assert source_rect(instance("Rust_layer",6,152))==(-1873,420,60,60)
+assert "project_rect(-1873,420,60,60)" in header
+# Validate GUI equipment records directly from Pick_player_item.
+def walk(events):
+    for event in events:
+        if isinstance(event,list) and len(event)>=7 and event[0]==0:
+            yield event
+            if len(event)>7 and isinstance(event[7],list):
+                yield from walk(event[7])
+events=list(walk(dict(project[6])["Game_events"]))
+root=next(e for e in events if e[4]==5927561196015282)
+byobj={}; byname={}
+for lay in project[5]:
+    for layer in lay[6]:
+        for inst in layer[14] if len(layer)>14 and isinstance(layer[14],list) else []:
+            if len(inst)<4 or not isinstance(inst[3],list) or len(inst[3])<=16:continue
+            v=inst[3]
+            id=v[16][0] if isinstance(v[16],list) and v[16] else None
+            if isinstance(id,int) and 0<id<800:
+                byobj.setdefault(inst[1],set()).add(id)
+                if isinstance(v[10],list) and v[10] and isinstance(v[10][0],str):
+                    byname.setdefault(v[10][0].lower(),set()).add(id)
+mapping={7:5,9:4,11:12,17:9,19:13,4:19,44:24,2:1}
+frames={}
+for event in walk([root]):
+    ids=set()
+    for c in event[5]:
+        if c[:2]==[1030,71] and c[-1][:2]==[[10,10],[8,0]] and c[-1][2][1][0]==2:
+            ids |= byname.get(c[-1][2][1][1].lower(),set())
+        if c[1]==92 and c[0] in byobj:ids |= byobj[c[0]]
+    for a in event[6]:
+        if a[:2]==[181,88] and len(a[5])==2:
+            var=a[5][0][1]; val=a[5][1][1]
+            if var not in mapping or val[0]!=0 or not isinstance(val[1],int) or val[1]<=0:continue
+            obj=mapping[var]; frame=val[1]
+        elif a[:2]==[1,72]:
+            val=a[5][0][1]
+            if val[0]!=0 or not isinstance(val[1],int) or val[1]<0:continue
+            obj=1;frame=val[1]
+        else:continue
+        if frame>=len(project[3][obj][7][0][7]):continue
+        for id in ids:frames.setdefault(id,set()).add((obj,frame))
+art=(R/"include/minidayz/source_inventory_gui_icons.hpp").read_text()
+records=[tuple(map(int,m)) for m in re.findall(r"\{(\d+),(\d+),(\d+)\},",art)]
+assert len(records)==164
+for id,obj,frame in records:
+    assert (obj,frame) in frames[id], (id,obj,frame)
+print("PASS: original equipment GUI frames and live nearby geometry")
