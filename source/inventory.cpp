@@ -236,6 +236,7 @@ bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
 
     const std::uint16_t incoming = slots_[index].item_id;
     const std::uint8_t incoming_condition = slots_[index].condition;
+    const std::uint8_t incoming_fraction = slots_[index].fractional_loss;
     const std::uint16_t outgoing = equipped_backpack_;
     const std::uint8_t outgoing_condition = equipped_backpack_condition_;
 
@@ -293,13 +294,15 @@ bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
                     }
             }
             if (return_slot == source_capacity) return false;
-            proposed[return_slot] = {outgoing, 1, outgoing_condition};
+            proposed[return_slot] =
+                {outgoing, 1, outgoing_condition, equipped_backpack_fractional_loss_};
         }
 
         slots_ = proposed;
         capacity_ = source_capacity;
         equipped_backpack_ = incoming;
         equipped_backpack_condition_ = incoming_condition;
+        equipped_backpack_fractional_loss_ = incoming_fraction;
         return true;
     }
 
@@ -329,7 +332,7 @@ bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
     auto proposed = slots_;
     proposed[index] = {};
     if (outgoing != 0) proposed[return_slot] =
-        {outgoing, 1, outgoing_condition};
+        {outgoing, 1, outgoing_condition, equipped_backpack_fractional_loss_};
     for (std::size_t i = restricted_start; i < source_capacity; ++i)
         if (!proposed[i].empty() &&
             !source_satchel_exclusive_accepts(equipped_satchel_,
@@ -339,6 +342,7 @@ bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
     capacity_ = source_capacity;
     equipped_backpack_ = incoming;
     equipped_backpack_condition_ = incoming_condition;
+    equipped_backpack_fractional_loss_ = incoming_fraction;
     return true;
 }
 
@@ -374,11 +378,13 @@ bool InventorySystem::unequip_backpack_to_slot(std::size_t index) noexcept {
         proposed[new_slot] = item;
     }
 
-    proposed[index] = {equipped_backpack_, 1, equipped_backpack_condition_};
+    proposed[index] =
+        {equipped_backpack_, 1, equipped_backpack_condition_, equipped_backpack_fractional_loss_};
     slots_ = proposed;
     capacity_ = remaining_capacity;
     equipped_backpack_ = 0;
     equipped_backpack_condition_ = 100;
+    equipped_backpack_fractional_loss_ = 0;
     return true;
 }
 
@@ -397,6 +403,7 @@ bool InventorySystem::equip_satchel_from_slot(std::size_t index) noexcept {
 
     const auto incoming_id = incoming->item_id;
     const auto incoming_condition = incoming->condition;
+    const auto incoming_fraction = incoming->fractional_loss;
     const auto outgoing_id = equipped_satchel_;
     const auto outgoing_condition = equipped_satchel_condition_;
     std::size_t return_slot = index;
@@ -419,7 +426,7 @@ bool InventorySystem::equip_satchel_from_slot(std::size_t index) noexcept {
     auto proposed = slots_;
     proposed[index] = {};
     if (outgoing_id) proposed[return_slot] =
-        {outgoing_id, 1, outgoing_condition};
+        {outgoing_id, 1, outgoing_condition, equipped_satchel_fractional_loss_};
     const auto incoming_bag = source_satchel_capacity(incoming_id);
     const auto base = equipped_backpack_ == 0
         ? kInventorySlotCount : source_backpack_capacity(equipped_backpack_);
@@ -431,6 +438,7 @@ bool InventorySystem::equip_satchel_from_slot(std::size_t index) noexcept {
     slots_ = proposed;
     equipped_satchel_ = incoming_id;
     equipped_satchel_condition_ = incoming_condition;
+    equipped_satchel_fractional_loss_ = incoming_fraction;
     capacity_ = source_capacity;
     return true;
 }
@@ -442,10 +450,12 @@ bool InventorySystem::unequip_satchel_to_slot(std::size_t index) noexcept {
         !slots_[index].empty()) return false;
     for (std::size_t i = remaining; i < capacity_; ++i)
         if (!slots_[i].empty()) return false;
-    slots_[index] = {equipped_satchel_, 1, equipped_satchel_condition_};
+    slots_[index] =
+        {equipped_satchel_, 1, equipped_satchel_condition_, equipped_satchel_fractional_loss_};
     capacity_ = remaining;
     equipped_satchel_ = 0;
     equipped_satchel_condition_ = 100;
+    equipped_satchel_fractional_loss_ = 0;
     return true;
 }
 
@@ -586,18 +596,21 @@ bool InventorySystem::remove(std::size_t index,
 bool InventorySystem::repair_equipped_backpack_from_inventory_slot(
     std::size_t material_slot) noexcept {
     const auto* material = slot(material_slot);
+    const auto exact = equipped_backpack_condition_ * 100u -
+        equipped_backpack_fractional_loss_;
     if (!material || material->empty() || equipped_backpack_ == 0 ||
-        equipped_backpack_condition_ == 0 || equipped_backpack_condition_ >= 100)
+        exact == 0 || exact >= 10000u)
         return false;
 
     std::uint8_t gain = 0;
     if (!source_item_repair_gain(material->item_id,
                                  SourceRepairTarget::backpack, gain))
         return false;
-    const auto repaired = static_cast<std::uint8_t>(
-        std::min<unsigned>(100, static_cast<unsigned>(equipped_backpack_condition_) + gain));
+    const auto repaired = std::min(10000u, exact + gain * 100u);
     if (!remove(material_slot, 1)) return false;
-    equipped_backpack_condition_ = repaired;
+    equipped_backpack_condition_ = static_cast<std::uint8_t>((repaired + 99u) / 100u);
+    equipped_backpack_fractional_loss_ = static_cast<std::uint8_t>(
+        equipped_backpack_condition_ * 100u - repaired);
     return true;
 }
 
@@ -726,6 +739,7 @@ InventorySnapshot InventorySystem::snapshot() const noexcept {
     result.capacity = static_cast<std::uint16_t>(capacity_);
     result.equipped_backpack = equipped_backpack_;
     result.equipped_backpack_condition = equipped_backpack_condition_;
+    result.equipped_backpack_fractional_loss = equipped_backpack_fractional_loss_;
     return result;
 }
 
@@ -741,17 +755,26 @@ bool InventorySystem::restore_with_satchel(
     const SatchelSnapshot& requested_satchel) noexcept {
     SatchelSnapshot satchel = requested_satchel;
     InventorySnapshot corrected = saved;
+    if (satchel.fractional_loss >= 100 ||
+        (satchel.fractional_loss != 0 && (satchel.item_id == 0 || satchel.condition == 0)))
+        return false;
     if (satchel.item_id == 0 && satchel.condition != 100) return false;
     if (satchel.item_id != 0 && (!is_source_satchel(satchel.item_id) ||
                                  satchel.condition > 100)) return false;
     // Legacy v1-v9 saves used a satchel as the main pack. Migrate it
     // into the genuine source secondary slot without dropping cargo.
+    if (saved.equipped_backpack_fractional_loss >= 100 ||
+        (saved.equipped_backpack_fractional_loss != 0 &&
+         (saved.equipped_backpack == 0 || saved.equipped_backpack_condition == 0)))
+        return false;
     if (satchel.item_id == 0 &&
         is_source_satchel(corrected.equipped_backpack)) {
         satchel = {corrected.equipped_backpack,
-                   corrected.equipped_backpack_condition};
+                   corrected.equipped_backpack_condition,
+                   corrected.equipped_backpack_fractional_loss};
         corrected.equipped_backpack = 0;
         corrected.equipped_backpack_condition = 100;
+        corrected.equipped_backpack_fractional_loss = 0;
     }
     const InventorySnapshot& normalized_input = corrected;
     if (normalized_input.capacity < kInventorySlotCount ||
@@ -843,8 +866,10 @@ bool InventorySystem::restore_with_satchel(
     capacity_ = restored_capacity;
     equipped_backpack_ = normalized_input.equipped_backpack;
     equipped_backpack_condition_ = normalized_input.equipped_backpack_condition;
+    equipped_backpack_fractional_loss_ = normalized_input.equipped_backpack_fractional_loss;
     equipped_satchel_ = satchel.item_id;
     equipped_satchel_condition_ = satchel.condition;
+    equipped_satchel_fractional_loss_ = satchel.fractional_loss;
     return true;
 }
 

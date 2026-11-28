@@ -354,17 +354,11 @@ bool EquipmentSystem::repair_from_inventory(
     std::uint8_t gain = 0;
     if (!source_item_repair_gain(material->item_id, target, gain))
         return false;
-    const auto repaired = static_cast<std::uint8_t>(
-        std::min<unsigned>(100, static_cast<unsigned>(current) + gain));
-
-    const auto inventory_before = inventory.snapshot();
-    const auto equipment_before = state_;
+    const auto repaired = std::min(10000u, exact + gain * 100u);
     if (!inventory.remove(inventory_slot, 1)) return false;
-    if (!restore_condition(equipment_slot, repaired)) {
-        (void)inventory.restore(inventory_before);
-        state_ = equipment_before;
-        return false;
-    }
+    state_.conditions[equipment_index] = static_cast<std::uint8_t>((repaired + 99u) / 100u);
+    fractions_.fractional_loss[equipment_index] = static_cast<std::uint8_t>(
+        state_.conditions[equipment_index] * 100u - repaired);
     return true;
 }
 

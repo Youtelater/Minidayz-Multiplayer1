@@ -376,6 +376,7 @@ bool consume_legacy_padding(std::FILE* file, std::size_t bytes) noexcept {
 inline constexpr std::uint32_t kBridgeSaveMagic=0x4d444252u;
 inline constexpr std::uint32_t kUndergroundSaveMagic=0x4d445547u;
 constexpr int kWorldVisualSlotPrefix=0x56;
+constexpr int kBagConditionPrefix=0x42;
 
 bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition* bridge,
                                WorldVisualSlot* visual_slot) noexcept {
@@ -739,6 +740,21 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             next=std::fgetc(file);
         }
     }
+    // These bytes occupied padding in older snapshots. Only use the values
+    // from the optional save extension, including on older world versions.
+    candidate.inventory.equipped_backpack_fractional_loss = 0;
+    candidate.satchel.fractional_loss = 0;
+    if (body_ok && candidate.version >= 22 && next == kBagConditionPrefix) {
+        const int backpack_fraction = std::fgetc(file);
+        const int satchel_fraction = std::fgetc(file);
+        body_ok = backpack_fraction != EOF && satchel_fraction != EOF;
+        if (body_ok) {
+            candidate.inventory.equipped_backpack_fractional_loss =
+                static_cast<std::uint8_t>(backpack_fraction);
+            candidate.satchel.fractional_loss = static_cast<std::uint8_t>(satchel_fraction);
+            next = std::fgetc(file);
+        }
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -916,6 +932,10 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     }
     std::FILE* file = std::fopen(temporary_path, "wb");
     if (!file) return false;
+    const auto backpack_fraction = save.inventory.equipped_backpack_fractional_loss;
+    const auto satchel_fraction = save.satchel.fractional_loss;
+    save.inventory.equipped_backpack_fractional_loss = 0;
+    save.satchel.fractional_loss = 0;
     const bool written = std::fwrite(&save, sizeof(save), 1, file) == 1 &&
                          (!bridge || (std::fwrite(&bridge->x,sizeof(bridge->x),1,file)==1 &&
                             std::fwrite(&bridge->y,sizeof(bridge->y),1,file)==1 &&
@@ -924,6 +944,10 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          (visual_slot==WorldVisualSlot::legacy ||
                             (std::fputc(kWorldVisualSlotPrefix,file)!=EOF &&
                              std::fputc(static_cast<int>(visual_slot),file)!=EOF)) &&
+                         ((backpack_fraction == 0 && satchel_fraction == 0) ||
+                            (std::fputc(kBagConditionPrefix,file)!=EOF &&
+                             std::fputc(backpack_fraction,file)!=EOF &&
+                             std::fputc(satchel_fraction,file)!=EOF)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

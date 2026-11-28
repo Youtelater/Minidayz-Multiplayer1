@@ -42,6 +42,7 @@ static_assert(sizeof(InventorySlot) == 6 && sizeof(GroundItem) == 6,
 struct SatchelSnapshot {
     std::uint16_t item_id{};
     std::uint8_t condition{100};
+    std::uint8_t fractional_loss{};
 };
 
 struct InventorySnapshot {
@@ -49,7 +50,11 @@ struct InventorySnapshot {
     std::uint16_t capacity{static_cast<std::uint16_t>(kInventorySlotCount)};
     std::uint16_t equipped_backpack{};
     std::uint8_t equipped_backpack_condition{100};
+    std::uint8_t equipped_backpack_fractional_loss{};
 };
+
+static_assert(sizeof(InventorySnapshot) == 198 && sizeof(SatchelSnapshot) == 4,
+              "Equipped bag durability must preserve the native save layout");
 
 // Baseline stack limits ported from the original Check_stack_size event.
 // A later perk-aware layer can override these when perk_cybb is active.
@@ -103,6 +108,9 @@ public:
     std::uint8_t equipped_backpack_condition() const noexcept {
         return equipped_backpack_condition_;
     }
+    std::uint8_t equipped_backpack_fractional_loss() const noexcept {
+        return equipped_backpack_fractional_loss_;
+    }
     std::size_t capacity() const noexcept { return capacity_; }
     // Original Satchel/Army Satchel/Medical Satchel can be worn alongside
     // an ordinary backpack. Army/Medical exclusive cells enforce the verified
@@ -114,7 +122,8 @@ public:
         return equipped_satchel_condition_;
     }
     SatchelSnapshot satchel_snapshot() const noexcept {
-        return {equipped_satchel_, equipped_satchel_condition_};
+        return {equipped_satchel_, equipped_satchel_condition_,
+                equipped_satchel_fractional_loss_};
     }
     bool restore_with_satchel(const InventorySnapshot& inventory,
                               const SatchelSnapshot& satchel) noexcept;
@@ -170,8 +179,10 @@ public:
         capacity_ = kInventorySlotCount;
         equipped_backpack_ = 0;
         equipped_backpack_condition_ = 100;
+        equipped_backpack_fractional_loss_ = 0;
         equipped_satchel_ = 0;
         equipped_satchel_condition_ = 100;
+        equipped_satchel_fractional_loss_ = 0;
         clothing_pockets_ = {};
         clothing_storage_bound_ = false;
     }
@@ -184,8 +195,10 @@ private:
     std::size_t capacity_{kInventorySlotCount};
     std::uint16_t equipped_backpack_{};
     std::uint8_t equipped_backpack_condition_{100};
+    std::uint8_t equipped_backpack_fractional_loss_{};
     std::uint16_t equipped_satchel_{};
     std::uint8_t equipped_satchel_condition_{100};
+    std::uint8_t equipped_satchel_fractional_loss_{};
 };
 
 } // namespace minidayz::items

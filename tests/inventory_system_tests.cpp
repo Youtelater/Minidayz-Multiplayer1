@@ -515,12 +515,13 @@ int main() {
 
     // The original backpack repair menu supports duct tape (+15) and epoxy glue (+25).
     InventorySystem backpack_repair;
-    assert(backpack_repair.add(450, 1, 0, 40));
+    assert(backpack_repair.add(450, 1, 0, 40, 25));
     assert(backpack_repair.add(39, 1));
     assert(backpack_repair.add(122, 1));
     assert(backpack_repair.equip_backpack_from_slot(0));
     assert(backpack_repair.repair_equipped_backpack_from_inventory_slot(1));
     assert(backpack_repair.equipped_backpack_condition() == 55);
+    assert(backpack_repair.equipped_backpack_fractional_loss() == 25);
     assert(backpack_repair.count(39) == 0);
     assert(backpack_repair.repair_equipped_backpack_from_inventory_slot(2));
     assert(backpack_repair.equipped_backpack_condition() == 80);

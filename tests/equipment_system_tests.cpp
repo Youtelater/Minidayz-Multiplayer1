@@ -257,7 +257,7 @@ int main() {
     // sewing kit +50, with the source's 100-condition cap and item use.
     EquipmentSystem repaired_outerwear;
     InventorySystem repair_materials;
-    assert(repair_materials.add(355, 1, 0, 40));
+    assert(repair_materials.add(355, 1, 0, 40, 25));
     assert(repair_materials.add(39, 1));   // Duct Tape
     assert(repair_materials.add(122, 1));  // Epoxy Glue
     assert(repair_materials.add(35, 1));   // Sewing Kit
@@ -266,6 +266,8 @@ int main() {
     assert(repaired_outerwear.repair_from_inventory(repair_materials, 1, SourceRepairTarget::outerwear));
     assert(repaired_outerwear.snapshot().conditions[
         static_cast<std::size_t>(EquipmentSlot::outerwear)] == 55);
+    assert(repaired_outerwear.fraction_snapshot().fractional_loss[
+        static_cast<std::size_t>(EquipmentSlot::outerwear)] == 25);
     assert(repair_materials.count(39) == 0);
     assert(repaired_outerwear.repair_from_inventory(repair_materials, 2, SourceRepairTarget::outerwear));
     assert(repaired_outerwear.snapshot().conditions[
@@ -274,6 +276,8 @@ int main() {
     assert(repaired_outerwear.repair_from_inventory(repair_materials, 3, SourceRepairTarget::outerwear));
     assert(repaired_outerwear.snapshot().conditions[
         static_cast<std::size_t>(EquipmentSlot::outerwear)] == 100);
+    assert(repaired_outerwear.fraction_snapshot().fractional_loss[
+        static_cast<std::size_t>(EquipmentSlot::outerwear)] == 0);
     assert(repair_materials.count(35) == 0);
     assert(!repaired_outerwear.repair_from_inventory(repair_materials, 3, SourceRepairTarget::outerwear));
 

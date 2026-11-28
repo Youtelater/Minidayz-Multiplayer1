@@ -2461,12 +2461,12 @@ public:
                     :slot==6 ? inventory_.equipped_satchel_condition()
                     :slot==8 ? equipment_.quick_pistol_snapshot().condition
                     :equipment_.snapshot().conditions[gear_index_for_card(slot)];
-                const auto fraction=slot==8
-                    ?equipment_.quick_pistol_snapshot().fractional_loss
-                    :slot<5 || slot==7
-                        ?equipment_.fraction_snapshot().fractional_loss[
-                            gear_index_for_card(slot)]
-                        :0u;
+                const auto fraction=slot==5
+                    ?inventory_.equipped_backpack_fractional_loss()
+                    :slot==6 ? inventory_.satchel_snapshot().fractional_loss
+                    :slot==8 ? equipment_.quick_pistol_snapshot().fractional_loss
+                    :equipment_.fraction_snapshot().fractional_loss[
+                        gear_index_for_card(slot)];
                 exact_hundredths=static_cast<unsigned>(condition)*100u-
                     static_cast<unsigned>(fraction);
             }

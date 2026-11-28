@@ -1454,3 +1454,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - When loading older saves with oversized bags, compatible overflow stacks can use restricted satchel slots. This keeps unrestricted space available for other items. An overflow that still cannot fit leaves the live inventory intact.
 - Using the last item in a stack with A no longer sends the same press to a door, trunk, or furniture interaction.
 - Eleven native test suites and the inventory UI check passed. The devkitPro 3DS build passed. Inventory rendering and controls still need an emulator run, and full original-game parity remains open.
+
+### Step 4B — equipped item condition
+
+- Clothing and backpack repairs apply their gains to exact condition and cap at 100%. Equipping, replacing, and removing backpacks and satchels preserve fractional condition. Item Details displays that precision for equipped bags.
+- Existing saves remain readable. A small save extension records fractional bag condition when present and rejects invalid values on load. Older builds cannot read saves that contain this extension.
+- Native equipment, inventory, fractional wear, and save round-trip tests passed. In-game wear triggers and the missing wearable animations still need verification.

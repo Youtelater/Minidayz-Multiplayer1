@@ -640,9 +640,9 @@ int main() {
     // v10 adds simultaneous satchel equipment as a separately persisted
     // source instance. Its own extra slots must survive the native save.
     InventorySystem dual_pack;
-    assert(dual_pack.add(450, 1, 0, 76));
+    assert(dual_pack.add(450, 1, 0, 76, 25));
     assert(dual_pack.equip_backpack_from_slot(0));
-    assert(dual_pack.add(459, 1, 0, 68));
+    assert(dual_pack.add(459, 1, 0, 68, 50));
     assert(dual_pack.equip_satchel_from_slot(0));
     assert(dual_pack.capacity() == 24);
     assert(dual_pack.add_to_slot(20, 11, 2));
@@ -653,6 +653,7 @@ int main() {
     assert(restored.version == kSaveVersion && restored.seed == 91);
     assert(restored.satchel.item_id == 459);
     assert(restored.satchel.condition == 68);
+    assert(restored.satchel.fractional_loss == 50);
     InventorySystem dual_loaded;
     assert(dual_loaded.restore_with_satchel(restored.inventory, restored.satchel));
     assert(dual_loaded.capacity() == 24);
@@ -663,6 +664,20 @@ int main() {
     assert(dual_loaded.equipped_satchel() == 459);
     assert(dual_loaded.slot(20)->item_id == 11);
     assert(dual_loaded.slot(20)->count == 2);
+    assert(dual_loaded.equipped_backpack_fractional_loss() == 25);
+    assert(dual_loaded.remove(20, 2));
+    assert(dual_loaded.remove(21, 1));
+    assert(dual_loaded.unequip_satchel_to_slot(0));
+    assert(dual_loaded.slot(0)->fractional_loss == 50);
+    assert(dual_loaded.unequip_backpack_to_slot(1));
+    assert(dual_loaded.slot(1)->fractional_loss == 25);
+    {
+        auto* file = std::fopen(kFile, "r+b");
+        assert(file && std::fseek(file, -1, SEEK_END) == 0);
+        assert(std::fputc(100, file) != EOF);
+        assert(std::fclose(file) == 0);
+    }
+    assert(!load_saved_game_from_path(restored, kFile));
 
     // The previous v9 binary save layout must remain loadable. The new
     // secondary satchel slot migrates as unequipped by default.
