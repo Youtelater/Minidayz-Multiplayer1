@@ -132,6 +132,7 @@ public:
           legacy_exact_crash_selection_(restored && restored->version < 32u),
           legacy_active_location_events_(restored && restored->version < 33u),
           legacy_service_quotas_(restored && restored->version < 34u),
+          legacy_service_locations_(restored && restored->version < 35u),
           world_level_(restored ? restored->world_level : 0),
           world_visual_slot_(visual_slot),
           has_saved_game_(restored != nullptr),
@@ -234,6 +235,7 @@ public:
         legacy_exact_crash_selection_=restored->version < 32u;
         legacy_active_location_events_=restored->version < 33u;
         legacy_service_quotas_=restored->version < 34u;
+        legacy_service_locations_=restored->version < 35u;
         player_=minidayz::PlayerSystem(restored->player);
         player_.set_source_skin(
             minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object);
@@ -311,7 +313,8 @@ public:
                               bool legacy_category7_events = false,
                               bool legacy_exact_crash_selection = false,
                               bool legacy_active_location_events = false, const minidayz::BridgePosition* bridge=nullptr,
-                              bool legacy_service_quotas=false) noexcept {
+                              bool legacy_service_quotas=false,
+                              bool legacy_service_locations=false) noexcept {
         minidayz::persistence::PendingCraftSnapshot craft{};
         if (pending_craft_recipe_ < minidayz::items::kSourceCraftRecipeCount &&
             pending_craft_seconds_ > 0.0f) {
@@ -328,7 +331,7 @@ public:
             return false;
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -338,7 +341,7 @@ public:
         const auto crossing=bridge_crossing_.position();
         return write_survivor_save(world_, player_.state(),
                                  ground_loot_, tents_, &stashes_, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, legacy_start_order_, legacy_category3_events_, legacy_category5_events_, legacy_category46_events_, legacy_category7_events_, legacy_exact_crash_selection_, legacy_active_location_events_,
-                                 bridge_crossing_.active()?&crossing:nullptr,legacy_service_quotas_);
+                                 bridge_crossing_.active()?&crossing:nullptr,legacy_service_quotas_,legacy_service_locations_);
     }
 
     void on_enter() noexcept override {
@@ -449,6 +452,7 @@ public:
                     legacy_exact_crash_selection_ = false;
                     legacy_active_location_events_ = false;
                     legacy_service_quotas_ = false;
+                    legacy_service_locations_ = false;
                     world_ = std::move(generating);
                     travel_.cancel();
                     bridge_crossing_.leave();
@@ -4742,7 +4746,7 @@ private:
 
         // Keep the active world and its save state usable until the
         // destination has generated and accepted the survivor's spawn.
-        if (!travel_.begin(destination_seed, destination_level, 0, true, true, true, true, true, true, true, true)) {
+        if (!travel_.begin(destination_seed, destination_level, 0, true, true, true, true, true, true, true, true, true)) {
             travel_failed_ = true;
             return;
         }
@@ -4785,6 +4789,7 @@ private:
         legacy_exact_crash_selection_ = false;
         legacy_active_location_events_ = false;
         legacy_service_quotas_ = false;
+        legacy_service_locations_ = false;
         player_ = minidayz::PlayerSystem(make_initial_state());
         player_.set_source_skin(
             minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object);
@@ -4902,7 +4907,7 @@ private:
         source_player_outline_=false;
         source_roof_elapsed_=0.0f;
         source_roof_background_layer_=0xffff;
-        loading_world_ = world_.begin_source_generation(world_seed_, "Map", world_level_, 0, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, !legacy_start_order_, !legacy_category3_events_, !legacy_category5_events_, !legacy_category46_events_, !legacy_category7_events_, !legacy_exact_crash_selection_, !legacy_active_location_events_, !legacy_service_quotas_);
+        loading_world_ = world_.begin_source_generation(world_seed_, "Map", world_level_, 0, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, !legacy_start_order_, !legacy_category3_events_, !legacy_category5_events_, !legacy_category46_events_, !legacy_category7_events_, !legacy_exact_crash_selection_, !legacy_active_location_events_, !legacy_service_quotas_, !legacy_service_locations_);
         if (!loading_world_) fail_world_generation();
     }
 
@@ -5161,6 +5166,7 @@ private:
     bool legacy_exact_crash_selection_{};
     bool legacy_active_location_events_{};
     bool legacy_service_quotas_{};
+    bool legacy_service_locations_{};
     bool source_location_creation_retry_{};
     std::size_t source_location_creation_retry_count_{};
     std::uint8_t world_level_{};

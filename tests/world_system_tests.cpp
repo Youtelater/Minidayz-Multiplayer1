@@ -4063,7 +4063,7 @@ static void test_current_campaign_poi_buildings(){
         if(level>=4)assert(legacy.gas_stations==8 && legacy.roadside_cafes==8);
         auto world=std::make_unique<WorldSystem>();
         assert(world->begin_source_generation(0x526f6164u+level*173u,"Map",level,0,
-            false,false,false,false,true,true,true,true,true,true,true,true));
+            false,false,false,false,true,true,true,true,true,true,true,true,true));
         while(!world->generation_complete())assert(world->advance_source_generation());
         unsigned hospital_markers=0;
         unsigned gas[2]={},cafe[2]={},shop[2]={},road[2]={};

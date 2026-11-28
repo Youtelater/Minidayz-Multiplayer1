@@ -328,40 +328,28 @@ def main():
     # exact original object variants, coordinates, action order, expressions
     # and RNG calls. This restores authored *grouping*, not random density.
     town_codes={4,6,9,16,17,21}
+    site_codes={11,15,30,31,50,51,103,108,109}
     town_uids={uid for uid,codes,_,_,_ in rows if town_codes.intersection(codes)}
-    grouped={}
+    site_uids={uid for uid,codes,_,_,_ in rows if site_codes.intersection(codes)}
     per_branch={}
-    original_index='[20,525,222,false,null,[[0,0]]]'
-    for branch_uid in town_uids:
-        ops=[op for op in array_operation_rows if op[0]==branch_uid]
-        slot=-1
-        for _,_,action_uid,action_id,p0,p1,p2 in ops:
-            if p0!=original_index:
-                continue
-            if action_id==199:
-                if json.loads(p1)==[0,1]:
-                    slot+=1
-                if slot<0:
-                    raise SystemExit(f"Source town {branch_uid} writes before its first record")
-                grouped[action_uid]=(slot,False,branch_uid)
-            elif action_id==210:
-                if slot<1:
-                    raise SystemExit(f"Source town {branch_uid} has fewer than two authored records")
-                grouped[action_uid]=(slot+1,True,branch_uid)
-        per_branch[branch_uid]=slot+1
-    if len(per_branch)!=6 or any(count<2 for count in per_branch.values()):
-        raise SystemExit(f"Unexpected original settlement descriptor counts {per_branch}")
     slot_rows=[]
-    for (branch_uid,event_uid,action_uid,object_index,action_id,first_parameter,
-         param_count,raw_call) in action_rows:
-        raw=json.loads(raw_call)
-        if len(raw)<4:
-            continue
-        match=grouped.get(raw[3])
-        if match and match[2]==branch_uid and object_index==525:
-            slot_rows.append((first_parameter,match[0],match[1],branch_uid,raw[3]))
-    if len(slot_rows)!=len(grouped):
-        raise SystemExit(f"Lost source group actions: got {len(slot_rows)} of {len(grouped)}")
+    original_index=[20,525,222,False,None,[[0,0]]]
+    for branch_uid in town_uids | site_uids:
+        slot=-1
+        for branch,_,uid,object_id,command,first,count,raw_call in action_rows:
+            if branch!=branch_uid or object_id!=525 or command not in (199,210) or count!=3:
+                continue
+            params=json.loads(raw_call)[5]
+            if params[0][1]!=original_index:
+                continue
+            if command==199 and params[1][1]==[0,1]:
+                slot+=1
+            if slot<0 or (command==210 and slot<1):
+                raise SystemExit(f"Invalid grouped location records for {branch_uid}")
+            slot_rows.append((first,slot+(command==210),command==210,branch_uid,uid))
+        per_branch[branch_uid]=slot+1
+    if len(per_branch)!=len(town_codes | site_codes) or any(count<2 for count in per_branch.values()):
+        raise SystemExit(f"Unexpected original settlement descriptor counts {per_branch}")
     slot_rows.sort()
     group_lines=[
         "#pragma once","#include <cstddef>","#include <cstdint>",
@@ -370,12 +358,12 @@ def main():
         "// preserving every authored town building slot, not arbitrary density.",
         "struct LocationTownGroupAction {",
         " std::uint32_t first_parameter;",
-        " std::uint16_t ordinal;bool resize;",
+        " std::uint16_t ordinal;bool resize, service_location;",
         " std::uint64_t branch_uid,action_uid;};",
         f"inline constexpr std::size_t kLocationTownGroupActionCount={len(slot_rows)};",
         "inline constexpr LocationTownGroupAction kLocationTownGroupActions[]={"]
     for first,ordinal,resize,branch_uid,action_uid in slot_rows:
-        group_lines.append(f" {{{first}u,{ordinal},{str(resize).lower()},{branch_uid}ULL,{action_uid}ULL}},")
+        group_lines.append(f" {{{first}u,{ordinal},{str(resize).lower()},{str(branch_uid in site_uids).lower()},{branch_uid}ULL,{action_uid}ULL}},")
     group_lines.extend([
         "};",
         "inline const LocationTownGroupAction* location_town_group_action(",
@@ -392,7 +380,7 @@ def main():
     group_output=OUTPUT.with_name("location_town_group_source.hpp")
     group_output.write_text("\n".join(group_lines),encoding="utf-8")
     print("Original authored grouped town placement slots:",
-          {uid:per_branch[uid] for uid in sorted(town_uids)},
+          {uid:per_branch[uid] for uid in sorted(per_branch)},
           "exact action mappings:",len(slot_rows))
 
 

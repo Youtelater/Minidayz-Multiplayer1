@@ -560,6 +560,7 @@ bool WorldSystem::initialize(std::uint32_t seed, WorldBounds bounds) noexcept {
     source_exact_crash_selection_ = false;
     source_active_location_events_ = false;
     source_exact_service_quotas_ = false;
+    group_service_locations_ = false;
     source_start_ready_ = false;
     source_start_position_ = {};
     clear_source_location_reload();
@@ -579,7 +580,8 @@ bool WorldSystem::begin_source_generation(std::uint32_t seed,
                                           bool source_start_events, bool source_category3_events,
                                           bool source_category5_events, bool source_category46_events,
                                           bool source_category7_events, bool source_exact_crash_selection,
-                                          bool source_active_location_events, bool source_exact_service_quotas) {
+                                          bool source_active_location_events, bool source_exact_service_quotas,
+                                          bool group_service_locations) {
     if (!initialize(seed) || !load_source_layout(name)) {
         reset();
         return false;
@@ -596,6 +598,7 @@ bool WorldSystem::begin_source_generation(std::uint32_t seed,
     source_exact_crash_selection_ = source_exact_crash_selection && name == "Map";
     source_active_location_events_ = source_active_location_events && name == "Map";
     source_exact_service_quotas_ = source_exact_service_quotas && name == "Map";
+    group_service_locations_ = group_service_locations && name == "Map";
     generation_level_ = level;
     generation_perk_dao_ = perk_dao;
     generation_is_map_ = name == "Map";
@@ -1073,7 +1076,7 @@ bool WorldSystem::generate_source_location_proposals(std::uint8_t level) {
     }
 
     construct::SourceLocationEventRuntime runtime;
-    if (!runtime.initialize(level, map_array, rng_, legacy_world_generation_)) return false;
+    if (!runtime.initialize(level, map_array, rng_, legacy_world_generation_, group_service_locations_)) return false;
 
     const double cell_width = bounds_.width / static_cast<double>(grid_.width());
     const double cell_height = bounds_.height / static_cast<double>(grid_.height());
@@ -1839,6 +1842,7 @@ void WorldSystem::reset() noexcept {
     source_exact_crash_selection_ = false;
     source_active_location_events_ = false;
     source_exact_service_quotas_ = false;
+    group_service_locations_ = false;
     source_start_ready_ = false;
     source_start_position_ = {};
     clear_source_location_reload();
@@ -2927,12 +2931,13 @@ bool WorldTravel::begin(std::uint32_t seed, std::uint8_t level,
                         std::uint8_t perk_dao, bool source_start_events, bool source_category3_events,
                         bool source_category5_events, bool source_category46_events,
                         bool source_category7_events, bool source_exact_crash_selection,
-                        bool source_active_location_events, bool source_exact_service_quotas) noexcept {
+                        bool source_active_location_events, bool source_exact_service_quotas,
+                        bool group_service_locations) noexcept {
     cancel();
     try {
         auto candidate = std::make_unique<WorldSystem>();
         if (!candidate->begin_source_generation(seed, "Map", level, perk_dao,
-                                               false, false, false, false, source_start_events, source_category3_events, source_category5_events, source_category46_events, source_category7_events, source_exact_crash_selection, source_active_location_events, source_exact_service_quotas)) return false;
+                                               false, false, false, false, source_start_events, source_category3_events, source_category5_events, source_category46_events, source_category7_events, source_exact_crash_selection, source_active_location_events, source_exact_service_quotas, group_service_locations)) return false;
         destination_ = std::move(candidate);
         return true;
     } catch (const std::bad_alloc&) {

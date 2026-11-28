@@ -10,8 +10,10 @@ namespace minidayz::construct {
 
 bool SourceLocationEventRuntime::initialize(std::uint8_t level,
                                             const Array& map_array,
-                                            std::mt19937& rng, bool legacy_world_generation) {
+                                            std::mt19937& rng, bool legacy_world_generation,
+                                            bool group_service_locations) {
     legacy_world_generation_ = legacy_world_generation;
+    group_service_locations_ = group_service_locations;
     level_ = level;
     rng_ = &rng;
     system_state_ = {&rng, 0};
@@ -293,12 +295,13 @@ bool SourceLocationEventRuntime::execute_action(
         // literal cursor translation keeps overwriting one cell (and
         // SetSize subsequently truncates the rest). The source extractor
         // maps EACH authored original action UID to its event-order slot.
-        // Only those six explicitly source-matched town branches change;
+        // Only explicitly matched settlement and service branches change;
         // every original variant/coordinate expression/RNG evaluation is
         // executed in its original sequence above.
         if (const auto* group=stage1::location_town_group_action(
                 action.first_parameter)) {
             if(group->branch_uid==action.branch_uid &&
+               (!group->service_location || self.group_service_locations_) &&
                action.parameter_count==3 &&
                ((action.command_id==210)==group->resize))
                 p[0]=Value::from_number(group->ordinal);
