@@ -56,6 +56,7 @@
 #include "minidayz/tent_storage.hpp"
 #include "minidayz/stash_storage.hpp"
 #include "minidayz/save_game.hpp"
+#include "minidayz/idle_autosave.hpp"
 #include "minidayz/perks.hpp"
 #include "minidayz/stage2_audio.hpp"
 #include "minidayz/item_description.hpp"
@@ -339,9 +340,11 @@ public:
 
     bool write_scene_save() noexcept {
         const auto crossing=bridge_crossing_.position();
-        return write_survivor_save(world_, player_.state(),
+        const bool saved=write_survivor_save(world_, player_.state(),
                                  ground_loot_, tents_, &stashes_, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, legacy_start_order_, legacy_category3_events_, legacy_category5_events_, legacy_category46_events_, legacy_category7_events_, legacy_exact_crash_selection_, legacy_active_location_events_,
                                  bridge_crossing_.active()?&crossing:nullptr,legacy_service_quotas_,legacy_service_locations_);
+        if(saved)autosave_.reset();
+        return saved;
     }
 
     void on_enter() noexcept override {
@@ -468,7 +471,7 @@ public:
                     stage2_audio_.stop_environment_ambience();
                     stage2_audio_.stop_rain_loop();
                     footstep_elapsed_ = 0.0f;
-                    save_elapsed_ = 0.0f;
+                    autosave_.reset();
                 }
                 if(new_game_generation_ && !traveling)
                     ground_loot_=std::move(*generated_initial_loot);
@@ -1575,10 +1578,18 @@ public:
             &WorldPreviewScene::award_source_experience, &perks_);
         if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
                                      &WorldPreviewScene::blocked, this);
-        save_elapsed_ += dt;
-        if (save_elapsed_ >= 2.0f) {
-            save_elapsed_ = 0.0f;
-            (void)write_scene_save();
+        // The old 2-second synchronous world journal + survivor write
+        // blocked this input/update thread during movement. Retain a due
+        // checkpoint until the player is genuinely idle. Use raw intent
+        // too, so walking against a tree does not count as idle.
+        const auto intent=read_player_movement(input);
+        const bool controls_active=
+            std::hypot(intent.move_x,intent.move_y)>0.001f ||
+            walked>0.001f || input.touching || input.held!=0 ||
+            input.pressed!=0 || input.released!=0;
+        if(autosave_.update(dt,controls_active)){
+            if(write_scene_save())has_saved_game_=true;
+            else autosave_.request_retry();
         }
     }
 
@@ -4614,10 +4625,10 @@ private:
                 // and has no tutorial save slot; use the existing run save.
                 if(write_scene_save()){
                     has_saved_game_=true;
-                    save_elapsed_=0.0f;
+                    autosave_.reset();
                 }else{
                     // Keep the opened box and loot; retry through autosave.
-                    save_elapsed_=2.0f;
+                    autosave_.request_retry();
                 }
             }
         }
@@ -4881,7 +4892,7 @@ private:
         drag_equipped_source_slot_=-1;
         drag_target_slot_=-1;
         drag_target_equipment_slot_=-1;
-        save_elapsed_ = 0.0f;
+        autosave_.reset();
         new_game_generation_ = true;
         death_saved_ = false;
         paused_ = false;
@@ -5215,7 +5226,7 @@ private:
     minidayz::BridgeCrossing bridge_crossing_{};
     bool travel_failed_{};
     bool continue_world_visual_state_{};
-    float save_elapsed_{};
+    minidayz::persistence::IdleAutosave autosave_{};
     float footstep_elapsed_{};
     bool world_ready_{};
     bool npc_ready_{};

@@ -61,3 +61,21 @@ assert "source_world_layer_depth(" in terrain
 assert "stage1::kSourceScatterGroundLayer" in terrain
 print("PASS: original-spawn relocation removed, slow frames retained, "
       "cached source terrain and emulator profiling wired")
+
+# The autosave must not block movement every two seconds. Test its actual
+# scheduler rather than merely asserting that an interval constant changed.
+import subprocess, tempfile
+assert "save_elapsed_ >= 2.0f" not in main
+assert "autosave_.update(dt,controls_active)" in main
+assert "std::hypot(intent.move_x,intent.move_y)>0.001f" in main
+assert "input.touching || input.held!=0" in main
+assert "else autosave_.request_retry();" in main
+assert "if (world_ready_ && !menu_active_)\n            (void)write_scene_save();" in main
+assert "pause_save_feedback_ = write_scene_save();" in main
+with tempfile.TemporaryDirectory() as tmp:
+    binary=str(Path(tmp)/"idle_autosave")
+    subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-pedantic",
+                    "-I"+str(ROOT/"include"),str(ROOT/"tests/idle_autosave_tests.cpp"),
+                    "-o",binary],check=True)
+    subprocess.run([binary],check=True)
+print("PASS: autosave defers disk I/O while moving, resumes after idle, and retries safely")
