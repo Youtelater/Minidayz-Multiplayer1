@@ -137,7 +137,7 @@ bool TentStorageSystem::restore(const TentStorageSnapshot& saved) noexcept {
     for (std::size_t i = 0; i < saved.tents.size(); ++i) {
         const auto& tent = saved.tents[i];
         if (i >= saved.count) {
-            for (const auto& item : tent.items) if (!item.empty()) return false;
+            for (const auto& item : tent.items) if(!item.empty() || !item.weapon.empty())return false;
             continue;
         }
         if (!std::isfinite(tent.x) || !std::isfinite(tent.y) ||
@@ -145,7 +145,7 @@ bool TentStorageSystem::restore(const TentStorageSnapshot& saved) noexcept {
         for (const auto& item : tent.items) {
             if ((item.item_id == 0) != (item.count == 0)) return false;
             if (item.empty()) {
-                if (item.condition != 100) return false;
+                if (!item.weapon.empty() || item.condition != 100) return false;
             } else if (!valid_stack(item)) return false;
         }
     }
