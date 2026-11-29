@@ -1532,3 +1532,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - The top screen shows the saved in-game clock as zero-padded hours and minutes. Original event 3551716592195901 updates text object t287 from `Timer_Hours` and `Timer_Minutes`. The display uses the existing 1.5-second game-minute clock and remains live in passages. Bunker time updates use the existing guard for day-mode changes.
 - The custom Y-button map, touch location selector, and modal state were removed at the user's request. Map generation, bridge travel and the source minimap frame tests are retained.
+
+### Clock image and original minimap tiles
+
+- Restored the Y-button map using original Sprite519 frames from `generate_minimap` (6302523114231127) and the Sprite631 player marker. The 3DS fits the source tile grid proportionally and offers Y, B, or touch to close. The custom colored roads and markers have been removed. Discovery, drag scrolling, and legend behavior still need separate checks.
+- Restored the existing 59×24 clock artwork (Sprite196, `gui_time_bg-sheet0.png`) associated with the source Timer text Sprite287. The 3DS positions the artwork and existing live clock in the top-right HUD, with a text fallback if the sprite is unavailable.

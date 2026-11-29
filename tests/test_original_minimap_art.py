@@ -16,10 +16,16 @@ assert '"minimap_mark-sheet0.png"' not in main
 assert '"minimap_player-sheet0.png"' not in main
 assert "minimap_mark_sheet0_" not in main  # don't repeat first unknown icon per POI
 assert 'case 99: return CellKind::gas_station;' in (ROOT/"include/minidayz/source_map_overlay.hpp").read_text()
-# No custom map modal or gameplay input routing remains in the live scene.
+# Gameplay Y opens the frame-based minimap, without the old custom map.
 assert "render_source_map" not in main
-assert "map_open_" not in main
-assert "WORLD MAP" not in main
+assert "WORLD MAP" not in main and "TOUCH A MARKER" not in main
+assert "minimap_open_=!minimap_open_" in main
+map_block=main.split("    void draw_original_minimap(",1)[1].split(
+    "    void render_bottom(",1)[0]
+assert "original_minimap_frame(grid,*marker)" in map_block
+assert "renderer.draw_source_sprite_fitted(kOriginalMinimapSprite," in map_block
+assert "renderer.draw_source_sprite_fitted(631,0,0," in map_block
+assert "horizontal_road(" not in map_block and "marker_cell_kind(" not in map_block
 world_block=main.split("    void render(minidayz::Renderer& renderer) noexcept override",1)[1]
 assert "renderer.draw_source_sprite(placement->object" in world_block
 # Inspect the actual user-recommended root multiplayer seed shim. It wraps
@@ -35,4 +41,4 @@ for fn in ("generate_array_locations","generate_array_roads_1",
            "generate_mapgen_toelements","generate_minimap"):
     assert fn in mp,fn
 assert "arrayHash" in mp and "mapHash" in mp and 'Math["random"]' in mp
-print("PASS: no custom map modal or whole-sheet minimap icons in live rendering")
+print("PASS: live minimap draws source tile frames and player marker")

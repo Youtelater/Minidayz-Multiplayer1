@@ -162,12 +162,16 @@ void Renderer::draw_solid_rect(float x,float y,float width,float height,u32 colo
  if(width>0.0f&&height>0.0f) C2D_DrawRectSolid(x,y,depth,width,height,color);
 }
 void Renderer::draw_text(const char* value,float x,float y,float scale) noexcept {
+ draw_text(value,x,y,scale,0);
+}
+void Renderer::draw_text(const char* value,float x,float y,float scale,u32 color) noexcept {
  if(!value||!value[0]||!(scale>0.0f))return;
  if(debug_ready_) {
   C2D_TextBufClear(debug_buffer_);
   C2D_TextParse(&debug_text_,debug_buffer_,value);
   C2D_TextOptimize(&debug_text_);
-  C2D_DrawText(&debug_text_,C2D_AlignLeft,x,y,0.90f,scale,scale);
+  if(color) C2D_DrawText(&debug_text_,C2D_AlignLeft|C2D_WithColor,x,y,0.90f,scale,scale,color);
+  else C2D_DrawText(&debug_text_,C2D_AlignLeft,x,y,0.90f,scale,scale);
   return;
  }
  // Some iOS/3DS emulators cannot provide the region system font at all.
@@ -177,7 +181,7 @@ void Renderer::draw_text(const char* value,float x,float y,float scale) noexcept
  // 0.7-0.9px quads lose columns on GPU rasterization (e.g. CONTINUE).
  const float pixel=std::max(1.0f,std::round(scale*2.1f));
  float at_x=std::round(x),at_y=std::round(y);
- const u32 ink=C2D_Color32(243,234,211,255);
+ const u32 ink=color?color:C2D_Color32(243,234,211,255);
  for(const char* p=value;*p;++p) {
   if(*p=='\\n'){at_x=x;at_y+=pixel*9.0f;continue;}
   if(at_x>410.0f)break;

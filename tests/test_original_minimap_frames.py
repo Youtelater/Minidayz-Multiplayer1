@@ -75,6 +75,8 @@ source=(ROOT/"source/main.cpp").read_text()
 # Preserve the source frame/event catalog independently of the live HUD.
 assert "original_minimap_frame(" in cpp
 assert "renderer.draw_source_sprite(placement->object" in source
-assert "render_source_map" not in source and "map_open_" not in source
+assert "render_source_map" not in source
+assert "original_minimap_frame(grid,*marker)" in source
+assert "original_minimap_marker_is_visible(*marker)" in source
 print("PASS original Sprite519 39-frame atlas, all 42 root minimap "
       "SetFrame events including 9 raw road neighbor overrides")

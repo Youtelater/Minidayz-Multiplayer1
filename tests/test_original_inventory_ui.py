@@ -149,6 +149,12 @@ print("PASS: original inventory art, selection, equipment drag and depth checks"
 import json, math, re
 project=json.loads(re.sub(r"(?<![A-Za-z0-9_.])-\s+(?=\d)","-",
     (R/"data/stage1/construct_project_parsed.json").read_text(encoding="utf-8-sig")))["project"]
+# Original timer text t287 is pinned to the clock background sprite t196.
+clock=project[3][196][7][0][7][0]
+assert clock[0].endswith("/gui_time_bg-sheet0.png") and clock[4:6]==[59,24]
+assert "draw_source_sprite_fitted(196,0,0," in src
+assert 'std::snprintf(time,sizeof(time),"%02u:%02u"' in src
+assert "day_night_.hour(),day_night_.minute()" in src
 layout=next(l for l in project[5] if l[0]=="GUI_layout")
 layers={l[0]:l[14] for l in layout[6]}
 def instance(layer, obj, uid):

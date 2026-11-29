@@ -20,6 +20,7 @@
 #include "minidayz/source_world_event_effects.hpp"
 #include "minidayz/source_world_layer_depth.hpp"
 #include "minidayz/source_mapgen_geometry.hpp"
+#include "minidayz/source_minimap_frames.hpp"
 #include "minidayz/generated/ground_floor_source.hpp"
 #include "minidayz/source_world_sprite_visibility.hpp"
 #include "minidayz/generated/source_roof_foundation_animations.hpp"
@@ -271,6 +272,7 @@ public:
         last_source_warmth_=equipment_.temperature_offset();
         last_source_snowborn_level_=
             perks_.level(minidayz::items::SourcePerk::snowborn);
+        minimap_open_=false;
         nearby_open_=false;
         inventory_page_=0;
         selected_inventory_slot_=-1;
@@ -864,6 +866,18 @@ public:
         pause_save_attempted_ = false;
         if (bridge_crossing_.active()) {
             update_bridge_crossing(input,dt);
+            return;
+        }
+        if ((input.pressed & KEY_Y) && !source_bed_build_.active && !nearby_open_) {
+            minimap_open_=!minimap_open_;
+            touch_down_=input.touching;
+            return;
+        }
+        if (minimap_open_) {
+            if ((input.pressed & KEY_B) ||
+                (input.touching && !touch_down_ && input.touch.py>=216))
+                minimap_open_=false;
+            touch_down_=input.touching;
             return;
         }
         if ((input.pressed & KEY_A) && selected_inventory_slot_<0) {
@@ -1611,6 +1625,43 @@ public:
         }
     }
 
+    void draw_original_minimap(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::map_overlay;
+        const auto& grid=world_.grid();
+        renderer.draw_solid_rect(0,0,320,240,C2D_Color32(24,25,22,255),0.01f);
+        if (grid.width() && grid.height()) {
+            // generate_minimap places t519 at 20 * (Array Y, Array X).
+            // Fit that tile grid uniformly to the 3DS touchscreen.
+            const float tile=std::floor(std::min(304.0f/grid.height(),200.0f/grid.width()));
+            const float left=std::floor((320.0f-grid.height()*tile)*0.5f);
+            const float top=std::floor((216.0f-grid.width()*tile)*0.5f);
+            // The source map tiles are transparent with black road and
+            // location details, so they need a light surface on the 3DS.
+            renderer.draw_solid_rect(left,top,grid.height()*tile,grid.width()*tile,
+                                     C2D_Color32(174,160,130,255),0.12f);
+            for(std::size_t i=0;i<world_.map_marker_count();++i) {
+                const auto* marker=world_.map_marker(i);
+                if(!marker || !original_minimap_marker_is_visible(*marker)) continue;
+                const auto frame=original_minimap_frame(grid,*marker);
+                (void)renderer.draw_source_sprite_fitted(kOriginalMinimapSprite,
+                    kOriginalMinimapAnimation,frame,left+marker->cell_y*tile,
+                    top+marker->cell_x*tile,tile,tile,0.35f);
+            }
+            // Original t631 position event: (world X-700, world Y-320)/51
+            // at 20 source pixels per tile, so one projected tile is 1020 units.
+            const auto& survivor=player_.state();
+            const float marker_x=left+(survivor.x-minidayz::world_source::kMapgenStartX)*
+                tile/minidayz::world_source::kMapgenStride;
+            const float marker_y=top+(survivor.y-minidayz::world_source::kMapgenStartY)*
+                tile/minidayz::world_source::kMapgenStride;
+            if (marker_x>=left && marker_x<left+grid.height()*tile &&
+                marker_y>=top && marker_y<top+grid.width()*tile)
+                (void)renderer.draw_source_sprite_fitted(631,0,0,
+                    marker_x-tile*0.5f,marker_y-tile*0.5f,tile,tile,0.68f);
+        }
+        renderer.draw_text("Y / B  CLOSE",115,222,0.37f);
+    }
+
     void render_bottom(minidayz::Renderer& renderer) noexcept override {
 #ifdef MINIDAYZ_ITEM_TEST
         if (item_test_console_.is_open()) {
@@ -1929,6 +1980,10 @@ public:
             (void)renderer.draw_menu_art(1, 18.0f, 153.0f, 284.0f, 54.0f);
             renderer.draw_text("MAIN MENU", 91.0f, 172.0f, 0.49f);
             renderer.draw_text("X: RESTART  Y: MENU", 63.0f, 219.0f, 0.29f);
+            return;
+        }
+        if (minimap_open_) {
+            draw_original_minimap(renderer);
             return;
         }
         // Native 3DS inventory: use the actual Construct GUI frames
@@ -3284,8 +3339,13 @@ private:
         char time[8]{};
         std::snprintf(time,sizeof(time),"%02u:%02u",
                       day_night_.hour(),day_night_.minute());
-        renderer.draw_solid_rect(347,7,46,16,C2D_Color32(31,28,23,230),0.88f);
-        renderer.draw_text(time,353,7,0.43f);
+        // t287 is pinned to t196, the original clock background sprite.
+        if (renderer.draw_source_sprite_fitted(196,0,0,340,3,59,24,0.88f))
+            renderer.draw_text(time,357,7,0.43f,C2D_Color32(34,29,23,255));
+        else {
+            renderer.draw_solid_rect(347,7,46,16,C2D_Color32(31,28,23,230),0.88f);
+            renderer.draw_text(time,353,7,0.43f);
+        }
     }
 
     void render_original_survival_hud(minidayz::Renderer& renderer) noexcept {
@@ -3363,6 +3423,13 @@ private:
         if(player_.state().bleeding>0.0f)pin(15,0);
         if(player_.state().infection>0.0f)pin(440,0);
         if(source_weather_exposure_!=0.0f)pin(16,0);
+        pin(196,0);
+        if (minimap_open_) {
+            for (std::uint32_t frame=0;frame<minidayz::map_overlay::kOriginalMinimapFrameCount;++frame)
+                pin(minidayz::map_overlay::kOriginalMinimapSprite,frame);
+            pin(631,0);
+            return;
+        }
         if(nearby_open_)return;
         pin(22,0);pin(628,0);pin(628,1);pin(292,0);pin(537,0);
         pin(5,0);pin(19,0);pin(1141,0);pin(294,0);
@@ -4946,6 +5013,7 @@ private:
         source_furniture_feedback_seconds_=0.0f;
         last_source_warmth_ = 0.0f;
         last_source_snowborn_level_ = 0;
+        minimap_open_=false;
         nearby_open_=false;
         inventory_page_ = 0;
         storage_page_ = 0;
@@ -5378,6 +5446,7 @@ private:
     std::size_t pending_craft_recipe_{minidayz::items::kSourceCraftRecipeCount};
     float pending_craft_seconds_{};
     bool touch_down_{};
+    bool minimap_open_{};
     bool nearby_open_{};
     bool nearby_pickup_failed_{};
     std::size_t nearby_page_{};
