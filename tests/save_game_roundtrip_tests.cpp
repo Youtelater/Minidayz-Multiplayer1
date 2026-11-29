@@ -1191,6 +1191,43 @@ int main() {
     assert(!load_saved_game_from_path(restored, kFile));
     assert(restored.seed == previous);
 
+    // Optional reload trailer must survive Continue without changing
+    // older save body offsets or duplicating loose ammunition.
+    {
+        InventorySystem carried;
+        EquipmentSystem worn;
+        assert(carried.add_to_slot(0,158,1));
+        assert(worn.equip_from_inventory(carried,0,EquipmentSlot::weapon));
+        assert(carried.add_to_slot(1,11,10));
+        assert(worn.reload_from_inventory(carried,1,false));
+        assert(carried.add_to_slot(2,151,1));
+        assert(worn.equip_quick_pistol_from_inventory(carried,2));
+        assert(carried.add_to_slot(2,12,5));
+        assert(worn.reload_from_inventory(carried,2,true));
+        assert(write_saved_game_to_paths(12345,player,carried,worn,ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.loaded_ammo.primary.ammo==11 && restored.loaded_ammo.primary.count==10);
+        assert(restored.loaded_ammo.quick.ammo==12 && restored.loaded_ammo.quick.count==5);
+        EquipmentSystem resumed;
+        InventorySystem recovered;
+        assert(resumed.restore_with_fraction(restored.equipment,restored.equipment_fraction));
+        assert(resumed.restore_quick_pistol(restored.quick_pistol));
+        assert(resumed.restore_loaded_ammo(restored.loaded_ammo));
+        assert(recovered.restore_with_satchel(restored.inventory,restored.satchel));
+        assert(!recovered.count(11) && !recovered.count(12));
+        assert(resumed.unequip_to_inventory(recovered,EquipmentSlot::weapon,0));
+        assert(recovered.count(11)==10);
+        assert(resumed.unequip_quick_pistol_to_inventory(recovered,2));
+        assert(recovered.count(12)==5);
+        // Invalid or truncated extension must not replace a valid snapshot.
+        const auto saved_seed=restored.seed;
+        auto* f=std::fopen(kFile,"r+b");
+        assert(f && std::fseek(f,-1,SEEK_END)==0);
+        assert(std::fputc(255,f)!=EOF && std::fclose(f)==0);
+        assert(!load_saved_game_from_path(restored,kFile));
+        assert(restored.seed==saved_seed);
+    }
+
     std::remove(kFile);
     std::remove(kTemp);
     return 0;
