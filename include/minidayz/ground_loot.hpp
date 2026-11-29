@@ -14,11 +14,20 @@ inline constexpr std::size_t kMaximumGroundLootItems = 512;
 
 class EquipmentSystem;
 
-struct GroundLootEntry {
-    GroundItem item{};
-    float x{};
-    float y{};
+template<class Item> struct BasicGroundLootEntry {
+    Item item{};
+    float x{},y{};
+    BasicGroundLootEntry() noexcept=default;
+    BasicGroundLootEntry(Item value,float px,float py) noexcept:item(value),x(px),y(py){}
+    template<class Other> BasicGroundLootEntry(const BasicGroundLootEntry<Other>& b) noexcept
+        :item(static_cast<Item>(b.item)),x(b.x),y(b.y){}
+    template<class Other> BasicGroundLootEntry& operator=(const BasicGroundLootEntry<Other>& b) noexcept {
+        item=static_cast<Item>(b.item);x=b.x;y=b.y;return *this;
+    }
 };
+using GroundLootEntry=BasicGroundLootEntry<GroundItem>;
+using LegacyGroundLootEntry=BasicGroundLootEntry<LegacyGroundItem>;
+static_assert(sizeof(LegacyGroundLootEntry)==16);
 
 // Optional live-world access check. Plain inventory callers have no walls.
 struct GroundLootAccess {
@@ -30,10 +39,18 @@ struct GroundLootAccess {
     }
 };
 
-struct GroundLootSnapshot {
-    std::array<GroundLootEntry, kMaximumGroundLootItems> entries{};
+template<class Entry> struct BasicGroundLootSnapshot {
+    std::array<Entry,kMaximumGroundLootItems> entries{};
     std::uint16_t count{};
+    BasicGroundLootSnapshot() noexcept=default;
+    template<class Other> BasicGroundLootSnapshot(const BasicGroundLootSnapshot<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicGroundLootSnapshot& operator=(const BasicGroundLootSnapshot<Other>& b) noexcept {
+        for(std::size_t i=0;i<entries.size();++i)entries[i]=b.entries[i];
+        count=b.count;return *this;
+    }
 };
+using GroundLootSnapshot=BasicGroundLootSnapshot<GroundLootEntry>;
+using LegacyGroundLootSnapshot=BasicGroundLootSnapshot<LegacyGroundLootEntry>;
 
 class GroundLootSystem {
 public:
