@@ -14,16 +14,32 @@ inline constexpr std::uint16_t kOriginalCivilianTentItemId = 456;
 inline constexpr std::size_t kNativeMaximumDeployedTents = 8;
 inline constexpr std::size_t kNativeTentStorageSlots = 32;
 
-struct DeployedTent {
-    float x{}, y{};
+template<class Slot> struct BasicDeployedTent {
+    float x{},y{};
     std::uint8_t condition{100};
-    std::array<InventorySlot, kNativeTentStorageSlots> items{};
+    std::array<Slot,kNativeTentStorageSlots> items{};
+    BasicDeployedTent() noexcept=default;
+    template<class Other> BasicDeployedTent(const BasicDeployedTent<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicDeployedTent& operator=(const BasicDeployedTent<Other>& b) noexcept {
+        x=b.x;y=b.y;condition=b.condition;
+        for(std::size_t i=0;i<items.size();++i)items[i]=static_cast<Slot>(b.items[i]);
+        return *this;
+    }
 };
-
-struct TentStorageSnapshot {
-    std::array<DeployedTent, kNativeMaximumDeployedTents> tents{};
+using DeployedTent=BasicDeployedTent<InventorySlot>;
+using LegacyDeployedTent=BasicDeployedTent<LegacyInventorySlot>;
+template<class Entry> struct BasicTentStorageSnapshot {
+    std::array<Entry,kNativeMaximumDeployedTents> tents{};
     std::uint16_t count{};
+    BasicTentStorageSnapshot() noexcept=default;
+    template<class Other> BasicTentStorageSnapshot(const BasicTentStorageSnapshot<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicTentStorageSnapshot& operator=(const BasicTentStorageSnapshot<Other>& b) noexcept {
+        for(std::size_t i=0;i<tents.size();++i)tents[i]=b.tents[i];
+        count=b.count;return *this;
+    }
 };
+using TentStorageSnapshot=BasicTentStorageSnapshot<DeployedTent>;
+using LegacyTentStorageSnapshot=BasicTentStorageSnapshot<LegacyDeployedTent>;
 
 // Native placement safety gate. Exact original Construct placement conditions
 // are not yet translated; this prevents clipping and overlapping tents.
