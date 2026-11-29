@@ -15,16 +15,32 @@ inline constexpr std::uint16_t kOriginalSuppliesStashItemId = 461;
 inline constexpr std::size_t kSourceSuppliesStashSlots = 6;
 inline constexpr std::size_t kNativeMaximumStashes = 8;
 
-struct DeployedStash {
-    float x{}, y{};
+template<class Slot> struct BasicDeployedStash {
+    float x{},y{};
     std::uint8_t condition{100};
-    std::array<InventorySlot, kSourceSuppliesStashSlots> items{};
+    std::array<Slot,kSourceSuppliesStashSlots> items{};
+    BasicDeployedStash() noexcept=default;
+    template<class Other> BasicDeployedStash(const BasicDeployedStash<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicDeployedStash& operator=(const BasicDeployedStash<Other>& b) noexcept {
+        x=b.x;y=b.y;condition=b.condition;
+        for(std::size_t i=0;i<items.size();++i)items[i]=static_cast<Slot>(b.items[i]);
+        return *this;
+    }
 };
-
-struct StashStorageSnapshot {
-    std::array<DeployedStash, kNativeMaximumStashes> stashes{};
+using DeployedStash=BasicDeployedStash<InventorySlot>;
+using LegacyDeployedStash=BasicDeployedStash<LegacyInventorySlot>;
+template<class Entry> struct BasicStashStorageSnapshot {
+    std::array<Entry,kNativeMaximumStashes> stashes{};
     std::uint16_t count{};
+    BasicStashStorageSnapshot() noexcept=default;
+    template<class Other> BasicStashStorageSnapshot(const BasicStashStorageSnapshot<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicStashStorageSnapshot& operator=(const BasicStashStorageSnapshot<Other>& b) noexcept {
+        for(std::size_t i=0;i<stashes.size();++i)stashes[i]=b.stashes[i];
+        count=b.count;return *this;
+    }
 };
+using StashStorageSnapshot=BasicStashStorageSnapshot<DeployedStash>;
+using LegacyStashStorageSnapshot=BasicStashStorageSnapshot<LegacyDeployedStash>;
 
 class StashStorageSystem {
 public:
