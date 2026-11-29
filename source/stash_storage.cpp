@@ -8,7 +8,7 @@ namespace minidayz::items {
 namespace {
 bool valid(const InventorySlot& item) noexcept {
     return item.item_id != 0 && item.count != 0 &&
-        source_item_exists(item.item_id) && item.condition <= 100 &&
+        source_item_exists(item.item_id) && valid_stored_weapon_state(item.weapon,item.item_id,item.count) && item.condition <= 100 &&
         item.fractional_loss < 100 &&
         (item.condition > 0 || item.fractional_loss == 0) &&
         item.count <= source_max_stack(item.item_id);
@@ -60,7 +60,7 @@ bool StashStorageSystem::store_from_inventory(
     for (auto& destination:proposed) {
         if (destination.empty() || destination.item_id!=moving.item_id ||
             destination.condition!=moving.condition ||
-            destination.fractional_loss!=moving.fractional_loss ||
+            destination.fractional_loss!=moving.fractional_loss || destination.weapon!=moving.weapon ||
             destination.count>=limit) continue;
         const auto amount=std::min<std::uint32_t>(
             remaining,limit-destination.count);
@@ -73,7 +73,7 @@ bool StashStorageSystem::store_from_inventory(
         if (!destination.empty()) continue;
         const auto amount=std::min<std::uint32_t>(remaining,limit);
         destination = {moving.item_id,static_cast<std::uint16_t>(amount),
-                       moving.condition,moving.fractional_loss};
+                       moving.condition,moving.fractional_loss,moving.weapon};
         remaining-=amount;
     }
     if (remaining || !inventory.remove(slot,moving.count)) return false;
@@ -88,7 +88,7 @@ bool StashStorageSystem::take_to_inventory(
         return false;
     auto& item=stashes_[stash_index].items[stash_slot];
     if (!valid(item) || !inventory.add(
-            item.item_id,item.count,0,item.condition,item.fractional_loss))
+            item.item_id,item.count,0,item.condition,item.fractional_loss,item.weapon))
         return false;
     item={};
     return true;
