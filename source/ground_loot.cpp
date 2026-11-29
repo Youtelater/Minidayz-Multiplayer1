@@ -81,34 +81,35 @@ const GroundLootEntry* GroundLootSystem::nearest(
 
 bool GroundLootSystem::pickup_nearest(
     InventorySystem& inventory, float x, float y, float radius) noexcept {
-    if (!std::isfinite(x) || !std::isfinite(y) ||
-        !std::isfinite(radius) || radius < 0.0f) return false;
-    const float radius_squared = radius * radius;
-    std::size_t best_index = count_;
-    float best_squared = radius_squared;
-    for (std::size_t i = 0; i < count_; ++i) {
-        const float dx = entries_[i].x - x;
-        const float dy = entries_[i].y - y;
-        const float distance_squared = dx * dx + dy * dy;
-        if (distance_squared <= best_squared) {
-            best_squared = distance_squared;
-            best_index = i;
-        }
+    const auto* entry = nearest(x, y, radius);
+    return entry && pickup_at(inventory, static_cast<std::size_t>(entry - entries_.data()),
+                              x, y, radius);
+}
+
+bool GroundLootSystem::reachable(std::size_t index, float x, float y,
+                                 float radius) const noexcept {
+    return index < count_ && std::isfinite(x) && std::isfinite(y) &&
+        std::isfinite(radius) && radius >= 0.0f &&
+        std::hypot(entries_[index].x - x, entries_[index].y - y) <= radius;
+}
+
+void GroundLootSystem::finish_pickup(std::size_t index,
+                                     const GroundItem& replacement) noexcept {
+    if (!replacement.empty()) {
+        entries_[index].item = replacement;
+        return;
     }
-    return pickup_at(inventory,best_index,x,y,radius);
+    for (std::size_t i = index + 1; i < count_; ++i)
+        entries_[i-1] = entries_[i];
+    entries_[--count_] = {};
 }
 
 bool GroundLootSystem::pickup_at(InventorySystem& inventory, std::size_t index,
                                 float x, float y, float radius) noexcept {
-    if (index>=count_ || !std::isfinite(x) || !std::isfinite(y) ||
-        !std::isfinite(radius) || radius<0.0f ||
-        std::hypot(entries_[index].x-x,entries_[index].y-y)>radius)
-        return false;
-    GroundItem candidate=entries_[index].item;
-    if (!inventory.pickup(candidate)) return false;
-    for (std::size_t i=index+1;i<count_;++i)
-        entries_[i-1]=entries_[i];
-    entries_[--count_]={};
+    if (!reachable(index, x, y, radius)) return false;
+    auto item = entries_[index].item;
+    if (!inventory.pickup(item)) return false;
+    finish_pickup(index, item);
     return true;
 }
 

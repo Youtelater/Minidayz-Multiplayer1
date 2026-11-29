@@ -979,8 +979,8 @@ public:
             }
         }
         if (!nearby_open_ && (input.pressed & KEY_R) &&
-            ground_loot_.pickup_nearest(
-                inventory_, player_.state().x, player_.state().y, kNearbyLootRadius))
+            ground_loot_.equip_or_pickup_nearest(
+                inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius))
             stage2_audio_.play_item_pickup();
         auto movement=read_player_movement(input);
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
@@ -2276,10 +2276,12 @@ public:
                     (void)ui_art({628,0,static_cast<std::uint32_t>(cover)},
                                   bg.x,bg.y,bg.w,bg.h,0.32f);
                 }
-                const float icon_height=h;
-                const float icon_width=w;
-                draw_inventory_item(renderer,item_id,x+w*0.5f,y+h*0.5f,
-                    icon_width,icon_height,0.86f,i==7?-1.5707963268f:0.0f);
+                const auto* reload_rule=i==7 || i==8 ? equipped_reload_rule(i==8) : nullptr;
+                const float readout_height=reload_rule && i==7 ? 22.0f : 0.0f;
+                // Keep the fitted icon inside the card and clear of the
+                // firearm's two status lines.
+                draw_inventory_item(renderer,item_id,x+w*0.5f,y+(h-readout_height)*0.5f,
+                    w-4,h-readout_height-4,0.86f,i==7?-1.5707963268f:0.0f);
                 const auto condition=i==5 ? inventory_.equipped_backpack_condition()
                     : i==6 ? inventory_.equipped_satchel_condition()
                     : i==8 ? equipment_.quick_pistol_snapshot().condition
@@ -2295,13 +2297,18 @@ public:
                         draw_wrapped_item_name(renderer,name,title_x,y+1,max_chars,2);
                         renderer.draw_text(gear_condition,title_x,y+17,0.15f);
                     }
+                }else if(reload_rule){
+                    const auto bg=minidayz::items::ui::special_gear_cover(i);
+                    char rounds[12]{};
+                    std::snprintf(rounds,sizeof(rounds),"%u/%u",
+                        static_cast<unsigned>(equipment_.loaded_ammo(i==8).count),
+                        static_cast<unsigned>(reload_rule->capacity));
+                    const float top=i==7 ? y+h-24.0f : y+h+1.0f;
+                    renderer.draw_solid_rect(bg.x+2,top,bg.w-4,22,
+                                             C2D_Color32(31,28,23,240),0.88f);
+                    renderer.draw_text(gear_condition,bg.x+4,top+1,0.21f);
+                    renderer.draw_text(rounds,bg.x+4,top+10,0.24f);
                 }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
-                if(i==7 || i==8){
-                    char rounds[8]{};
-                    std::snprintf(rounds,sizeof(rounds),"%u",
-                        static_cast<unsigned>(equipment_.loaded_ammo(i==8).count));
-                    renderer.draw_text(rounds,x+std::max(1.0f,w-19.0f),y+h-7,0.15f);
-                }
             }
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT"
@@ -2652,7 +2659,6 @@ public:
             const auto cell=visible_inventory_cell(local);
             const float x=static_cast<float>(cell.x);
             const float y=static_cast<float>(cell.y);
-            const float size=static_cast<float>(std::min(cell.w,cell.h));
             const auto* item=inventory_.slot(static_cast<std::size_t>(index));
             const bool enabled=inventory_.slot_enabled(static_cast<std::size_t>(index));
             const bool selected=index==selected_inventory_slot_;
@@ -2666,9 +2672,13 @@ public:
             // Disabled pockets are hidden by the original garment card/cover,
             // not by stretching the one-pixel logic-only hider template.
             if(!enabled && (!item || item->empty())) continue;
-            if(selected || (enabled && drag_target_slot_==index)) {
-                (void)ui_art({294,0,0},x,y,size,size,0.76f);
-            }
+            // The visual cell and touch target use the same rectangle. The
+            // underlying clothing textures may contain a different grid.
+            const bool highlight=selected || (enabled && drag_target_slot_==index);
+            renderer.draw_solid_rect(x,y,cell.w,cell.h,
+                highlight?C2D_Color32(187,164,112,255):C2D_Color32(128,108,78,255),0.55f);
+            renderer.draw_solid_rect(x+1,y+1,cell.w-2,cell.h-2,
+                C2D_Color32(36,31,26,230),0.56f);
             if(restricted){
                 const auto satchel=inventory_.equipped_satchel();
                 renderer.draw_text(satchel==459||satchel==753?"A":"M",
@@ -2684,7 +2694,7 @@ public:
             if (amount_to_show > (ammo_box ? 0u : 1u)) {
                 char amount[10]{};
                 std::snprintf(amount,sizeof(amount),"%u",amount_to_show);
-                renderer.draw_text(amount,x+2.0f,y+size-8.0f,0.15f);
+                renderer.draw_text(amount,x+2.0f,y+cell.h-8.0f,0.15f);
             }
             const float condition=static_cast<float>(item->condition)-
                 static_cast<float>(item->fractional_loss)/100.0f;
@@ -3329,8 +3339,18 @@ public:
                 loot->x > camera_x + view_w + 24.0f ||
                 loot->y < camera_y - 24.0f ||
                 loot->y > camera_y + view_h + 24.0f) continue;
-            (void)renderer.draw_item_icon(loot->item.item_id,
-                loot->x, loot->y, 18.0f, 18.0f, minidayz::world_source::source_dynamic_layer_depth(18,stashes_.count()+i,stashes_.count()+ground_loot_.count()));
+            const float depth=minidayz::world_source::source_dynamic_layer_depth(
+                18,stashes_.count()+i,stashes_.count()+ground_loot_.count());
+            renderer.draw_solid_rect(loot->x-4,loot->y-2,8,4,
+                                     C2D_Color32(40,34,23,205),depth-0.0001f);
+            if (!renderer.draw_item_icon(loot->item.item_id,loot->x,loot->y,
+                                         18.0f,18.0f,depth)) {
+                const auto icon=minidayz::items::ui::original_gui_icon(loot->item.item_id);
+                if (icon.object==65535 || !renderer.draw_source_sprite_fitted(
+                        icon.object,0,icon.frame,loot->x-8,loot->y-8,16,16,depth))
+                    renderer.draw_solid_rect(loot->x-3,loot->y-3,6,6,
+                                             C2D_Color32(218,184,114,255),depth);
+            }
         }
 
         if(!p.alive)draw_player(false);
@@ -3459,6 +3479,16 @@ public:
     }
 
 private:
+    const minidayz::items::SourceReloadRule* equipped_reload_rule(bool quick) const noexcept {
+        using namespace minidayz::items;
+        const auto weapon=quick ? equipment_.quick_pistol() : equipment_.equipped(EquipmentSlot::weapon);
+        const auto loaded=equipment_.loaded_ammo(quick);
+        if (loaded.ammo) return source_reload_rule(weapon,loaded.ammo);
+        for (const auto& rule : kSourceReloadRules)
+            if (rule.weapon==weapon) return &rule;
+        return nullptr;
+    }
+
     void render_original_survival_hud(minidayz::Renderer& renderer) noexcept {
         renderer.reset_camera();
         const auto& p=player_.state();
@@ -3496,6 +3526,16 @@ private:
         // Original temperature trend frames: 0 cooling, 1 warming.
         if(p.temperature>0.0f && source_weather_exposure_!=0.0f)
             art(16,source_weather_exposure_>0.0f?1u:0u,754,42,24,26,0.95f);
+        // The active firearm's loaded count is available during play too.
+        if (const auto* rule=equipped_reload_rule(active_quick_pistol_)) {
+            char label[36]{};
+            std::snprintf(label,sizeof(label),"%s %u/%u",
+                reload_timeline_.busy()?"RELOAD":"AMMO",
+                static_cast<unsigned>(equipment_.loaded_ammo(active_quick_pistol_).count),
+                static_cast<unsigned>(rule->capacity));
+            renderer.draw_solid_rect(290,31,102,16,C2D_Color32(31,28,23,230),0.89f);
+            renderer.draw_text(label,295,32,0.32f);
+        }
         // Gameplay notifications must remain accessible after moving the HUD.
         if(item_use_runtime_.busy()){
             char treatment[48]{};
@@ -3548,10 +3588,15 @@ private:
                 if(item && !item->empty())pin_item(item->item_id);}
         }
         const auto pile=nearby_loot_page(nearby_page_);
+        renderer.set_source_texture_reservation(true);
         for(std::size_t i=0;i<pile.rows;++i){
             const auto* e=ground_loot_.entry(pile.indices[i]);
-            if(e)pin_item(e->item.item_id);
+            if(!e)continue;
+            pin_item(e->item.item_id);
+            // Reserve world art before scenery fills the shared atlas cache.
+            (void)renderer.draw_item_icon(e->item.item_id,e->x,e->y,18,18,0.0f);
         }
+        renderer.set_source_texture_reservation(false);
         pin(628,7);pin(628,8);pin(628,9);
     }
 
@@ -3816,8 +3861,8 @@ private:
         for(std::size_t row=0;row<page.rows;++row){
             if(!live_nearby_row(static_cast<int>(row)).contains(x,y))continue;
             const auto& p=player_.state();
-            nearby_pickup_failed_=!ground_loot_.pickup_at(
-                inventory_,page.indices[row],p.x,p.y,kNearbyLootRadius);
+            nearby_pickup_failed_=!ground_loot_.equip_or_pickup_at(
+                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius);
             if(!nearby_pickup_failed_)stage2_audio_.play_item_pickup();
             return true;
         }

@@ -268,6 +268,36 @@ bool EquipmentSystem::equip_from_inventory(
     return true;
 }
 
+bool EquipmentSystem::equip_from_ground(
+    InventorySystem& inventory, GroundItem& item, EquipmentSlot slot) noexcept {
+    const auto condition = item.condition == kUseSourceItemCondition
+        ? source_default_condition(item.item_id) : item.condition;
+    if (item.count != 1 || !source_item_exists(item.item_id) ||
+        !item_fits_slot(item.item_id, slot) || condition > 100 ||
+        item.fractional_loss >= 100 || (!condition && item.fractional_loss))
+        return false;
+
+    const auto index = static_cast<std::size_t>(slot);
+    auto next_inventory = inventory;
+    auto next_equipment = *this;
+    next_equipment.state_.item_ids[index] = item.item_id;
+    next_equipment.state_.conditions[index] = condition;
+    next_equipment.fractions_.fractional_loss[index] = item.fractional_loss;
+    if (!next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()))
+        return false;
+    if (slot == EquipmentSlot::weapon) {
+        const auto loaded = loaded_ammo_.primary;
+        if (loaded.count && !next_inventory.add(loaded.ammo, loaded.count)) return false;
+        next_equipment.loaded_ammo_.primary = {};
+    }
+
+    item = equipped(slot) ? GroundItem{equipped(slot), 1, state_.conditions[index],
+                                     fractions_.fractional_loss[index]} : GroundItem{};
+    inventory = next_inventory;
+    *this = next_equipment;
+    return true;
+}
+
 bool EquipmentSystem::damage_condition(
     EquipmentSlot slot, std::uint8_t loss) noexcept {
     return damage_condition_hundredths(slot,static_cast<std::uint16_t>(loss)*100u);

@@ -109,6 +109,7 @@ public:
 
     // Backpack equipment is a real equipment slot. Capacity is resolved
     // internally from the original Construct UI catalog; callers cannot guess it.
+    bool equip_bag_from_ground(GroundItem& item) noexcept;
     bool equip_backpack_from_slot(std::size_t inventory_slot) noexcept;
     bool unequip_backpack_to_slot(std::size_t inventory_slot) noexcept;
     std::uint16_t equipped_backpack() const noexcept { return equipped_backpack_; }
@@ -196,6 +197,10 @@ public:
     }
 
 private:
+    bool change_backpack(const InventorySlot& item, std::size_t index,
+                         bool from_ground) noexcept;
+    bool change_satchel(const InventorySlot& item, std::size_t index,
+                        bool from_ground) noexcept;
     bool clothing_slot_enabled(std::size_t index) const noexcept;
     ClothingPockets clothing_pockets_{};
     bool clothing_storage_bound_{};

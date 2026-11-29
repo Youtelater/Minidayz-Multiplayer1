@@ -924,8 +924,14 @@ bool Renderer::draw_item_icon(std::uint16_t item_id,float center_x,float center_
  const float natural_w=quarter_turn?frame->height:frame->width;
  const float natural_h=quarter_turn?frame->width:frame->height;
  const float scale=std::min(max_width/natural_w,max_height/natural_h);
+ // draw_source_sprite expects the authored hotspot. Adjust it so the
+ // image is centered in the requested cell, even for off-center icons.
+ const float dx=(frame->origin_x-0.5f)*frame->width*scale;
+ const float dy=(frame->origin_y-0.5f)*frame->height*scale;
  return draw_source_sprite(object,frame->animation,frame->frame,
-                           center_x,center_y,scale,scale,depth,rotation);
+                           center_x+dx*std::cos(rotation)-dy*std::sin(rotation),
+                           center_y+dx*std::sin(rotation)+dy*std::cos(rotation),
+                           scale,scale,depth,rotation);
 }
 bool Engine::initialize() noexcept {
  gfxInitDefault();

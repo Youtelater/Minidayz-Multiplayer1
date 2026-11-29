@@ -97,10 +97,10 @@ bool ItemTestConsole::update(const InputState& input, items::GroundLootSystem& g
             feedback_ = "Enter a valid item ID.";
         else if (!quantity_ || quantity_ > items::source_max_stack(item_id_))
             feedback_ = "Use a quantity within the stack range.";
-        else if (!ground.add({item_id_, quantity_, items::kUseSourceItemCondition}, x, y))
+        else if (!ground.add({item_id_, quantity_, items::kUseSourceItemCondition}, x + 14.0f, y + 6.0f))
             feedback_ = "Could not place loot. The ground list may be full.";
         else
-            feedback_ = "Spawned at your feet.";
+            feedback_ = "Spawned beside you.";
     }
     return true;
 }

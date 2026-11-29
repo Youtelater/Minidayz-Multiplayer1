@@ -102,6 +102,10 @@ public:
     bool equip_from_inventory(InventorySystem& inventory,
                               std::size_t inventory_slot,
                               EquipmentSlot equipment_slot) noexcept;
+    // Pick up equipment directly, exchanging any previously worn piece
+    // with the ground entry and preserving both items' exact condition.
+    bool equip_from_ground(InventorySystem& inventory, GroundItem& item,
+                           EquipmentSlot slot) noexcept;
     bool damage_condition(EquipmentSlot slot, std::uint8_t loss) noexcept;
     bool damage_condition_hundredths(
         EquipmentSlot slot, std::uint16_t loss_hundredths) noexcept;

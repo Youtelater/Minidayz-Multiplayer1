@@ -12,6 +12,8 @@ namespace minidayz::items {
 // Initial source house creation may place more than 64 independent drops.
 inline constexpr std::size_t kMaximumGroundLootItems = 512;
 
+class EquipmentSystem;
+
 struct GroundLootEntry {
     GroundItem item{};
     float x{};
@@ -44,6 +46,11 @@ public:
     bool pickup_nearest(InventorySystem& inventory, float x, float y,
                         float radius) noexcept;
 
+    bool equip_or_pickup_at(InventorySystem& inventory, EquipmentSystem& equipment,
+                            std::size_t index, float x, float y, float radius) noexcept;
+    bool equip_or_pickup_nearest(InventorySystem& inventory, EquipmentSystem& equipment,
+                                 float x, float y, float radius) noexcept;
+
     const GroundLootEntry* nearest(float x, float y,
                                    float radius) const noexcept;
     const GroundLootEntry* entry(std::size_t index) const noexcept;
@@ -54,6 +61,8 @@ public:
     void clear() noexcept { entries_ = {}; count_ = 0; }
 
 private:
+    bool reachable(std::size_t index, float x, float y, float radius) const noexcept;
+    void finish_pickup(std::size_t index, const GroundItem& replacement) noexcept;
     std::array<GroundLootEntry, kMaximumGroundLootItems> entries_{};
     std::size_t count_{};
 };

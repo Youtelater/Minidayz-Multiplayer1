@@ -222,24 +222,47 @@ bool InventorySystem::set_capacity(std::size_t capacity) noexcept {
     return true;
 }
 
+bool InventorySystem::equip_bag_from_ground(GroundItem& item) noexcept {
+    if (item.count != 1 || !is_backpack_item(item.item_id) ||
+        item.fractional_loss >= 100) return false;
+    const auto condition = item.condition == kUseSourceItemCondition
+        ? source_default_condition(item.item_id) : item.condition;
+    if ((!condition && item.fractional_loss) || condition > 100) return false;
+    const InventorySlot incoming{item.item_id, item.count, condition, item.fractional_loss};
+    const bool satchel = is_source_satchel(item.item_id);
+    const auto outgoing = satchel ? equipped_satchel_ : equipped_backpack_;
+    const GroundItem previous = outgoing ? GroundItem{outgoing, 1,
+        satchel ? equipped_satchel_condition_ : equipped_backpack_condition_,
+        satchel ? equipped_satchel_fractional_loss_ : equipped_backpack_fractional_loss_}
+        : GroundItem{};
+    const auto no_slot = slots_.size();
+    if (!(satchel ? change_satchel(incoming, no_slot, true)
+                  : change_backpack(incoming, no_slot, true))) return false;
+    item = previous;
+    return true;
+}
+
 bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
     if (index >= capacity_) return false;
     if (is_source_satchel(slots_[index].item_id))
         return equip_satchel_from_slot(index);
-    const std::size_t source_capacity =
-        source_backpack_capacity(slots_[index].item_id) +
+    return change_backpack(slots_[index], index, false);
+}
+
+bool InventorySystem::change_backpack(
+    const InventorySlot& item, std::size_t index, bool from_ground) noexcept {
+    const std::size_t source_capacity = source_backpack_capacity(item.item_id) +
         source_satchel_capacity(equipped_satchel_).unrestricted +
         source_satchel_capacity(equipped_satchel_).exclusive;
-    if (!is_backpack_item(slots_[index].item_id) ||
-        slots_[index].count != 1 || slots_[index].condition > 100 ||
+    if (!is_backpack_item(item.item_id) || item.count != 1 || item.condition > 100 ||
         source_capacity < kInventorySlotCount ||
         source_capacity > kMaximumInventorySlotCount)
         return false;
 
-    const std::uint16_t incoming = slots_[index].item_id;
-    const std::uint8_t incoming_condition = slots_[index].condition;
-    const std::uint8_t incoming_fraction = slots_[index].fractional_loss;
-    const std::uint16_t outgoing = equipped_backpack_;
+    const std::uint16_t incoming = item.item_id;
+    const std::uint8_t incoming_condition = item.condition;
+    const std::uint8_t incoming_fraction = item.fractional_loss;
+    const std::uint16_t outgoing = from_ground ? 0 : equipped_backpack_;
     const std::uint8_t outgoing_condition = equipped_backpack_condition_;
 
     if (equipped_satchel_ != 0) {
@@ -332,7 +355,7 @@ bool InventorySystem::equip_backpack_from_slot(std::size_t index) noexcept {
     const auto restricted_start =
         source_backpack_capacity(incoming) + satchel.unrestricted;
     auto proposed = slots_;
-    proposed[index] = {};
+    if (!from_ground) proposed[index] = {};
     if (outgoing != 0) proposed[return_slot] =
         {outgoing, 1, outgoing_condition, equipped_backpack_fractional_loss_};
     for (std::size_t i = restricted_start; i < source_capacity; ++i)
@@ -392,21 +415,25 @@ bool InventorySystem::unequip_backpack_to_slot(std::size_t index) noexcept {
 
 bool InventorySystem::equip_satchel_from_slot(std::size_t index) noexcept {
     if (index >= capacity_) return false;
-    const auto* incoming = slot(index);
-    if (!incoming || incoming->count != 1 ||
-        incoming->condition > 100 || !is_source_satchel(incoming->item_id))
+    return change_satchel(slots_[index], index, false);
+}
+
+bool InventorySystem::change_satchel(
+    const InventorySlot& incoming, std::size_t index, bool from_ground) noexcept {
+    if (incoming.count != 1 || incoming.condition > 100 ||
+        !is_source_satchel(incoming.item_id))
         return false;
     const auto source_capacity = (equipped_backpack_ == 0
         ? kInventorySlotCount : source_backpack_capacity(equipped_backpack_)) +
-        source_satchel_capacity(incoming->item_id).unrestricted +
-        source_satchel_capacity(incoming->item_id).exclusive;
+        source_satchel_capacity(incoming.item_id).unrestricted +
+        source_satchel_capacity(incoming.item_id).exclusive;
     if (source_capacity < kInventorySlotCount ||
         source_capacity > kMaximumInventorySlotCount) return false;
 
-    const auto incoming_id = incoming->item_id;
-    const auto incoming_condition = incoming->condition;
-    const auto incoming_fraction = incoming->fractional_loss;
-    const auto outgoing_id = equipped_satchel_;
+    const auto incoming_id = incoming.item_id;
+    const auto incoming_condition = incoming.condition;
+    const auto incoming_fraction = incoming.fractional_loss;
+    const std::uint16_t outgoing_id = from_ground ? 0 : equipped_satchel_;
     const auto outgoing_condition = equipped_satchel_condition_;
     std::size_t return_slot = index;
     if (outgoing_id != 0 && (index >= source_capacity || !clothing_slot_enabled(index))) {
@@ -426,7 +453,7 @@ bool InventorySystem::equip_satchel_from_slot(std::size_t index) noexcept {
     // An incoming satchel changes those cells' eligibility: reject any
     // forbidden cargo atomically rather than discarding or relocating it.
     auto proposed = slots_;
-    proposed[index] = {};
+    if (!from_ground) proposed[index] = {};
     if (outgoing_id) proposed[return_slot] =
         {outgoing_id, 1, outgoing_condition, equipped_satchel_fractional_loss_};
     const auto incoming_bag = source_satchel_capacity(incoming_id);

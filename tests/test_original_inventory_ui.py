@@ -31,7 +31,9 @@ grid=src.split("for(int local=0;local<16;++local) {",1)[1].split(
     "const std::size_t page_count",1)[0]
 assert "kOriginalInventoryCardArt" not in grid, (
     "Backpack slots must not be composed from full equipment cards")
-assert "if(selected || (enabled && drag_target_slot_==index))" in grid
+assert "const bool highlight=selected || (enabled && drag_target_slot_==index)" in grid
+assert "renderer.draw_solid_rect(x,y,cell.w,cell.h," in grid
+assert "if(!enabled && (!item || item->empty())) continue;" in grid
 assert "minidayz::items::ammo_box_rounds(*item) : item->count" in grid
 assert "amount_to_show > (ammo_box ? 0u : 1u)" in grid
 assert "minidayz::items::pack_ammo_into_box(inventory_, from, to)" in src
@@ -43,7 +45,8 @@ assert "kNearbyLootRadius=20.0f" in src
 assert "bind_source_storage(" in src
 assert "original_gui_icon(item_id)" in src
 assert "source_backpack_capacity(inventory_.equipped_backpack())" in src
-assert "ground_loot_.pickup_at(" in src
+assert "ground_loot_.equip_or_pickup_at(" in src
+assert "ground_loot_.equip_or_pickup_nearest(" in src
 assert "if (i==3 || !selected_item || selected_item->empty()" in src
 assert "minidayz::items::ui::kEquipment" in src
 assert "minidayz::items::ui::action_at" in src
@@ -120,7 +123,7 @@ assert "if (details_open_)" in bottom
 assert "kOriginalSlotArt" not in top
 assert "active_held_slot_" in top
 
-assert "icon_width,icon_height,0.86f,i==7?-1.5707963268f:0.0f);" in src, "Original firearm orientation"
+assert "i==7?-1.5707963268f:0.0f);" in bottom, "Original firearm orientation"
 assert "active_held_slot_" in src, "Separate firearm/melee mode must control player stance"
 assert "std::uint16_t item_id=selected && !selected->empty()" in src
 assert "source_item_description(item_id)" in src

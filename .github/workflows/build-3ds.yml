@@ -546,6 +546,10 @@ jobs:
             source/inventory.cpp source/ground_loot.cpp \
             tests/ground_loot_tests.cpp -o /tmp/minidayz_ground_loot_tests
           /tmp/minidayz_ground_loot_tests
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/player.cpp source/inventory.cpp source/equipment.cpp source/ground_loot.cpp \
+            source/loot_pickup.cpp tests/loot_equipment_pickup_tests.cpp -o /tmp/minidayz_loot_equip_tests
+          /tmp/minidayz_loot_equip_tests
           g++ -std=c++17 -O2 -Wall -Wextra -pedantic -Iinclude \
             source/inventory.cpp source/tent_storage.cpp \
             tests/tent_storage_tests.cpp -o /tmp/minidayz_tent_storage_tests
