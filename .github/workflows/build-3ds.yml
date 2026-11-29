@@ -326,7 +326,9 @@ jobs:
 
       - name: Verify original Edrink source timer and PlayerBase speed effect
         shell: bash
-        run: python3 tests/test_original_energy_drink_source.py
+        run: |
+          python3 tests/test_original_energy_drink_source.py
+          python3 tests/test_original_reload_source.py
 
       - name: Assert exact original bed ghost and FX sprite coordinates
         shell: bash

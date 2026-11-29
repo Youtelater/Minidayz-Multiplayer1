@@ -377,6 +377,10 @@ inline constexpr std::uint32_t kBridgeSaveMagic=0x4d444252u;
 inline constexpr std::uint32_t kUndergroundSaveMagic=0x4d445547u;
 constexpr int kWorldVisualSlotPrefix=0x56;
 constexpr int kBagConditionPrefix=0x42;
+constexpr int kReloadAmmoPrefix=0x52;
+constexpr std::size_t kSavedGameBodyBytes=offsetof(SavedGame,loaded_ammo);
+static_assert(kSavedGameBodyBytes==offsetof(SavedGame,source_energy_seconds)+sizeof(float),
+              "Keep pre-reload save body unchanged");
 
 bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition* bridge,
                                WorldVisualSlot* visual_slot) noexcept {
@@ -714,7 +718,7 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         }
     } else if (header_ok && (candidate.version == 22u || candidate.version == 23u || candidate.version == 24u || candidate.version == 25u || candidate.version == 26u || candidate.version == 27u || candidate.version == 28u || candidate.version == 29u || candidate.version == 30u || candidate.version == 31u || candidate.version == 32u || candidate.version == 33u || candidate.version == 34u || candidate.version == kSaveVersion)) {
         body_ok = std::fseek(file, 0, SEEK_SET) == 0 &&
-                  std::fread(&candidate, sizeof(candidate), 1, file) == 1;
+                  std::fread(&candidate, kSavedGameBodyBytes, 1, file) == 1;
     }
     BridgePosition local{};
     if (candidate.magic==kBridgeSaveMagic || candidate.magic==kUndergroundSaveMagic) {
@@ -754,6 +758,11 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             candidate.satchel.fractional_loss = static_cast<std::uint8_t>(satchel_fraction);
             next = std::fgetc(file);
         }
+    }
+    candidate.loaded_ammo={};
+    if(body_ok && candidate.version>=22 && next==kReloadAmmoPrefix){
+        body_ok=std::fread(&candidate.loaded_ammo,sizeof(candidate.loaded_ammo),1,file)==1;
+        if(body_ok)next=std::fgetc(file);
     }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
@@ -807,6 +816,7 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         !equipment_validation.restore_with_fraction(
             candidate.equipment, candidate.equipment_fraction) ||
         !equipment_validation.restore_quick_pistol(candidate.quick_pistol) ||
+        !equipment_validation.restore_loaded_ammo(candidate.loaded_ammo) ||
         !ground_loot_validation->restore(candidate.ground_loot) ||
         !tent_validation.restore(candidate.tents) ||
         !stash_validation.restore(candidate.stashes) ||
@@ -871,6 +881,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.equipment = equipment.snapshot();
     save.equipment_fraction = equipment.fraction_snapshot();
     save.quick_pistol = equipment.quick_pistol_snapshot();
+    save.loaded_ammo=equipment.loaded_ammo_snapshot();
     save.ground_loot = ground_loot.snapshot();
     save.tents = tents.snapshot();
     save.stashes = stashes ? stashes->snapshot() : minidayz::items::StashStorageSnapshot{};
@@ -910,6 +921,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
         !equipment_validation.restore_with_fraction(
             save.equipment, save.equipment_fraction) ||
         !equipment_validation.restore_quick_pistol(save.quick_pistol) ||
+        !equipment_validation.restore_loaded_ammo(save.loaded_ammo) ||
         !ground_validation->restore(save.ground_loot) ||
         !tent_validation.restore(save.tents) ||
         !stash_validation.restore(save.stashes) ||
@@ -937,7 +949,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     const auto satchel_fraction = save.satchel.fractional_loss;
     save.inventory.equipped_backpack_fractional_loss = 0;
     save.satchel.fractional_loss = 0;
-    const bool written = std::fwrite(&save, sizeof(save), 1, file) == 1 &&
+    const bool written = std::fwrite(&save, kSavedGameBodyBytes, 1, file) == 1 &&
                          (!bridge || (std::fwrite(&bridge->x,sizeof(bridge->x),1,file)==1 &&
                             std::fwrite(&bridge->y,sizeof(bridge->y),1,file)==1 &&
                             (bridge->area==Passage::bridge ||
@@ -949,6 +961,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                             (std::fputc(kBagConditionPrefix,file)!=EOF &&
                              std::fputc(backpack_fraction,file)!=EOF &&
                              std::fputc(satchel_fraction,file)!=EOF)) &&
+                         ((!save.loaded_ammo.primary.count && !save.loaded_ammo.quick.count) ||
+                            (std::fputc(kReloadAmmoPrefix,file)!=EOF &&
+                             std::fwrite(&save.loaded_ammo,sizeof(save.loaded_ammo),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

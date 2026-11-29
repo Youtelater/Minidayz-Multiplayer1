@@ -153,7 +153,8 @@ public:
             inventory_.clear();
         if (restored && (!equipment_.restore_with_fraction(
                 restored->equipment, restored->equipment_fraction) ||
-                !equipment_.restore_quick_pistol(restored->quick_pistol)))
+                !equipment_.restore_quick_pistol(restored->quick_pistol) ||
+                !equipment_.restore_loaded_ammo(restored->loaded_ammo)))
             equipment_.clear();
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (restored && !ground_loot_.restore(restored->ground_loot))
@@ -245,7 +246,9 @@ public:
                 restored->inventory,restored->satchel))return false;
         if(!equipment_.restore_with_fraction(
                 restored->equipment,restored->equipment_fraction) ||
-           !equipment_.restore_quick_pistol(restored->quick_pistol))return false;
+           !equipment_.restore_quick_pistol(restored->quick_pistol) ||
+           !equipment_.restore_loaded_ammo(restored->loaded_ammo))return false;
+        reload_timeline_.clear();
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
@@ -284,10 +287,37 @@ public:
         (void)minidayz::menu::save_menu_preferences(prefs);
     }
 
+    void emit_reload_cue(unsigned family,unsigned step) noexcept {
+        const bool alternate=(family==3 || family==9) && step<6 &&
+                             (world_.source_random()() & 1u);
+        stage2_audio_.play_original_reload_sound(
+            minidayz::items::source_reload_cue(family,step,alternate),
+            minidayz::items::source_reload_cue_gain(family,step));
+    }
+    bool try_reload_from_inventory(std::size_t slot,bool quick) noexcept {
+        if(reload_timeline_.busy() || item_use_runtime_.busy() ||
+           !player_.state().alive)return false;
+        const auto* rule=equipment_.reload_from_inventory(inventory_,slot,quick);
+        if(!rule)return false;
+        active_quick_pistol_=quick;
+        if(!quick)active_held_slot_=minidayz::items::EquipmentSlot::weapon;
+        return reload_timeline_.begin(*rule,quick,
+            [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
+    }
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
+        if(reload_timeline_.busy())return false;
+        if(!secondary){
+            // Original inventory ammunition activation targets the selected
+            // weapon. The stylus can also drag ammo directly to either card.
+            const bool quick=active_quick_pistol_;
+            const auto weapon=quick?equipment_.quick_pistol():
+                equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
+            if(minidayz::items::source_reload_rule(weapon,item_id))
+                return try_reload_from_inventory(slot,quick);
+        }
         const bool used=minidayz::items::use_item_from_inventory(
             inventory_,slot,player_,preview_rules_,secondary,
             perks_.item_use_flags(),&item_use_runtime_);
@@ -1283,7 +1313,10 @@ public:
                        drag_target_equipment_slot_ == 8) {
                 // MP Drop_pistol is independent of the source rifle/melee slots.
                 // Accept only the exact handgun IDs from root mp_kit.js.
-                if(equipment_.equip_quick_pistol_from_inventory(
+                if(try_reload_from_inventory(static_cast<std::size_t>(drag_source_slot_),true)){
+                    selected_inventory_slot_=-1;
+                }else if(!reload_timeline_.busy() &&
+                         equipment_.equip_quick_pistol_from_inventory(
                         inventory_,static_cast<std::size_t>(drag_source_slot_))){
                     selected_inventory_slot_=-1;
                     active_quick_pistol_=true;
@@ -1292,8 +1325,12 @@ public:
             } else if (drag_source_slot_ >= 0 && drag_target_equipment_slot_ >= 0) {
                 const auto source_slot = static_cast<std::size_t>(drag_source_slot_);
                 const auto target = gear_slot_for_card(drag_target_equipment_slot_);
-                bool changed = equipment_.equip_from_inventory(
-                    inventory_, source_slot, target);
+                bool changed = target==minidayz::items::EquipmentSlot::weapon &&
+                    try_reload_from_inventory(source_slot,false);
+                if(!changed && !(reload_timeline_.busy() &&
+                                target==minidayz::items::EquipmentSlot::weapon))
+                    changed=equipment_.equip_from_inventory(
+                        inventory_,source_slot,target);
                 if (!changed) {
                     minidayz::items::SourceRepairTarget repair_target{};
                     bool repairable = true;
@@ -1585,6 +1622,14 @@ public:
             source_body_tick_elapsed_ -= 5.0f;
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
+        }
+        if(reload_timeline_.busy()){
+            const auto weapon=reload_timeline_.quick()?equipment_.quick_pistol():
+                equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
+            if(weapon!=reload_timeline_.weapon() || !player_.state().alive)
+                reload_timeline_.clear();
+            else reload_timeline_.update(dt,
+                [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
         }
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
@@ -2235,6 +2280,12 @@ public:
                         renderer.draw_text(gear_condition,title_x,y+17,0.15f);
                     }
                 }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
+                if(i==7 || i==8){
+                    char rounds[8]{};
+                    std::snprintf(rounds,sizeof(rounds),"%u",
+                        static_cast<unsigned>(equipment_.loaded_ammo(i==8).count));
+                    renderer.draw_text(rounds,x+std::max(1.0f,w-19.0f),y+h-7,0.15f);
+                }
             }
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT"
@@ -2245,7 +2296,11 @@ public:
                 const auto button=minidayz::items::ui::action_rect(i);
                 const std::uint16_t object=i==3?537:292;
                 (void)ui_art({object,0,0},button.x,button.y,button.w,button.h,0.61f);
-                renderer.draw_text(actions[i],button.x+5.0f,button.y+6.0f,0.23f);
+                const auto selected_weapon=active_quick_pistol_?equipment_.quick_pistol():
+                    equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
+                const bool reload_label=i==0 && selected_item &&
+                    minidayz::items::source_reload_rule(selected_weapon,selected_item->item_id);
+                renderer.draw_text(reload_label?"RELOAD":actions[i],button.x+5.0f,button.y+6.0f,0.23f);
             }
         }
         if (perks_open_) {
@@ -3377,6 +3432,13 @@ public:
         renderer.set_world_sprite_stats(
             visible_world_placements_.size(),world_source_requested,
             world_source_drawn,world_source_bad_frames);
+        // Original Mag_reload pins t640 to the survivor and t641 to
+        // t640's Imagepoint 1 (x=13,y=18; origin x=12,y=85).
+        if(reload_timeline_.busy() && p.alive){
+            (void)renderer.draw_source_sprite(640,0,0,p.x,p.y,1.0f,1.0f,0.87f);
+            (void)renderer.draw_source_sprite(641,0,reload_timeline_.frame(),
+                p.x+1.0f,p.y-67.0f,1.0f,1.0f,0.88f);
+        }
         render_original_survival_hud(renderer);
     }
 
@@ -3431,6 +3493,10 @@ private:
     }
 
     void reserve_original_interface(minidayz::Renderer& renderer) noexcept {
+        if(reload_timeline_.busy()){
+            (void)renderer.pin_source_sprite_texture(640,0,0);
+            (void)renderer.pin_source_sprite_texture(641,0,reload_timeline_.frame());
+        }
         // The sprite cache is shared between TOP and BOTTOM. Reserve the
         // source HUD and inventory before the world consumes its atlas slots.
         const auto pin=[&](std::uint16_t o,std::uint32_t f){
@@ -5035,6 +5101,7 @@ private:
         selected_equipment_slot_=-1;
         active_held_slot_=minidayz::items::EquipmentSlot::hands;
         active_quick_pistol_=false;
+        reload_timeline_.clear();
         drag_moved_=false;
         drag_source_slot_=-1;
         drag_equipped_source_slot_=-1;
@@ -5426,6 +5493,7 @@ private:
     minidayz::items::EquipmentSlot active_held_slot_{
         minidayz::items::EquipmentSlot::hands};
     bool active_quick_pistol_{};
+    minidayz::items::SourceReloadTimeline reload_timeline_{};
     int drag_start_x_{};
     int drag_start_y_{};
     int drag_touch_x_{};

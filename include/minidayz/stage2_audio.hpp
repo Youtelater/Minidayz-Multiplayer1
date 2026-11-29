@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "minidayz/terrain_surface.hpp"
+#include "minidayz/source_reload.hpp"
 
 namespace minidayz {
 
@@ -48,6 +49,7 @@ public:
     // Play the exact source-selected event sound, on a dedicated world voice.
     // The event executor must choose the cue only after original conditions.
     void play_original_world_sound(OriginalWorldSound cue) noexcept;
+    void play_original_reload_sound(items::SourceReloadCue cue,float gain) noexcept;
     void play_footstep(terrain::FootstepSurface surface, std::uint32_t choice) noexcept;
     void start_menu_ambience() noexcept;
     void set_environment_ambience(bool night,bool winter=false) noexcept;
@@ -70,7 +72,7 @@ private:
         std::uint32_t sample_rate{};
         std::uint16_t channels{};
     };
-    static constexpr std::size_t kClipCount = 15;
+    static constexpr std::size_t kClipCount = 16;
     bool load_wav(const char* path, Clip& destination) noexcept;
     void play(std::size_t clip) noexcept;
     void stop_voice(std::size_t clip) noexcept;
@@ -99,6 +101,9 @@ private:
     void set_weather_sample_variant(int variant) noexcept;
     int loaded_world_cue_{-1};
     int loaded_treefall_cue_{-1};
+    int loaded_reload_cue_{-1};
+    int reload_voice_{-1};
+    float reload_gain_{1.0f};
 };
 
 } // namespace minidayz

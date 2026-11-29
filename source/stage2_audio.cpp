@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <iterator>
 
 namespace minidayz {
 namespace {
@@ -253,7 +254,8 @@ void Stage2Audio::play(std::size_t which) noexcept {
             (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
-        const float gain=(which==12 && menu_ambience_)?0.31622777f:
+        const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
+                         (which==12 && menu_ambience_)?0.31622777f:
                          (source_car_open || (which>=7 && which<=10))?0.56234133f:
                          source_item_drink?0.31622777f:1.0f;
         const Result result=csndPlaySound(channel,flags,clip.sample_rate,
@@ -275,7 +277,8 @@ void Stage2Audio::play(std::size_t which) noexcept {
         (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
-    const float gain=(source_car_open || (which>=7 && which<=10))?0.56234133f:
+    const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
+                     (source_car_open || (which>=7 && which<=10))?0.56234133f:
                      source_item_drink?0.31622777f:1.0f;
     mix[0]=gain;
     mix[1]=gain;
@@ -327,6 +330,11 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
                         index==static_cast<std::size_t>(OriginalWorldSound::treefall03);
     const std::size_t voice=treefall ? 14u : 13u;
     if (csnd_ready_ && csnd_channels_[voice]<0) return;
+    if(static_cast<int>(voice)==reload_voice_){
+        reload_voice_=-1;
+        loaded_reload_cue_=-1;
+        loaded_world_cue_=-1;
+    }
     int& loaded_cue=treefall ? loaded_treefall_cue_ : loaded_world_cue_;
     if (loaded_cue!=static_cast<int>(index)) {
         stop_voice(voice);
@@ -337,6 +345,30 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         if(!load_wav(files[index],clips_[voice]))return;
         loaded_cue=static_cast<int>(index);
     }
+    play(voice);
+}
+
+void Stage2Audio::play_original_reload_sound(items::SourceReloadCue cue,float gain) noexcept {
+    if(muted_ || !audio_ready())return;
+    const auto index=static_cast<std::size_t>(cue);
+    if(!index || index>=std::size(items::kSourceReloadWavs))return;
+    // Independent voice on NDSP and CSND when available; otherwise share
+    // the existing optional world voice on channel-limited emulators.
+    const std::size_t voice=csnd_ready_ && csnd_channels_[15]<0?13u:15u;
+    if(csnd_ready_ && csnd_channels_[voice]<0)return;
+    if(reload_voice_!=static_cast<int>(voice) || loaded_reload_cue_!=static_cast<int>(index)){
+        stop_voice(voice);
+        if(clips_[voice].pcm)linearFree(clips_[voice].pcm);
+        clips_[voice]={};waves_[voice]={};
+        if(voice==13u)loaded_world_cue_=-1;
+        reload_voice_=-1;loaded_reload_cue_=-1;
+        char path[64]{};
+        std::snprintf(path,sizeof(path),"romfs:/wav/%s.wav",items::kSourceReloadWavs[index]);
+        if(!load_wav(path,clips_[voice]))return;
+        reload_voice_=static_cast<int>(voice);
+        loaded_reload_cue_=static_cast<int>(index);
+    }
+    reload_gain_=gain;
     play(voice);
 }
 
@@ -536,5 +568,6 @@ void Stage2Audio::shutdown() noexcept {
     weather_sample_variant_=-1;
     loaded_world_cue_=-1;
     loaded_treefall_cue_=-1;
+    loaded_reload_cue_=-1;reload_voice_=-1;reload_gain_=1.0f;
 }
 }

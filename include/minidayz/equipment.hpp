@@ -4,6 +4,7 @@
 #include "minidayz/player.hpp"
 #include "minidayz/generated/item_equipment_catalog.hpp"
 #include "minidayz/item_repair.hpp"
+#include "minidayz/source_reload.hpp"
 
 #include <array>
 #include <cstddef>
@@ -81,6 +82,13 @@ public:
         return quick_pistol_.item_id;
     }
     bool restore_quick_pistol(const QuickPistolSnapshot& saved) noexcept;
+    LoadedAmmoSnapshot loaded_ammo_snapshot() const noexcept{return loaded_ammo_;}
+    LoadedAmmo loaded_ammo(bool quick) const noexcept {
+        return quick?loaded_ammo_.quick:loaded_ammo_.primary;
+    }
+    bool restore_loaded_ammo(const LoadedAmmoSnapshot& saved) noexcept;
+    const SourceReloadRule* reload_from_inventory(InventorySystem& inventory,
+        std::size_t slot,bool quick) noexcept;
     // mp_kit.js defines the allowed pistol item IDs; these transfers
     // preserve exact source durability and are transactional.
     bool equip_quick_pistol_from_inventory(InventorySystem& inventory,
@@ -111,12 +119,13 @@ public:
     bool unequip_to_inventory(InventorySystem& inventory,
                               EquipmentSlot equipment_slot,
                               std::size_t inventory_slot) noexcept;
-    void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; }
+    void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; loaded_ammo_={}; }
 
 private:
     EquipmentSnapshot state_{};
     EquipmentFractionSnapshot fractions_{};
     QuickPistolSnapshot quick_pistol_{};
+    LoadedAmmoSnapshot loaded_ammo_{};
 };
 
 } // namespace minidayz::items

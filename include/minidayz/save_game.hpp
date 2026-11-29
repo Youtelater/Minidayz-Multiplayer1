@@ -64,6 +64,8 @@ struct SavedGame {
     minidayz::items::QuickPistolSnapshot quick_pistol{};
     // v22 preserves the original 60s Edrink / PlayerBase var4 boost.
     float source_energy_seconds{};
+    // Optional trailer; do not alter the legacy serialized body.
+    alignas(4) minidayz::items::LoadedAmmoSnapshot loaded_ammo{};
 };
 
 

@@ -512,5 +512,48 @@ int main() {
     restored_quick.clear();
     assert(restored_quick.quick_pistol_snapshot().condition==100);
 
+    {
+        // Source-derived reload, partial transfer, full guard, independent
+        // quick slot, no duplicate rounds on swapping/unequipping.
+        InventorySystem inv;
+        EquipmentSystem eq;
+        assert(inv.add_to_slot(0,158,1));
+        assert(eq.equip_from_inventory(inv,0,EquipmentSlot::weapon));
+        assert(inv.add_to_slot(1,11,10));
+        assert(!eq.reload_from_inventory(inv,0,false));
+        const auto* rule=eq.reload_from_inventory(inv,1,false);
+        assert(rule && eq.loaded_ammo(false).count==10 && inv.count(11)==0);
+        assert(inv.add_to_slot(1,11,30));
+        assert(eq.reload_from_inventory(inv,1,false));
+        assert(eq.loaded_ammo(false).count==30 && inv.count(11)==10);
+        assert(!eq.reload_from_inventory(inv,1,false));
+        assert(inv.count(11)==10);
+        assert(inv.add_to_slot(2,151,1));
+        assert(eq.equip_quick_pistol_from_inventory(inv,2));
+        assert(inv.add_to_slot(2,12,5));
+        assert(eq.reload_from_inventory(inv,2,true));
+        assert(eq.loaded_ammo(true).count==5 && eq.loaded_ammo(false).count==30);
+        auto snapshot=eq.loaded_ammo_snapshot();
+        assert(eq.restore_loaded_ammo(snapshot));
+        auto invalid=snapshot;invalid.primary.count=65535;
+        assert(!eq.restore_loaded_ammo(invalid));
+        assert(eq.unequip_to_inventory(inv,EquipmentSlot::weapon,0));
+        assert(eq.loaded_ammo(false).count==0 && inv.count(11)==40);
+        assert(eq.loaded_ammo(true).count==5);
+        SourceReloadTimeline animation;
+        unsigned events=0;
+        assert(animation.begin(*rule,false,[&](unsigned family,unsigned step){
+            assert(family==rule->family && step==events);++events;
+        }));
+        assert(events==1 && animation.frame()==0);
+        animation.update(rule->seconds*0.5f,[&](unsigned,unsigned step){
+            assert(step==events);++events;
+        });
+        assert(events==2 && animation.frame()==9);
+        animation.update(rule->seconds,[&](unsigned,unsigned step){
+            assert(step==events);++events;
+        });
+        assert(events==3 && !animation.busy());
+    }
     return 0;
 }
