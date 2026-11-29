@@ -39,9 +39,14 @@ public:
     const SourceConsumeRule* consuming() const noexcept {
         return source_consume_rule(pending_.pending_medical_item_id);
     }
+    bool using_item_animation() const noexcept {
+        return consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
+            pending_.pending_medical_item_id==kWaterFilterCollect ||
+            source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
+    }
     float consume_elapsed() const noexcept {
         const auto* row=consuming();
-        return row?std::max(0.0f,row->seconds-remaining()):0.0f;
+        return using_item_animation()?std::max(0.0f,(row?row->seconds:kWaterUseSeconds)-remaining()):0.0f;
     }
     bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
         const auto* row=source_consume_rule(id,secondary);
