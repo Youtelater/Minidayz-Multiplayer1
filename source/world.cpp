@@ -3189,6 +3189,28 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
     return complete;
 }
 
+bool WorldSystem::source_pond_overlaps(float x,float y,float half_extent) const noexcept {
+    if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(half_extent)||half_extent<0)return false;
+    for(const auto& patch:source_pond_patches_){
+        if(!source_location_active(patch.marker_index))continue;
+        const auto* marker=map_marker(patch.marker_index);
+        if(!marker)continue;
+        const auto center=world_source::mapgen_hotspot(marker->cell_x,marker->cell_y);
+        const float l=(x-half_extent-center.x-patch.offset_x)/world_source::kPondTileSize;
+        const float t=(y-half_extent-center.y-patch.offset_y)/world_source::kPondTileSize;
+        const float r=(x+half_extent-center.x-patch.offset_x)/world_source::kPondTileSize;
+        const float b=(y+half_extent-center.y-patch.offset_y)/world_source::kPondTileSize;
+        if(r<0||b<0||l>world_source::kPondSide||t>world_source::kPondSide)continue;
+        for(const auto& tile:patch.tiles){
+            const int col=tile.local_index%world_source::kPondSide;
+            const int row=tile.local_index/world_source::kPondSide;
+            if(terrain::source_water_tile_overlaps_rect(tile.original_frame,l-col,t-row,r-col,b-row))
+                return true;
+        }
+    }
+    return false;
+}
+
 bool WorldSystem::source_pond_contains(float x,float y,bool solid_only) const noexcept {
     if(!std::isfinite(x)||!std::isfinite(y))return false;
     for(const auto& patch:source_pond_patches_){
