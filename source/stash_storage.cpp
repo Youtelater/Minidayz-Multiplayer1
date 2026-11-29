@@ -126,7 +126,7 @@ bool StashStorageSystem::restore(const StashStorageSnapshot& saved) noexcept {
         const auto& stash=saved.stashes[i];
         if(i>=saved.count) {
             for(const auto& item:stash.items)
-                if(!item.empty())return false;
+                if(!item.empty() || !item.weapon.empty())return false;
             continue;
         }
         if(!std::isfinite(stash.x)||!std::isfinite(stash.y)||
@@ -145,7 +145,7 @@ bool StashStorageSystem::restore(const StashStorageSnapshot& saved) noexcept {
         for(const auto& item:stash.items) {
             if((item.item_id==0)!=(item.count==0))return false;
             if(item.empty()) {
-                if(item.condition!=100 || item.fractional_loss!=0)return false;
+                if (!item.weapon.empty() || item.condition != 100 || item.fractional_loss!=0)return false;
             } else if(!valid(item))return false;
         }
     }
