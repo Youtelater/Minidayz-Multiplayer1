@@ -90,6 +90,35 @@ int main() {
         constexpr auto canteen=source_water_refill(55,75,20);
         static_assert(canteen.pump_used==20 && canteen.new_charge==95);
         static_assert(source_water_refill(55,100,50).pump_used==0);
+        // Source item_activate 2935021370517704 and item_activate2
+        // 2695635266670719 include both filter IDs in the bottle branch.
+        for (const auto id : {std::uint16_t{759}, std::uint16_t{760}}) {
+            PlayerState filter_state=initial;
+            filter_state.thirst=10.0f;
+            PlayerSystem drinker(filter_state);
+            InventorySystem filter;
+            ItemUseRuntime pending_filter;
+            assert(filter.add_to_slot(0,id,1,0,30));
+            assert(use_item_from_inventory(filter,0,drinker,rules,false,{},&pending_filter));
+            assert(filter.slot(0)->item_id==id && filter.slot(0)->condition==5);
+            assert(drinker.state().thirst==10.0f);
+            ItemUseRuntime saved_filter;
+            assert(saved_filter.restore(pending_filter.snapshot()));
+            saved_filter.update(2,drinker,nullptr,nullptr,done,&drinker);
+            assert(!saved_filter.busy() && drinker.state().thirst==22.5f);
+            assert(use_item_from_inventory(filter,0,drinker,rules,false,{},&saved_filter));
+            assert(filter.slot(0)->condition==0 && drinker.state().thirst==25.0f);
+        }
+        static_assert(source_water_refill(759,75,20).new_charge==100);
+        static_assert(source_water_refill(760,10,11).new_charge==32);
+        static_assert(source_has_random_water_charge(54));
+        static_assert(source_has_random_water_charge(55));
+        static_assert(!source_has_random_water_charge(759));
+        static_assert(source_initial_water_charge(0)==0);
+        static_assert(source_initial_water_charge(0x40000000u)==25);
+        static_assert(source_initial_water_charge(0x80000000u)==50);
+        static_assert(source_initial_water_charge(0xc0000000u)==75);
+        static_assert(source_initial_water_charge(0xffffffffu)==100);
     }
 
     InventorySystem inventory;
