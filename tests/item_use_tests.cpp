@@ -1,4 +1,6 @@
 #include "minidayz/item_use.hpp"
+#include "minidayz/source_combat_aim.hpp"
+#include <cmath>
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
 
 #include <cassert>
@@ -7,6 +9,24 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    // Original set_wpn_dispersion_f/p: independent primary/quick modes,
+    // conditional rest value for code 28/48, and sequential modifiers.
+    {
+        SourceAimParameters a{};
+        assert(source_aim_parameters(false,28,{},a) && a.resting==2);
+        assert(source_aim_parameters(false,48,{},a) && a.resting==3);
+        assert(source_aim_parameters(false,42,{},a) && a.moving==2.5f);
+        assert(source_aim_parameters(false,52,{},a) && a.per_shot==.5f);
+        assert(source_aim_parameters(false,24,{5,3,9,true},a));
+        assert(a.maximum==22 && a.resting==6);
+        assert(std::abs(a.per_shot-19*.7f*.2f)<.0001f);
+        assert(std::abs(a.recovery-1.3f)<.0001f);
+        assert(source_aim_parameters(true,1,{5,1,9,true},a));
+        assert(a.maximum==20 && a.resting==4 && a.recovery==4 && a.per_shot==9);
+        assert(!source_aim_parameters(false,0,{},a));
+        assert(!source_aim_parameters(true,19,{},a));
+    }
+
     ItemUseEffect effect{};
     assert(source_item_use_effect(1, false, effect));
     assert(effect.hunger == 30.0f && effect.thirst == 5.0f);
