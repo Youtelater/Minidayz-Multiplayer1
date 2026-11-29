@@ -157,7 +157,9 @@ public:
         if (restored && (!equipment_.restore_with_fraction(
                 restored->equipment, restored->equipment_fraction) ||
                 !equipment_.restore_quick_pistol(restored->quick_pistol) ||
-                !equipment_.restore_loaded_ammo(restored->loaded_ammo)))
+                !equipment_.restore_loaded_ammo(restored->loaded_ammo) ||
+                !equipment_.restore_weapon_state(restored->equipped_weapon_state[0],false) ||
+                !equipment_.restore_weapon_state(restored->equipped_weapon_state[1],true)))
             equipment_.clear();
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (restored && !ground_loot_.restore(restored->ground_loot))
@@ -250,7 +252,9 @@ public:
         if(!equipment_.restore_with_fraction(
                 restored->equipment,restored->equipment_fraction) ||
            !equipment_.restore_quick_pistol(restored->quick_pistol) ||
-           !equipment_.restore_loaded_ammo(restored->loaded_ammo))return false;
+           !equipment_.restore_loaded_ammo(restored->loaded_ammo) ||
+                !equipment_.restore_weapon_state(restored->equipped_weapon_state[0],false) ||
+                !equipment_.restore_weapon_state(restored->equipped_weapon_state[1],true))return false;
         reload_timeline_.clear();
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
@@ -329,6 +333,13 @@ public:
         return true;
     }
 
+    bool try_attach_from_inventory(std::size_t slot,bool quick) noexcept {
+        if(reload_timeline_.busy() || item_use_runtime_.busy() || !player_.state().alive)return false;
+        if(!equipment_.attach_from_inventory(inventory_,slot,quick))return false;
+        stage2_audio_.play_equipment_drop();
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
@@ -340,6 +351,7 @@ public:
             // Original inventory ammunition activation targets the selected
             // weapon. The stylus can also drag ammo directly to either card.
             const bool quick=active_quick_pistol_;
+            if(try_attach_from_inventory(slot,quick) || try_attach_from_inventory(slot,!quick))return true;
             const auto weapon=quick?equipment_.quick_pistol():
                 equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
             if(minidayz::items::source_reload_rule(weapon,item_id))
@@ -1140,6 +1152,10 @@ public:
             minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0) {
             const int action = minidayz::items::ui::action_at(
                 input.touch.px,input.touch.py);
+            if(selected_inventory_slot_<0 && (selected_equipment_slot_==7 || selected_equipment_slot_==8) && !reload_timeline_.busy() && !item_use_runtime_.busy()) {
+                const unsigned variable=action==0?17:action==1?18:action==2?19:action==4?20:0;
+                if(variable && equipment_.detach_to_inventory(inventory_,variable,selected_equipment_slot_==8))stage2_audio_.play_equipment_drop();
+            }
             if (action != 3 && selected_inventory_slot_ >= 0) {
                 const auto selected = static_cast<std::size_t>(selected_inventory_slot_);
                 const auto* item = inventory_.slot(selected);
@@ -1321,7 +1337,8 @@ public:
                        drag_target_equipment_slot_ == 8) {
                 // MP Drop_pistol is independent of the source rifle/melee slots.
                 // Accept only the exact handgun IDs from root mp_kit.js.
-                if(try_reload_from_inventory(static_cast<std::size_t>(drag_source_slot_),true)){
+                if(try_attach_from_inventory(static_cast<std::size_t>(drag_source_slot_),true) ||
+                   try_reload_from_inventory(static_cast<std::size_t>(drag_source_slot_),true)){
                     selected_inventory_slot_=-1;
                 }else if(!reload_timeline_.busy() &&
                          equipment_.equip_quick_pistol_from_inventory(
@@ -1334,7 +1351,7 @@ public:
                 const auto source_slot = static_cast<std::size_t>(drag_source_slot_);
                 const auto target = gear_slot_for_card(drag_target_equipment_slot_);
                 bool changed = target==minidayz::items::EquipmentSlot::weapon &&
-                    try_reload_from_inventory(source_slot,false);
+                    (try_attach_from_inventory(source_slot,false) || try_reload_from_inventory(source_slot,false));
                 if(!changed && !(reload_timeline_.busy() &&
                                 target==minidayz::items::EquipmentSlot::weapon))
                     changed=equipment_.equip_from_inventory(
@@ -2193,6 +2210,16 @@ public:
             static constexpr const char* actions[] = {
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT", "COLLECT"
             };
+            if(!selected_item && (selected_equipment_slot_==7 || selected_equipment_slot_==8)) {
+                const auto state=equipment_.weapon_state(selected_equipment_slot_==8);
+                constexpr int slots[]={0,1,2,4};
+                constexpr const char* labels[]={"SCOPE","MUZZLE","BELT","GRIP"};
+                for(unsigned j=0;j<4;++j)if(state.value(static_cast<std::uint8_t>(17+j))){
+                    const auto b=minidayz::items::ui::action_rect(slots[j]);
+                    (void)ui_art({292,0,0},b.x,b.y,b.w,b.h,0.61f);
+                    renderer.draw_text(labels[j],b.x+5.0f,b.y+6.0f,0.23f);
+                }
+            }
             for (int i = 0; i < 6; ++i) {
                 if (i==3 || !selected_item || selected_item->empty() ||
                              (i==4 && selected_item->count<2) ||
