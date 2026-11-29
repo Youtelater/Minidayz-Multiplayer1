@@ -21,8 +21,10 @@ inline bool source_box_default_nested_drops(std::uint64_t category,
     };
     const auto drop=[&](std::uint16_t item,int dx,int dy) noexcept {
         const auto id=source_initial_item_after_default_unlocks(item);
-        return id && source_item_exists(id) &&
-            ground.add({id,1,kUseSourceItemCondition},x+dx,y+dy);
+        if(!id || !source_item_exists(id))return false;
+        const auto charge=source_has_random_water_charge(id)
+            ? source_initial_water_charge(random()) : kUseSourceItemCondition;
+        return ground.add({id,1,charge},x+dx,y+dy);
     };
     switch(category){
     case 51: { // 655155288571769
@@ -764,7 +766,9 @@ inline bool source_open_simple_box(WorldSystem& world,std::size_t index,
         const auto requested=kSourceBoxChoices[drop.first+pick];
         const auto id=source_initial_item_after_default_unlocks(requested);
         if(!id || !source_item_exists(id))return false;
-        if(!next->add({id,1,kUseSourceItemCondition},
+        const auto charge=source_has_random_water_charge(id)
+            ? source_initial_water_charge((*random)()) : kUseSourceItemCondition;
+        if(!next->add({id,1,charge},
                       box->x+drop.dx,box->y+drop.dy))return false;
     }
     if(!world.open_source_bunker_lootbox(index))return false;
