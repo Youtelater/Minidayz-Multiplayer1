@@ -378,6 +378,32 @@ inline constexpr std::uint32_t kUndergroundSaveMagic=0x4d445547u;
 constexpr int kWorldVisualSlotPrefix=0x56;
 constexpr int kBagConditionPrefix=0x42;
 constexpr int kReloadAmmoPrefix=0x52;
+constexpr int kWeaponStatePrefix=0x57;
+template<class Save,class F>
+bool visit_weapon_states(Save& s,F f) noexcept {
+    for(auto& item:s.inventory.slots)if(!f(item.weapon))return false;
+    for(auto& entry:s.ground_loot.entries)if(!f(entry.item.weapon))return false;
+    for(auto& tent:s.tents.tents)for(auto& item:tent.items)if(!f(item.weapon))return false;
+    for(auto& stash:s.stashes.stashes)for(auto& item:stash.items)if(!f(item.weapon))return false;
+    for(auto& w:s.equipped_weapon_state)if(!f(w))return false;
+    return true;
+}
+bool write_weapon_state(std::FILE* f,const items::WeaponItemState& w) noexcept {
+    return std::fwrite(&w.loaded.ammo,sizeof(w.loaded.ammo),1,f)==1 &&
+        std::fwrite(&w.loaded.count,sizeof(w.loaded.count),1,f)==1 &&
+        std::fputc(w.scope,f)!=EOF && std::fputc(w.silencer,f)!=EOF &&
+        std::fputc(w.belt,f)!=EOF && std::fputc(w.grip,f)!=EOF &&
+        std::fputc(w.launcher_loaded,f)!=EOF;
+}
+bool read_weapon_state(std::FILE* f,items::WeaponItemState& w) noexcept {
+    if(std::fread(&w.loaded.ammo,sizeof(w.loaded.ammo),1,f)!=1 ||
+       std::fread(&w.loaded.count,sizeof(w.loaded.count),1,f)!=1)return false;
+    for(auto* v:{&w.scope,&w.silencer,&w.belt,&w.grip,&w.launcher_loaded}){
+        int x=std::fgetc(f);if(x==EOF)return false;*v=static_cast<std::uint8_t>(x);
+    }
+    return true;
+}
+
 constexpr std::size_t kSavedGameBodyBytes=offsetof(LegacySavedGame,loaded_ammo);
 static_assert(kSavedGameBodyBytes==offsetof(LegacySavedGame,source_energy_seconds)+sizeof(float),
               "Keep pre-reload save body unchanged");
@@ -767,6 +793,17 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         body_ok=std::fread(&candidate.loaded_ammo,sizeof(candidate.loaded_ammo),1,file)==1;
         if(body_ok)next=std::fgetc(file);
     }
+    candidate.equipped_weapon_state[0].loaded=candidate.loaded_ammo.primary;
+    candidate.equipped_weapon_state[1].loaded=candidate.loaded_ammo.quick;
+    if(body_ok && candidate.version>=22 && next==kWeaponStatePrefix){
+        body_ok=visit_weapon_states(candidate,[&](auto& w){return read_weapon_state(file,w);});
+        if(body_ok)next=std::fgetc(file);
+    }
+    for(std::size_t i=0;i<2;++i){
+        const auto& a=candidate.equipped_weapon_state[i].loaded;
+        const auto& b=i?candidate.loaded_ammo.quick:candidate.loaded_ammo.primary;
+        if(a.ammo!=b.ammo || a.count!=b.count)body_ok=false;
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -820,6 +857,8 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             candidate.equipment, candidate.equipment_fraction) ||
         !equipment_validation.restore_quick_pistol(candidate.quick_pistol) ||
         !equipment_validation.restore_loaded_ammo(candidate.loaded_ammo) ||
+        !equipment_validation.restore_weapon_state(candidate.equipped_weapon_state[0],false) ||
+        !equipment_validation.restore_weapon_state(candidate.equipped_weapon_state[1],true) ||
         !ground_loot_validation->restore(candidate.ground_loot) ||
         !tent_validation.restore(candidate.tents) ||
         !stash_validation.restore(candidate.stashes) ||
@@ -885,6 +924,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.equipment_fraction = equipment.fraction_snapshot();
     save.quick_pistol = equipment.quick_pistol_snapshot();
     save.loaded_ammo=equipment.loaded_ammo_snapshot();
+    save.equipped_weapon_state={equipment.weapon_state(false),equipment.weapon_state(true)};
     save.ground_loot = ground_loot.snapshot();
     save.tents = tents.snapshot();
     save.stashes = stashes ? stashes->snapshot() : minidayz::items::StashStorageSnapshot{};
@@ -925,6 +965,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
             save.equipment, save.equipment_fraction) ||
         !equipment_validation.restore_quick_pistol(save.quick_pistol) ||
         !equipment_validation.restore_loaded_ammo(save.loaded_ammo) ||
+        !equipment_validation.restore_weapon_state(save.equipped_weapon_state[0],false) ||
+        !equipment_validation.restore_weapon_state(save.equipped_weapon_state[1],true) ||
         !ground_validation->restore(save.ground_loot) ||
         !tent_validation.restore(save.tents) ||
         !stash_validation.restore(save.stashes) ||
@@ -952,7 +994,10 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     const auto satchel_fraction = save.satchel.fractional_loss;
     save.inventory.equipped_backpack_fractional_loss = 0;
     save.satchel.fractional_loss = 0;
-    const bool written = std::fwrite(&save, kSavedGameBodyBytes, 1, file) == 1 &&
+    auto wire=std::unique_ptr<LegacySavedGame>(new(std::nothrow) LegacySavedGame(save));
+    bool has_weapon=false;
+    visit_weapon_states(save,[&](const auto& w){has_weapon=has_weapon||!w.empty();return true;});
+    const bool written = wire && std::fwrite(wire.get(), kSavedGameBodyBytes, 1, file) == 1 &&
                          (!bridge || (std::fwrite(&bridge->x,sizeof(bridge->x),1,file)==1 &&
                             std::fwrite(&bridge->y,sizeof(bridge->y),1,file)==1 &&
                             (bridge->area==Passage::bridge ||
@@ -967,6 +1012,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          ((!save.loaded_ammo.primary.count && !save.loaded_ammo.quick.count) ||
                             (std::fputc(kReloadAmmoPrefix,file)!=EOF &&
                              std::fwrite(&save.loaded_ammo,sizeof(save.loaded_ammo),1,file)==1)) &&
+                         (!has_weapon || (std::fputc(kWeaponStatePrefix,file)!=EOF &&
+                             visit_weapon_states(save,[&](const auto& w){return write_weapon_state(file,w); }))) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
