@@ -24,8 +24,6 @@
 #include "minidayz/source_world_sprite_visibility.hpp"
 #include "minidayz/generated/source_roof_foundation_animations.hpp"
 #include "minidayz/source_world_proximity.hpp"
-#include "minidayz/source_map_overlay.hpp"
-#include "minidayz/source_minimap_frames.hpp"
 #include "minidayz/terrain_collision.hpp"
 #include "minidayz/terrain_obstacle_index.hpp"
 #include "minidayz/source_tree_visibility_collision.hpp"
@@ -868,54 +866,6 @@ public:
             update_bridge_crossing(input,dt);
             return;
         }
-        // 3DS Y opens a world map without replacing the source inventory.
-        // B/Y or a lower-screen close tap returns to the backpack.
-        // This screen is an adaptation of the original minimap/map display,
-        // and MUST be compared to its Construct MiniMap_legend/GUI events.
-        const bool map_button_tap=false; // Y is the dedicated 3DS map control
-        if(!source_bed_build_.active && !nearby_open_ &&
-           ((input.pressed & KEY_Y) || map_button_tap)) {
-            map_open_=!map_open_;
-            if(map_button_tap)touch_down_=true;
-        }
-        if(map_open_) {
-            const bool tap=input.touching && !touch_down_;
-            touch_down_=input.touching;
-            if(tap && input.touch.py>=32 && input.touch.py<202) {
-                // The 3DS touch map uses original Array POI codes and
-                // exact Mapgen's transposed world positions. Identify a
-                // touched section by its source-defined type, not by an
-                // invented minimap icon or guessed building density.
-                const auto& grid=world_.grid();
-                const auto& bounds=world_.bounds();
-                const minidayz::map_overlay::MapRect viewport{
-                    12.0f,32.0f,296.0f,170.0f};
-                float best_distance=11.0f*11.0f;
-                auto selected=minidayz::map_overlay::CellKind::ground;
-                for(int y=0;y<grid.height();++y)
-                    for(int x=0;x<grid.width();++x){
-                        const auto* marker=world_.map_marker(
-                            static_cast<std::size_t>(y)*grid.width()+x);
-                        if(!marker)continue;
-                        const auto kind=minidayz::map_overlay::marker_cell_kind(*marker);
-                        if(!minidayz::map_overlay::is_location(kind))continue;
-                        const auto rect=minidayz::map_overlay::source_cell_rect(
-                            x,y,bounds,viewport);
-                        const float dx=input.touch.px-(rect.x+rect.width*0.5f);
-                        const float dy=input.touch.py-(rect.y+rect.height*0.5f);
-                        const float sq=dx*dx+dy*dy;
-                        if(sq<best_distance){
-                            best_distance=sq;
-                            selected=kind;
-                        }
-                    }
-                map_selected_kind_=selected;
-            }
-            if((input.pressed & KEY_B) ||
-               (tap && input.touch.py>=207))
-                map_open_=false;
-            return;
-        }
         if ((input.pressed & KEY_A) && selected_inventory_slot_<0) {
             if (const auto* entrance=near_bunker_entrance()) {
                 bridge_crossing_.enter(player_, entrance->source_variable_2==1
@@ -1661,163 +1611,6 @@ public:
         }
     }
 
-    void render_source_map(minidayz::Renderer& renderer) noexcept {
-        // 3DS-ONLY CUSTOM MAP PRESENTATION, expressly limited to the lower
-        // screen. No custom art, geometry, or spawning is used in the WORLD.
-        // Read original Array518 roads and Sprite514 marker codes directly;
-        // reuse the same original Mapgen coordinates as the world renderer.
-        renderer.reset_camera();
-        const auto& grid=world_.grid();
-        const auto& bounds=world_.bounds();
-        renderer.draw_solid_rect(0.0f,0.0f,320.0f,240.0f,
-            C2D_Color32(18,25,21,255),0.01f);
-        renderer.draw_solid_rect(4.0f,3.0f,312.0f,23.0f,
-            C2D_Color32(43,60,51,255),0.10f);
-        renderer.draw_text("WORLD MAP",111.0f,5.0f,0.47f);
-        char map_seed[24]{};
-        std::snprintf(map_seed,sizeof(map_seed),"SEED %08X",
-            static_cast<unsigned>(world_.seed()));
-        renderer.draw_text(map_seed,10.0f,9.0f,0.19f);
-        char map_level[16]{};
-        std::snprintf(map_level,sizeof(map_level),"LVL %u",
-            static_cast<unsigned>(world_.generation_level()+1u));
-        renderer.draw_text(map_level,264.0f,9.0f,0.21f);
-        if(grid.width()==0||grid.height()==0||
-           !(bounds.width>0.0f&&bounds.height>0.0f)){
-            renderer.draw_text("MAP NOT GENERATED",63.0f,105.0f,0.33f);
-            return;
-        }
-
-        // The touch coordinate rectangle is intentionally identical to
-        // update()'s source_cell_rect selection rectangle.
-        const minidayz::map_overlay::MapRect area{
-            12.0f,32.0f,296.0f,170.0f};
-        renderer.draw_solid_rect(area.x-3.0f,area.y-3.0f,
-            area.width+6.0f,area.height+6.0f,
-            C2D_Color32(89,101,73,255),0.13f);
-        renderer.draw_solid_rect(area.x,area.y,area.width,area.height,
-            C2D_Color32(46,67,49,255),0.17f);
-
-        // Clean geographic grid; 33 original Array rows are east-west,
-        // 16 Array columns are north-south in the Construct world.
-        // Pixel-snap 3DS map-only line artwork to avoid subpixel shimmer.
-        for(int y=0;y<grid.height();++y)
-            for(int x=0;x<grid.width();++x){
-                const auto* marker=world_.map_marker(
-                    static_cast<std::size_t>(y)*grid.width()+x);
-                if(!marker||
-                   !minidayz::map_overlay::original_minimap_marker_is_visible(
-                       *marker))continue;
-                const auto cell=minidayz::map_overlay::source_cell_rect(
-                    x,y,bounds,area);
-                if(cell.width<=0.0f||cell.height<=0.0f||
-                   cell.x+cell.width<area.x||cell.y+cell.height<area.y||
-                   cell.x>area.x+area.width||
-                   cell.y>area.y+area.height)continue;
-                // Extremely subtle boundaries keep the map readable without
-                // repeating 20x20 source minimap atlas art at only 8px.
-                renderer.draw_solid_rect(std::floor(cell.x),
-                    std::floor(cell.y),std::max(1.0f,cell.width),
-                    0.45f,C2D_Color32(63,82,58,255),0.19f);
-                renderer.draw_solid_rect(std::floor(cell.x),
-                    std::floor(cell.y),0.45f,
-                    std::max(1.0f,cell.height),
-                    C2D_Color32(63,82,58,255),0.19f);
-
-                // The actual Array518 road codes determine corridors.
-                // Array-X roads are world-vertical, Array-Y roads world-
-                // horizontal. Markers 30/31/50 etc may override Sprite514
-                // but do not erase their underlying Array518 road cell.
-                const auto road=grid.at(x,y);
-                const bool vert=minidayz::terrain::horizontal_road(road);
-                const bool hori=minidayz::terrain::vertical_road(road);
-                const float cx=cell.x+cell.width*0.5f;
-                const float cy=cell.y+cell.height*0.5f;
-                if(vert){
-                    renderer.draw_solid_rect(std::floor(cx-2.2f),
-                        std::floor(cell.y),4.5f,std::ceil(cell.height)+1.0f,
-                        C2D_Color32(30,39,35,255),0.33f);
-                    renderer.draw_solid_rect(std::floor(cx-1.1f),
-                        std::floor(cell.y),2.4f,std::ceil(cell.height)+1.0f,
-                        C2D_Color32(177,161,116,255),0.35f);
-                }
-                if(hori){
-                    renderer.draw_solid_rect(std::floor(cell.x),
-                        std::floor(cy-2.2f),std::ceil(cell.width)+1.0f,4.5f,
-                        C2D_Color32(30,39,35,255),0.33f);
-                    renderer.draw_solid_rect(std::floor(cell.x),
-                        std::floor(cy-1.1f),std::ceil(cell.width)+1.0f,2.4f,
-                        C2D_Color32(177,161,116,255),0.35f);
-                }
-            }
-
-        // Source marker types label actual places. The only invented part
-        // is the *map display styling*, never world objects or location data.
-        for(int y=0;y<grid.height();++y)
-            for(int x=0;x<grid.width();++x){
-                const auto* marker=world_.map_marker(
-                    static_cast<std::size_t>(y)*grid.width()+x);
-                if(!marker||
-                   !minidayz::map_overlay::original_minimap_marker_is_visible(
-                       *marker))continue;
-                const auto kind=minidayz::map_overlay::marker_cell_kind(*marker);
-                if(!minidayz::map_overlay::is_location(kind))continue;
-                const auto cell=minidayz::map_overlay::source_cell_rect(
-                    x,y,bounds,area);
-                const float cx=std::floor(cell.x+cell.width*0.5f);
-                const float cy=std::floor(cell.y+cell.height*0.5f);
-                if(cx<area.x||cy<area.y||
-                   cx>area.x+area.width||cy>area.y+area.height)continue;
-                u32 icon_color=C2D_Color32(217,200,139,255);
-                switch(kind){
-                case minidayz::map_overlay::CellKind::military:
-                    icon_color=C2D_Color32(99,169,192,255);break;
-                case minidayz::map_overlay::CellKind::city:
-                    icon_color=C2D_Color32(236,171,105,255);break;
-                case minidayz::map_overlay::CellKind::hospital:
-                    icon_color=C2D_Color32(238,234,211,255);break;
-                case minidayz::map_overlay::CellKind::firestation:
-                    icon_color=C2D_Color32(217,109,93,255);break;
-                case minidayz::map_overlay::CellKind::village:
-                    icon_color=C2D_Color32(222,200,130,255);break;
-                default:
-                    icon_color=C2D_Color32(137,203,149,255);break;
-                }
-                renderer.draw_solid_rect(cx-3.0f,cy-3.0f,7.0f,7.0f,
-                    C2D_Color32(13,25,23,255),0.49f);
-                renderer.draw_solid_rect(cx-2.0f,cy-2.0f,5.0f,5.0f,
-                    icon_color,0.51f);
-            }
-
-        // Distinct marker: red source player world coordinates. On-map
-        // crosshair is intentionally custom because only the map may use
-        // non-original presentation.
-        const auto position=minidayz::map_overlay::player_point(
-            player_.state().x,player_.state().y,bounds,area);
-        const float mx=std::floor(position.x),my=std::floor(position.y);
-        renderer.draw_solid_rect(mx-4.0f,my-4.0f,9.0f,9.0f,
-            C2D_Color32(11,20,18,255),0.72f);
-        renderer.draw_solid_rect(mx-3.0f,my-1.0f,7.0f,3.0f,
-            C2D_Color32(242,103,75,255),0.77f);
-        renderer.draw_solid_rect(mx-1.0f,my-3.0f,3.0f,7.0f,
-            C2D_Color32(242,103,75,255),0.78f);
-
-        const auto* selected_name=minidayz::map_overlay::location_name(
-            map_selected_kind_);
-        if(selected_name){
-            char label[48]{};
-            std::snprintf(label,sizeof(label),"SECTION: %s",selected_name);
-            renderer.draw_text(label,12.0f,208.0f,0.29f);
-        }else{
-            renderer.draw_text("TOUCH A MARKER TO IDENTIFY THE LOCATION",
-                11.0f,208.0f,0.24f);
-        }
-        renderer.draw_solid_rect(8.0f,225.0f,304.0f,14.0f,
-            C2D_Color32(77,72,51,255),0.67f);
-        renderer.draw_text("Y / B / TOUCH: BACK TO INVENTORY",
-            21.0f,226.0f,0.25f);
-    }
-
     void render_bottom(minidayz::Renderer& renderer) noexcept override {
 #ifdef MINIDAYZ_ITEM_TEST
         if (item_test_console_.is_open()) {
@@ -2136,10 +1929,6 @@ public:
             (void)renderer.draw_menu_art(1, 18.0f, 153.0f, 284.0f, 54.0f);
             renderer.draw_text("MAIN MENU", 91.0f, 172.0f, 0.49f);
             renderer.draw_text("X: RESTART  Y: MENU", 63.0f, 219.0f, 0.29f);
-            return;
-        }
-        if(map_open_) {
-            render_source_map(renderer);
             return;
         }
         // Native 3DS inventory: use the actual Construct GUI frames
@@ -3489,6 +3278,16 @@ private:
         return nullptr;
     }
 
+    void draw_world_clock(minidayz::Renderer& renderer) const noexcept {
+        // Source Timer_Hours / Timer_Minutes are formatted with leading zeros
+        // for the live HUD text (t287, action UID 1678749694532307).
+        char time[8]{};
+        std::snprintf(time,sizeof(time),"%02u:%02u",
+                      day_night_.hour(),day_night_.minute());
+        renderer.draw_solid_rect(347,7,46,16,C2D_Color32(31,28,23,230),0.88f);
+        renderer.draw_text(time,353,7,0.43f);
+    }
+
     void render_original_survival_hud(minidayz::Renderer& renderer) noexcept {
         renderer.reset_camera();
         const auto& p=player_.state();
@@ -3526,6 +3325,7 @@ private:
         // Original temperature trend frames: 0 cooling, 1 warming.
         if(p.temperature>0.0f && source_weather_exposure_!=0.0f)
             art(16,source_weather_exposure_>0.0f?1u:0u,754,42,24,26,0.95f);
+        draw_world_clock(renderer);
         // The active firearm's loaded count is available during play too.
         if (const auto* rule=equipped_reload_rule(active_quick_pistol_)) {
             char label[36]{};
@@ -3563,7 +3363,7 @@ private:
         if(player_.state().bleeding>0.0f)pin(15,0);
         if(player_.state().infection>0.0f)pin(440,0);
         if(source_weather_exposure_!=0.0f)pin(16,0);
-        if(map_open_ || nearby_open_)return;
+        if(nearby_open_)return;
         pin(22,0);pin(628,0);pin(628,1);pin(292,0);pin(537,0);
         pin(5,0);pin(19,0);pin(1141,0);pin(294,0);
         constexpr std::uint16_t cards[]{496,502,503,504};
@@ -4075,6 +3875,8 @@ private:
             travel_failed_=false;
             return;
         }
+        const bool in_bunker=bridge_crossing_.area()!=minidayz::Passage::bridge;
+        (void)day_night_.update(dt,in_bunker);
         auto movement=read_player_movement(input);
         movement.run=false;
         auto rules=preview_rules_;
@@ -4147,6 +3949,7 @@ private:
         (void)renderer.draw_source_sprite(walker.source_skin(),walker.source_animation_index(),
             walker.source_animation_frame(),position.x,position.y,1.0f,1.0f,0.45f);
         renderer.reset_camera();
+        draw_world_clock(renderer);
     }
 
     void rebuild_source_house_roofs() {
@@ -5584,9 +5387,6 @@ private:
     bool perks_open_{};
     bool details_open_{};
     std::size_t details_scroll_{};
-    bool map_open_{};
-    minidayz::map_overlay::CellKind map_selected_kind_{
-        minidayz::map_overlay::CellKind::ground};
 };
 
 } // namespace

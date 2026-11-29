@@ -1527,3 +1527,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - The item test console places drops beside the survivor, within pickup reach. Nearby loot textures reserve atlas space ahead of scenery. Ground loot has a visible marker if its art cannot draw, and item icons fit around their actual frame center.
 - Usable storage cells and retained old-save items have borders that match the touch hitboxes. Empty disabled cells get no border. The firearm card leaves space for its condition and loaded-round count. The 3DS status and equipment cards show loaded rounds against the capacity used by the reload transaction. This is a 3DS presentation of the ammo state updated by the original firing and reload events.
 - Remaining checks include per-item pocket capacities, specialized item actions, attachments, and loaded ammo on weapons moved out of the equipped slot. The console tests item interaction, while naturally spawned loot and the revised layout still require an emulator pass.
+
+### Step 4B — world clock and map screen
+
+- The top screen shows the saved in-game clock as zero-padded hours and minutes. Original event 3551716592195901 updates text object t287 from `Timer_Hours` and `Timer_Minutes`. The display uses the existing 1.5-second game-minute clock and remains live in passages. Bunker time updates use the existing guard for day-mode changes.
+- The custom Y-button map, touch location selector, and modal state were removed at the user's request. Map generation, bridge travel and the source minimap frame tests are retained.
