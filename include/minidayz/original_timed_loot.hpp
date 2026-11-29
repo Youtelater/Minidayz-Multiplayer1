@@ -63,9 +63,9 @@ inline bool source_timed_loot_respawn(
         const auto id = kOriginalTimedLootChoices[source.first + choice];
         if (id == kSourceUnspawnableItem) return false;
         // Construct round() of marker X/Y (Math.round behavior).
-        if(source_has_random_water_charge(id) && !spawn_rng)return false;
-        const auto charge=source_has_random_water_charge(id)
-            ? source_initial_water_charge((*spawn_rng)()) : kUseSourceItemCondition;
+        if(source_has_random_container_charge(id) && !spawn_rng)return false;
+        const auto charge=source_has_random_container_charge(id)
+            ? source_initial_container_charge(id,(*spawn_rng)()) : kUseSourceItemCondition;
         return ground.add({id, 1, charge},
                           std::floor(marker.x + 0.5f),
                           std::floor(marker.y + 0.5f));
