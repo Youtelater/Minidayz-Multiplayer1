@@ -11,7 +11,7 @@ using namespace minidayz::persistence;
 
 // v5-v20 ground loot on-disk structure: 64 entries, independent of v21.
 struct PreviousGroundLootV20 {
-    std::array<GroundLootEntry,64> entries{};
+    std::array<LegacyGroundLootEntry,64> entries{};
     std::uint16_t count{};
     PreviousGroundLootV20& operator=(const GroundLootSnapshot& value) noexcept {
         count=value.count;
@@ -24,7 +24,7 @@ struct PreviousSaveV5 {
     std::uint32_t version{5};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
 };
@@ -34,10 +34,10 @@ struct PreviousSaveV6 {
     std::uint32_t version{6};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
 };
 
 
@@ -46,10 +46,10 @@ struct PreviousSaveV7 {
     std::uint32_t version{7};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
 };
 
@@ -58,10 +58,10 @@ struct PreviousSaveV9 {
     std::uint32_t version{9};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
 };
@@ -73,10 +73,10 @@ struct PreviousSaveV11 {
     std::uint32_t version{11};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
@@ -88,10 +88,10 @@ struct PreviousSaveV12 {
     std::uint32_t version{12};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
@@ -104,15 +104,15 @@ struct PreviousSaveV14 {
     std::uint32_t version{14};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
 };
 
 // Source v15 file predated rain timer phase persistence.
@@ -121,15 +121,15 @@ struct PreviousSaveV15 {
     std::uint32_t version{15};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
     SourceDayNightSnapshot source_time{};
 };
 
@@ -139,15 +139,15 @@ struct PreviousSaveV16 {
     std::uint32_t version{16};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
     SourceDayNightSnapshot source_time{};
     SourceRainTimerSnapshot source_rain{};
 };
@@ -156,15 +156,15 @@ struct PreviousSaveV16 {
 struct PreviousSaveV17 {
     std::uint32_t magic{kSaveMagic}, version{17}, seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
     SourceDayNightSnapshot source_time{};
     SourceRainTimerSnapshot source_rain{};
     SourceLootTimerSnapshot source_loot{};
@@ -181,10 +181,10 @@ struct PreviousSaveV8 {
     std::uint32_t version{8};
     std::uint32_t seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     LegacyPerkSnapshotV8ForTest perks{};
 };
@@ -227,7 +227,7 @@ void write_legacy_save(const char* path, std::uint32_t version,
             bytes += sizeof(equipment);
         }
     } else if (version == 4) {
-        InventorySnapshot inv{};
+        LegacyInventorySnapshot inv{};
         inv.slots[0] = {11, 2, 67};
         EquipmentSnapshot equipment{};
         assert(std::fwrite(&inv, sizeof(inv), 1, file) == 1);
@@ -246,15 +246,15 @@ void write_legacy_save(const char* path, std::uint32_t version,
 struct PreviousSaveV19 {
     std::uint32_t magic{kSaveMagic},version{19},seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
     SourceDayNightSnapshot source_time{};
     SourceRainTimerSnapshot source_rain{};
     SourceLootTimerSnapshot source_loot{};
@@ -266,15 +266,15 @@ struct PreviousSaveV19 {
 struct PreviousSaveV20 {
     std::uint32_t magic{kSaveMagic},version{20},seed{};
     PlayerState player{};
-    InventorySnapshot inventory{};
+    LegacyInventorySnapshot inventory{};
     EquipmentSnapshot equipment{};
     PreviousGroundLootV20 ground_loot{};
-    TentStorageSnapshot tents{};
+    LegacyTentStorageSnapshot tents{};
     ItemUseRuntimeSnapshot pending_item_use{};
     SourcePerkSnapshot perks{};
     SatchelSnapshot satchel{};
     EquipmentFractionSnapshot equipment_fraction{};
-    StashStorageSnapshot stashes{};
+    LegacyStashStorageSnapshot stashes{};
     SourceDayNightSnapshot source_time{};
     SourceRainTimerSnapshot source_rain{};
     SourceLootTimerSnapshot source_loot{};
@@ -368,13 +368,13 @@ int main() {
 
     // Read the exact old v21 file prefix, without a timer field, through
     // the real migration code. Old saves remain playable with no bonus.
-    SavedGame old_source_save=restored;
+    LegacySavedGame old_source_save=restored;
     old_source_save.version=21u;
     std::FILE* previous_file=std::fopen(kFile,"wb");
     assert(previous_file!=nullptr);
     assert(std::fwrite(&old_source_save,1,
-        offsetof(SavedGame,source_energy_seconds),previous_file)==
-        offsetof(SavedGame,source_energy_seconds));
+        offsetof(LegacySavedGame,source_energy_seconds),previous_file)==
+        offsetof(LegacySavedGame,source_energy_seconds));
     assert(std::fclose(previous_file)==0);
     assert(load_saved_game_from_path(restored,kFile));
     assert(restored.version==21u && restored.seed==46);
@@ -1025,7 +1025,7 @@ int main() {
         assert(f);
         const QuickPistolSnapshot bad{158,100,0};
         assert(std::fseek(f,static_cast<long>(
-            offsetof(SavedGame,quick_pistol)),SEEK_SET)==0);
+            offsetof(LegacySavedGame,quick_pistol)),SEEK_SET)==0);
         assert(std::fwrite(&bad,sizeof(bad),1,f)==1);
         assert(std::fclose(f)==0);
         assert(!load_saved_game_from_path(restored,kFile));
@@ -1216,9 +1216,13 @@ int main() {
         assert(recovered.restore_with_satchel(restored.inventory,restored.satchel));
         assert(!recovered.count(11) && !recovered.count(12));
         assert(resumed.unequip_to_inventory(recovered,EquipmentSlot::weapon,0));
-        assert(recovered.count(11)==10);
+        assert(recovered.count(11)==0 && recovered.slot(0)->weapon.loaded.count==10);
         assert(resumed.unequip_quick_pistol_to_inventory(recovered,2));
-        assert(recovered.count(12)==5);
+        assert(recovered.count(12)==0 && recovered.slot(2)->weapon.loaded.count==5);
+        assert(write_saved_game_to_paths(12345,player,recovered,resumed,ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.inventory.slots[0].weapon.loaded.count==10);
+        assert(restored.inventory.slots[2].weapon.loaded.count==5);
         // Invalid or truncated extension must not replace a valid snapshot.
         const auto saved_seed=restored.seed;
         auto* f=std::fopen(kFile,"r+b");
