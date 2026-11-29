@@ -1497,8 +1497,10 @@ public:
                 marker.category = category;
                 // The authored Map marker is exact source object 218, not
                 // source family 995; unknown generated markers are rejected.
+                const auto eligibility=rng();
+                const auto choice=rng();
                 (void)minidayz::items::source_timed_loot_respawn(
-                    ground_loot_, marker, context, rng(), rng());
+                    ground_loot_, marker, context, eligibility, choice, &rng);
             }
         }
         const bool was_raining=rain_timer_.active();
