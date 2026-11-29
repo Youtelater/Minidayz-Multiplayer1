@@ -1,4 +1,5 @@
 #include "minidayz/item_use.hpp"
+#include "minidayz/source_spawn_condition.hpp"
 #include "minidayz/source_combat_aim.hpp"
 #include <cmath>
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
@@ -9,6 +10,35 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    // Source Spawn_drop default condition pools, including duplicate weights.
+    static_assert(source_initial_container_charge(53,0u)==0);
+    static_assert(source_initial_container_charge(53,0x40000000u)==25);
+    static_assert(source_initial_container_charge(53,0x80000000u)==50);
+    static_assert(source_initial_container_charge(53,0xc0000000u)==100);
+    static_assert(source_initial_container_charge(54,0xc0000000u)==75);
+    static_assert(source_spawn_condition(151,0)==25);
+    static_assert(source_spawn_condition(151,0x40000000u)==25);
+    static_assert(source_spawn_condition(151,0x80000000u)==50);
+    static_assert(source_spawn_condition(151,0xc0000000u)==75);
+    static_assert(source_spawn_condition(151,0xffffffffu)==100);
+    static_assert(source_spawn_condition(176,0)==50);
+    static_assert(source_spawn_condition(179,0x80000000u)==75);
+    static_assert(source_spawn_condition(187,0)==100);
+    static_assert(source_spawn_condition(214,0xffffffffu)==0);
+    static_assert(source_spawn_condition(196,0)==100);
+    static_assert(source_spawn_condition(1,0)==kUseSourceItemCondition);
+    {
+        struct CountingRandom {
+            unsigned calls{};
+            std::uint32_t operator()() noexcept { ++calls;return 0x80000000u; }
+        } random;
+        assert(source_new_loot_condition(1,random)==kUseSourceItemCondition && random.calls==0);
+        assert(source_new_loot_condition(187,random)==100 && random.calls==0);
+        assert(source_new_loot_condition(196,random)==100 && random.calls==1);
+        assert(source_new_loot_condition(53,random)==50 && random.calls==2);
+        assert(source_new_loot_condition(151,random)==50 && random.calls==3);
+    }
+
     // Original set_wpn_dispersion_f/p: independent primary/quick modes,
     // conditional rest value for code 28/48, and sequential modifiers.
     {
