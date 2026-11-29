@@ -2,7 +2,7 @@
 #include "minidayz/generated/original_timed_loot.hpp"
 #include "minidayz/generated/original_initial_building_loot.hpp"
 #include "minidayz/ground_loot.hpp"
-#include "minidayz/source_water_container.hpp"
+#include "minidayz/source_spawn_condition.hpp"
 #include <random>
 #include <cmath>
 #include <cstddef>
@@ -63,9 +63,8 @@ inline bool source_timed_loot_respawn(
         const auto id = kOriginalTimedLootChoices[source.first + choice];
         if (id == kSourceUnspawnableItem) return false;
         // Construct round() of marker X/Y (Math.round behavior).
-        if(source_has_random_container_charge(id) && !spawn_rng)return false;
-        const auto charge=source_has_random_container_charge(id)
-            ? source_initial_container_charge(id,(*spawn_rng)()) : kUseSourceItemCondition;
+        if(source_spawn_condition_needs_rng(id) && !spawn_rng)return false;
+        const auto charge=(spawn_rng ? source_new_loot_condition(id,*spawn_rng) : source_spawn_condition(id,0u));
         return ground.add({id, 1, charge},
                           std::floor(marker.x + 0.5f),
                           std::floor(marker.y + 0.5f));
