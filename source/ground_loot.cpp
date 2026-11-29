@@ -14,7 +14,8 @@ bool valid_ground_item(const GroundItem& item) noexcept {
         item.fractional_loss < 100 &&
         (item.fractional_loss == 0 ||
          (item.condition != 0 && item.condition != kUseSourceItemCondition)) &&
-        item.count <= source_max_stack(item.item_id);
+        item.count <= source_max_stack(item.item_id) &&
+        valid_stored_weapon_state(item.weapon,item.item_id,item.count);
 }
 
 } // namespace
