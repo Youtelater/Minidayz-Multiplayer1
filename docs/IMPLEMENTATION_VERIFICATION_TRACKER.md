@@ -1542,3 +1542,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - The original `checkpile` distance limit remains 20 world units. The live 3DS pickup path also probes the line to the item against the existing movement collision masks, including solid house foundations and closed doors. Blocked loot is filtered from the nearby list, and R selects the nearest reachable item. Touch pickup rechecks access before equipment or inventory changes.
 - Added a pickup regression using a source tent foundation mask: a closer item across the wall stays in place, a reachable item can still be picked up, and the open entrance permits pickup.
+
+### Step 4B — clothing pocket counts and reusable water containers
+
+- Read 42 pocket counts from the original `Spawn_drop` array-size actions for pants (194), outerwear (228) and vests (276). For example, the T-shirt has zero pockets, the Shirt has one, the Raincoat has two and the Gorka Jacket has three. Existing slot IDs and saved cargo are preserved. Swaps that would force cargo out of closing pockets fail if there is no room to move the cargo. Items with no proven pocket row grant no new pocket space.
+- The Water Bottle (54) and Canteen (55) keep their charge as the item is drunk and can refill at an overlapping water pump using Alt. A full sip deducts 25 charge, waits two seconds and restores 12.5 or 25 thirst respectively. A smaller last sip restores the proportionate amount immediately. Refills debit the pump and play the original fill sound. The native pump stores whole units, so half-unit debits round up. The charge and pending drink use the existing save layout.
+- Natural starting water charges, water-filter variants, weapon attachments and loaded rounds on unequipped weapons remain to be verified or implemented. Manic Emu verification of the Step 4B build is still open.

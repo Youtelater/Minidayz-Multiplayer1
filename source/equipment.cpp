@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include <algorithm>
+#include <iterator>
 
 namespace minidayz::items {
 
@@ -27,7 +28,7 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
         slot = EquipmentSlot::outerwear;
         return true;
     }
-    if ((id >= 400 && id <= 405) || id == 408 ||
+    if ((id >= 400 && id <= 408) ||
         (id >= 410 && id <= 412)) {
         slot = EquipmentSlot::vest;
         return true;
@@ -228,11 +229,18 @@ float EquipmentSystem::day_cooling(float day_cold) const noexcept {
 }
 
 ClothingPockets EquipmentSystem::clothing_pockets() const noexcept {
-    const auto has_storage=[&](EquipmentSlot slot) {
-        return equipped(slot)!=0 && state_.conditions[static_cast<std::size_t>(slot)]>0;
+    const auto pockets=[&](EquipmentSlot slot) -> std::uint8_t {
+        const auto id=equipped(slot);
+        if (!id || !state_.conditions[static_cast<std::size_t>(slot)]) return 0;
+        const auto* end=std::end(kSourceClothingPockets);
+        const auto* row=std::lower_bound(std::begin(kSourceClothingPockets),end,id,
+            [](const SourceClothingPockets& entry,std::uint16_t item_id) {
+                return entry.item_id<item_id;
+            });
+        return row!=end && row->item_id==id ? row->slots : 0;
     };
-    return {has_storage(EquipmentSlot::outerwear),has_storage(EquipmentSlot::pants),
-            has_storage(EquipmentSlot::vest)};
+    return {pockets(EquipmentSlot::outerwear),pockets(EquipmentSlot::pants),
+            pockets(EquipmentSlot::vest)};
 }
 
 bool EquipmentSystem::equip_from_inventory(

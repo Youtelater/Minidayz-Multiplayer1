@@ -313,6 +313,8 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(secondary && minidayz::items::source_water_charge_per_unit(item_id))
+            return refill_water_container(slot,*item);
         if(!secondary){
             // Original inventory ammunition activation targets the selected
             // weapon. The stylus can also drag ammo directly to either card.
@@ -329,7 +331,9 @@ public:
         // a failed item activation must never create a free speed buff.
         if(used){
             using minidayz::items::SourceConsumeSound;
-            if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
+            if(minidayz::items::source_water_charge_per_unit(item_id))
+                stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::waterSip);
+            else if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
                 const auto cue=row->sound==SourceConsumeSound::drink
                     ?minidayz::OriginalWorldSound::drinkSoda0
                     :row->sound==SourceConsumeSound::crunchy
@@ -2168,7 +2172,10 @@ public:
                     equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
                 const bool reload_label=i==0 && selected_item &&
                     minidayz::items::source_reload_rule(selected_weapon,selected_item->item_id);
-                renderer.draw_text(reload_label?"RELOAD":actions[i],button.x+5.0f,button.y+6.0f,0.23f);
+                const bool refill_label=i==1 &&
+                    minidayz::items::source_water_charge_per_unit(selected_item->item_id);
+                const auto* label=reload_label?"RELOAD":refill_label?"REFILL":actions[i];
+                renderer.draw_text(label,button.x+5.0f,button.y+6.0f,0.23f);
             }
         }
         if (perks_open_) {
@@ -2543,7 +2550,8 @@ public:
             }
             const float condition=static_cast<float>(item->condition)-
                 static_cast<float>(item->fractional_loss)/100.0f;
-            if(!ammo_box && condition>0.0f && condition<100.0f){
+            const bool water=minidayz::items::source_water_charge_per_unit(item->item_id)!=0;
+            if(!ammo_box && (water || (condition>0.0f && condition<100.0f))){
                 char percent[8]{};
                 std::snprintf(percent,sizeof(percent),"%u%%",
                     static_cast<unsigned>(condition));
@@ -4317,7 +4325,7 @@ private:
 
     // Called when A is pressed with no inventory selection, after the
     // original manual door event has had priority.
-    void request_source_furniture() noexcept {
+    std::size_t nearest_overlapping_furniture(std::uint16_t object=0) const noexcept {
         using namespace minidayz::world_source;
         const minidayz::WorldPoint actor{
             player_.state().x,player_.state().y};
@@ -4325,12 +4333,44 @@ private:
         float best=std::numeric_limits<float>::max();
         for(auto idx:source_furniture_indices_){
             const auto* p=world_.placement(idx);
-            if(!p || !world_.source_placement_active(*p) || !source_furniture_active(*p))continue;
+            if(!p || (object && p->object!=object) ||
+               !world_.source_placement_active(*p) || !source_furniture_active(*p))continue;
             if(!source_player_overlaps_world_sprite(*p,actor,
                     p->origin_x,p->origin_y))continue;
             const float d=std::hypot(p->x-actor.x,p->y-actor.y);
             if(d<best){best=d;chosen=idx;}
         }
+        return chosen;
+    }
+
+    bool refill_water_container(std::size_t slot,
+                                const minidayz::items::InventorySlot& item) noexcept {
+        using namespace minidayz::items;
+        if (item_use_runtime_.busy() || source_pump_pending_.runtime_uid ||
+            !player_.state().alive || item.count!=1) return false;
+        const auto chosen=nearest_overlapping_furniture(minidayz::world_source::kFurniturePump);
+        const auto* pump=world_.placement(chosen);
+        if (!pump || pump->source_variable_0<=0) return false;
+        const auto charge=item.condition-(item.fractional_loss!=0);
+        if (charge<0) return false;
+        const auto result=source_water_refill(item.item_id,static_cast<unsigned>(charge),
+                                              static_cast<unsigned>(pump->source_variable_0));
+        if (!result.pump_used) return false;
+        auto next_inventory=inventory_;
+        auto next_use=item_use_runtime_;
+        if (!next_inventory.restore_condition(slot,static_cast<std::uint8_t>(result.new_charge)) ||
+            (result.new_charge==100 && !next_use.begin_water_use(item.item_id,false)) ||
+            !world_.set_source_pump_water(chosen,pump->source_variable_0-result.pump_used))
+            return false;
+        inventory_=next_inventory;
+        item_use_runtime_=next_use;
+        stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::canteenFill);
+        return true;
+    }
+
+    void request_source_furniture() noexcept {
+        using namespace minidayz::world_source;
+        const auto chosen=nearest_overlapping_furniture();
         if(chosen==world_.placement_count())return;
         const auto* p=world_.placement(chosen);
         if(p->object==kFurnitureBed){

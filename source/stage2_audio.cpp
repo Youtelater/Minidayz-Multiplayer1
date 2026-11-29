@@ -254,10 +254,12 @@ void Stage2Audio::play(std::size_t which) noexcept {
             (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
+        const bool water_sip=which==13u &&
+            loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip);
         const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
                          (which==12 && menu_ambience_)?0.31622777f:
                          (source_car_open || (which>=7 && which<=10))?0.56234133f:
-                         source_item_drink?0.31622777f:1.0f;
+                         source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
         const Result result=csndPlaySound(channel,flags,clip.sample_rate,
             gain,0.0f,clip.pcm,clip.pcm,static_cast<u32>(clip.bytes));
         if(which==12) {
@@ -277,9 +279,11 @@ void Stage2Audio::play(std::size_t which) noexcept {
         (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
+    const bool water_sip=which==13u &&
+        loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip);
     const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
                      (source_car_open || (which>=7 && which<=10))?0.56234133f:
-                     source_item_drink?0.31622777f:1.0f;
+                     source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
     mix[0]=gain;
     mix[1]=gain;
     ndspChnSetMix(channel,mix);
@@ -318,7 +322,9 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/open.wav", // Root car Sprite241 Audio.Play("open",-5)
         "romfs:/wav/drinksoda_0.wav", // Root item63 Audio.Play("DrinkSoda_0",-10)
         "romfs:/wav/eatingsoft_0.wav",
-        "romfs:/wav/eatingcrunchy_0.wav"
+        "romfs:/wav/eatingcrunchy_0.wav",
+        "romfs:/wav/whiskey.wav",
+        "romfs:/wav/md_canteen_fill.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

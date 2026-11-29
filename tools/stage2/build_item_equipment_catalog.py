@@ -101,6 +101,42 @@ def source_repairs(project, items_by_name):
         raise SystemExit("Duplicate source repair material/target pair")
     return rows
 
+def source_clothing_pockets(project):
+    """Read the literal width of the pants, jacket and vest Arrays."""
+    game = next(sheet[1] for sheet in project["project"][6] if sheet[0] == "Game_events")
+    spawn_group = find_event(game, 5418835019314848)
+    if spawn_group is None:
+        raise SystemExit("Missing source Spawn_drop equipment cases")
+    storage_arrays = {194, 228, 276}
+    rows = {}
+    for event in walk_arrays(spawn_group[7]):
+        if len(event) < 7 or event[0] != 0 or not isinstance(event[6], list):
+            continue
+        for action in event[6]:
+            if not action or action[0] not in storage_arrays or action[1] != 210:
+                continue
+            selectors = [
+                condition[-1][-1][1][1]
+                for condition in event[5]
+                if condition[:2] == [189, 112] and len(condition[-1]) == 3
+                and condition[-1][:2] == [[0, [0, 0]], [8, 0]]
+                and condition[-1][-1][0] == 7 and condition[-1][-1][1][0] == 0
+            ]
+            if len(selectors) != 1 or action[-1][0][0] != 0 or action[-1][0][1][0] != 0:
+                raise SystemExit(f"Unmapped clothing storage case {event[4]}")
+            item_id = selectors[0]
+            slots = action[-1][0][1][1]
+            if not isinstance(slots, int) or not 0 <= slots <= 3:
+                raise SystemExit(f"Invalid pocket count {item_id}: {slots}")
+            previous = rows.setdefault(item_id, (slots, event[4]))
+            if previous[0] != slots:
+                raise SystemExit(f"Conflicting source pocket counts for {item_id}")
+    expected = set(range(300, 308)) | (set(range(350, 369)) - {351}) | set(range(400, 416))
+    if rows.keys() != expected:
+        raise SystemExit(f"Source pocket coverage changed: {sorted(rows.keys() ^ expected)}")
+    return sorted(rows.items())
+
+
 def main():
     for path in (XML, PROJECT):
         if not path.is_file():
@@ -177,6 +213,11 @@ def main():
                 text += ".0"
             formatted.append(text + "f")
         lines.append(f"    {{{item_id}, {', '.join(formatted)}}},")
+    lines += ["};",
+              "struct SourceClothingPockets { std::uint16_t item_id; std::uint8_t slots; };",
+              "inline constexpr SourceClothingPockets kSourceClothingPockets[] = {"]
+    for item_id, (slots, event_uid) in source_clothing_pockets(project):
+        lines.append(f"    {{{item_id}, {slots}}}, // Source event {event_uid}")
     lines += ["};", "} // namespace minidayz::items", ""]
 
     condition_rows = sorted(item_conditions.items())

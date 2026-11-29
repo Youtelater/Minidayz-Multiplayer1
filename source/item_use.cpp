@@ -137,6 +137,23 @@ bool use_item_from_inventory(InventorySystem& inventory,
     if (!item || item->empty() || !player.state().alive) return false;
 
     if (delayed && delayed->busy()) return false;
+    if (const auto factor = source_water_charge_per_unit(item->item_id)) {
+        if (secondary || item->count != 1) return false;
+        const auto charge = item->condition - (item->fractional_loss != 0);
+        if (charge <= 0) return false;
+        const auto id = item->item_id;
+        const auto used = std::min<unsigned>(static_cast<unsigned>(charge), kWaterSipCharge);
+        auto next = inventory;
+        if (!next.remove(inventory_slot, 1) ||
+            !next.add_to_slot(inventory_slot, id, 1, 0,
+                              static_cast<std::uint8_t>(charge - used))) return false;
+        const bool full_sip = used == kWaterSipCharge;
+        if (delayed && !delayed->begin_water_use(id, full_sip)) return false;
+        inventory = next;
+        if (!delayed || !full_sip)
+            player.adjust_thirst(static_cast<float>(used) / factor, rules.max_thirst);
+        return true;
+    }
     if (is_loaded_ammo_box(item->item_id))
         return !secondary && unpack_ammo_box(inventory, inventory_slot, *item);
     // Original Newspapers and Scout Handbook item-activate events consume
@@ -218,7 +235,11 @@ bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
                                   PlayerSystem& player,const PlayerRules& rules,
                                   const ItemUsePerks& perks) noexcept {
     ItemUseEffect effect{};
-    if(!source_item_use_effect(item_id,secondary,perks,effect))return false;
+    if (!source_item_use_effect(item_id,secondary,perks,effect)) {
+        const auto factor = source_water_charge_per_unit(item_id);
+        if (!factor || secondary) return false;
+        effect.thirst = static_cast<float>(kWaterSipCharge) / factor;
+    }
     if (effect.hunger != 0.0f && rules.max_hunger > 0.0f)
         player.adjust_hunger(effect.hunger, rules.max_hunger);
     if (effect.thirst != 0.0f && rules.max_thirst > 0.0f)

@@ -52,6 +52,46 @@ int main() {
     rules.min_temperature = -10.0f;
     rules.max_temperature = 10.0f;
 
+    {
+        PlayerSystem thirsty(initial);
+        InventorySystem drinks;
+        ItemUseRuntime wait;
+        assert(drinks.add_to_slot(0,54,1,0,40));
+        assert(use_item_from_inventory(drinks,0,thirsty,rules,false,{},&wait));
+        assert(drinks.slot(0)->condition==15 && thirsty.state().thirst==20);
+        const auto done = [](void* context,std::uint16_t id,bool secondary) noexcept {
+            auto& player=*static_cast<PlayerSystem*>(context);
+            PlayerRules settings{};
+            settings.max_thirst=100.0f;
+            return apply_source_item_use_effect(id,secondary,player,settings,{});
+        };
+        ItemUseRuntime resumed;
+        assert(resumed.restore(wait.snapshot()));
+        resumed.update(1,thirsty,nullptr,nullptr,done,&thirsty);
+        assert(resumed.busy() && thirsty.state().thirst==20);
+        resumed.update(1,thirsty,nullptr,nullptr,done,&thirsty);
+        assert(!resumed.busy() && thirsty.state().thirst==32.5f);
+        assert(use_item_from_inventory(drinks,0,thirsty,rules,false,{},&resumed));
+        assert(drinks.count(54)==1 && drinks.slot(0)->condition==0);
+        assert(thirsty.state().thirst==40.0f);
+        ItemUseRuntime last_sip;
+        assert(last_sip.restore(resumed.snapshot()));
+        last_sip.update(2,thirsty,nullptr,nullptr,done,&thirsty);
+        assert(!last_sip.busy() && thirsty.state().thirst==40.0f);
+        assert(!use_item_from_inventory(drinks,0,thirsty,rules,false,{},&last_sip));
+        assert(drinks.add_to_slot(1,55,1,0,75));
+        assert(use_item_from_inventory(drinks,1,thirsty,rules));
+        assert(drinks.slot(1)->condition==50 && thirsty.state().thirst==65.0f);
+
+        constexpr auto bottle=source_water_refill(54,75,20);
+        static_assert(bottle.pump_used==13 && bottle.new_charge==100);
+        constexpr auto partial=source_water_refill(54,10,11);
+        static_assert(partial.pump_used==11 && partial.new_charge==32);
+        constexpr auto canteen=source_water_refill(55,75,20);
+        static_assert(canteen.pump_used==20 && canteen.new_charge==95);
+        static_assert(source_water_refill(55,100,50).pump_used==0);
+    }
+
     InventorySystem inventory;
     assert(inventory.add(1, 1));
     assert(use_item_from_inventory(inventory, 0, player, rules));

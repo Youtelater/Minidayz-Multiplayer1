@@ -167,9 +167,9 @@ bool InventorySystem::is_exclusive_satchel_slot(
 }
 
 bool InventorySystem::clothing_slot_enabled(std::size_t index) const noexcept {
-    if (index<3) return clothing_pockets_.jacket;
-    if (index<6) return clothing_pockets_.pants;
-    if (index<9) return clothing_pockets_.vest;
+    if (index<3) return index<clothing_pockets_.jacket;
+    if (index<6) return index-3<clothing_pockets_.pants;
+    if (index<9) return index-6<clothing_pockets_.vest;
     if(source_storage_bound_ && index>=10 && index<kInventorySlotCount) return false;
     return true;
 }

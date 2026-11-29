@@ -1228,6 +1228,22 @@ int main() {
         assert(restored.seed==saved_seed);
     }
 
+    // Continue retains an unfinished drink and the container's reduced charge.
+    {
+        InventorySystem carried;
+        EquipmentSystem worn;
+        ItemUseRuntime drinking;
+        assert(carried.add_to_slot(0,54,1,0,75));
+        assert(drinking.begin_water_use(54,true));
+        assert(write_saved_game_to_paths(12345,player,carried,worn,ground,tents,
+                                         kFile,kTemp,&drinking));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.inventory.slots[0].item_id==54);
+        assert(restored.inventory.slots[0].condition==75);
+        assert(restored.pending_item_use.pending_medical_item_id==54);
+        assert(restored.pending_item_use.seconds_remaining==2.0f);
+    }
+
     std::remove(kFile);
     std::remove(kTemp);
     return 0;

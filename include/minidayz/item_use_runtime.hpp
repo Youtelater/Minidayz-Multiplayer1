@@ -3,6 +3,7 @@
 #include "minidayz/player.hpp"
 #include "minidayz/generated/item_medical_catalog.hpp"
 #include "minidayz/source_consume_rules.hpp"
+#include "minidayz/source_water_container.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -46,6 +47,12 @@ public:
         const auto* row=source_consume_rule(id,secondary);
         if(busy() || !row)return false;
         pending_={id,row->seconds};
+        return true;
+    }
+
+    bool begin_water_use(std::uint16_t id, bool grant_thirst_after_wait) noexcept {
+        if (busy() || !source_water_charge_per_unit(id)) return false;
+        pending_ = {grant_thirst_after_wait ? id : kWaterCooldownOnly, kWaterUseSeconds};
         return true;
     }
 
@@ -116,6 +123,19 @@ public:
             pending_={};
             return;
         }
+        if (pending_.pending_medical_item_id == kWaterCooldownOnly) {
+            pending_ = {};
+            return;
+        }
+        if (source_water_charge_per_unit(pending_.pending_medical_item_id)) {
+            if (!complete_consume ||
+                !complete_consume(consume_context,pending_.pending_medical_item_id,false)) {
+                pending_.seconds_remaining = 0.001f;
+                return;
+            }
+            pending_ = {};
+            return;
+        }
         float reading_seconds = 0.0f;
         std::uint32_t reading_experience = 0;
         if (source_reading_rule(pending_.pending_medical_item_id,
@@ -154,7 +174,9 @@ public:
                             medical_rule(saved.pending_medical_item_id)->cooldown_seconds)
                         : source_consume_rule(saved.pending_medical_item_id)
                             ? source_consume_rule(saved.pending_medical_item_id)->seconds
-                            : 0.0f;
+                            : source_water_charge_per_unit(saved.pending_medical_item_id) ||
+                              saved.pending_medical_item_id == kWaterCooldownOnly
+                                ? kWaterUseSeconds : 0.0f;
             if (max_seconds == 0.0f || saved.seconds_remaining <= 0.0f ||
                 saved.seconds_remaining > max_seconds)
                 return false;
@@ -166,6 +188,9 @@ public:
     void clear() noexcept { pending_ = {}; }
 
 private:
+    // A sip can grant thirst before the wait, and a full refill has no stat
+    // effect. Reuse the saved action ID field to resume that cooldown.
+    static constexpr std::uint16_t kWaterCooldownOnly = 0xfffe;
     ItemUseRuntimeSnapshot pending_{};
 };
 

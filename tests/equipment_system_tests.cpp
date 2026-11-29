@@ -123,7 +123,28 @@ int main() {
     assert(loaded_pockets.slot_enabled(3) && !loaded_pockets.slot_enabled(6));
     assert(loaded_pockets.add_to_slot(10,402,1));
     assert(outfit.equip_from_inventory(loaded_pockets,10,EquipmentSlot::vest));
-    assert(loaded_pockets.slot_enabled(6) && loaded_pockets.available_slots()==12);
+    assert(loaded_pockets.slot_enabled(6) && loaded_pockets.slot_enabled(7));
+    assert(!loaded_pockets.slot_enabled(8) && loaded_pockets.available_slots()==11);
+
+    InventorySystem coat_pockets;
+    EquipmentSystem coats;
+    coat_pockets.bind_source_storage(coats.clothing_pockets());
+    assert(coat_pockets.add_to_slot(9,352,1));
+    assert(coats.equip_from_inventory(coat_pockets,9,EquipmentSlot::outerwear));
+    assert(coat_pockets.slot_enabled(0) && !coat_pockets.slot_enabled(1));
+    assert(coat_pockets.add_to_slot(0,18,1));
+    assert(coat_pockets.add_to_slot(9,350,1));
+    // A pocketless T-shirt and the retained old shirt/cargo cannot fit.
+    assert(!coats.equip_from_inventory(coat_pockets,9,EquipmentSlot::outerwear));
+    assert(coats.equipped(EquipmentSlot::outerwear)==352);
+    assert(coat_pockets.slot(0)->item_id==18 && coat_pockets.slot(9)->item_id==350);
+
+    InventorySystem tunic;
+    EquipmentSystem garments;
+    tunic.bind_source_storage(garments.clothing_pockets());
+    assert(tunic.add_to_slot(9,350,1));
+    assert(garments.equip_from_inventory(tunic,9,EquipmentSlot::outerwear));
+    assert(tunic.available_slots()==1 && !tunic.slot_enabled(0));
 
     // Original map instance variables supply exact flat armor protection.
     SourceItemProtection protection{};

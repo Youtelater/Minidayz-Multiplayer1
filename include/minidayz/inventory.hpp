@@ -75,9 +75,9 @@ std::uint16_t source_sprite_object(std::uint16_t item_id) noexcept;
 // Physical slots stay stable in the existing save. Equipment determines
 // which of the three-slot clothing groups accepts new items.
 struct ClothingPockets {
-    bool jacket{true};
-    bool pants{true};
-    bool vest{true};
+    std::uint8_t jacket{3};
+    std::uint8_t pants{3};
+    std::uint8_t vest{3};
 };
 
 class InventorySystem {
