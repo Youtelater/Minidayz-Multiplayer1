@@ -2,7 +2,7 @@
 
 #include "minidayz/world.hpp"
 #include "minidayz/ground_loot.hpp"
-#include "minidayz/source_water_container.hpp"
+#include "minidayz/source_spawn_condition.hpp"
 #include "minidayz/generated/original_initial_building_loot.hpp"
 #include "minidayz/generated/category46_source.hpp"
 #include "minidayz/generated/source_house_companions.hpp"
@@ -102,8 +102,7 @@ inline InitialBuildingLootResult source_spawn_initial_loot_for_marker(
     // Original Spawn_drop's round() of active Sprite218 hotspot X/Y.
     const float x=std::floor(marker.x+0.5f);
     const float y=std::floor(marker.y+0.5f);
-    const auto charge=source_has_random_container_charge(item)
-        ? source_initial_container_charge(item,source_random()) : kUseSourceItemCondition;
+    const auto charge=source_new_loot_condition(item,source_random);
     if(!ground.add({item,1,charge},x,y))
         return InitialBuildingLootResult::capacity_failure;
     return InitialBuildingLootResult::spawned;
@@ -131,8 +130,7 @@ inline InitialBuildingLootSummary source_spawn_initial_building_loot(
                 const float x=marker->x+(point->x-point->origin_x)*marker->width;
                 const float y=marker->y+(point->y-point->origin_y)*marker->height;
                 if(!item || !source_item_exists(item)){++result.no_drop;continue;}
-                const auto charge=source_has_random_container_charge(item)
-                    ? source_initial_container_charge(item,source_random()) : kUseSourceItemCondition;
+                const auto charge=source_new_loot_condition(item,source_random);
                 if(ground.add({item,1,charge},x,y))++result.spawned;
                 else ++result.capacity_failure;
             }
