@@ -342,6 +342,7 @@ public:
         return source_pond_patches_;
     }
     bool source_pond_contains(float x,float y,bool solid_only) const noexcept;
+    bool source_pond_overlaps(float x,float y,float half_extent) const noexcept;
     bool start_source_location_reload(WorldPoint player) noexcept;
     bool update_source_location_reload(WorldPoint actor,float seconds) noexcept;
     bool execute_source_location_creation(items::GroundLootSystem& ground) noexcept;
