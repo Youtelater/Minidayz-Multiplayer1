@@ -71,7 +71,7 @@ inline constexpr std::array<Rect,kPageSize> kInventoryCells{{
 inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
 // Original submenu t292 (UID 3148) is on the right. Enlarge its row
 // spacing for stylus taps, and retain the existing native action IDs.
-inline constexpr Rect kActions{273,78,47,100};
+inline constexpr Rect kActions{273,78,47,125};
 inline constexpr Rect kDetails{12,204,76,20}; // native item-info affordance in empty left pane
 inline constexpr Rect kPageNavigation{0,230,320,10};
 inline constexpr std::array<Rect,4> kEmptyCovers{{
@@ -99,8 +99,8 @@ constexpr int inventory_at(int x,int y,std::size_t page) noexcept {
 }
 constexpr Rect action_rect(int action) noexcept {
     if(action==3) return kNearby;
-    if(action<0 || action>4) return {};
-    const int row=action==4?3:action;
+    if(action<0 || action>5) return {};
+    const int row=action>=4?action-1:action;
     return {kActions.x,kActions.y+25*row,kActions.w,25};
 }
 // The actual source free hand slot, Rust_layer t6 UID 152.
@@ -130,7 +130,7 @@ constexpr Rect nearby_row(int index) noexcept {
 }
 
 constexpr int action_at(int x,int y) noexcept {
-    for(int action=0;action<5;++action)
+    for(int action=0;action<6;++action)
         if(action_rect(action).contains(x,y))return action;
     return -1;
 }
