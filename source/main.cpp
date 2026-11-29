@@ -336,7 +336,7 @@ public:
     bool try_attach_from_inventory(std::size_t slot,bool quick) noexcept {
         if(reload_timeline_.busy() || item_use_runtime_.busy() || !player_.state().alive)return false;
         if(!equipment_.attach_from_inventory(inventory_,slot,quick))return false;
-        stage2_audio_.play_equipment_drop();
+        stage2_audio_.play_original_reload_sound(minidayz::items::SourceReloadCue::reload_pistol,0.56234133f);
         return true;
     }
 
