@@ -104,6 +104,28 @@ public:
         return false;
     }
 
+    bool water_overlaps(float x,float y,float half_extent) const noexcept {
+        if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(half_extent)||half_extent<0)return false;
+        for(const auto& map:maps_){
+            if(map.object!=208 || !map.tile_size || !map.columns || !map.rows)continue;
+            const float l=(x-half_extent-map.x)/map.tile_size;
+            const float t=(y-half_extent-map.y)/map.tile_size;
+            const float r=(x+half_extent-map.x)/map.tile_size;
+            const float b=(y+half_extent-map.y)/map.tile_size;
+            if(r<0||b<0||l>map.columns||t>map.rows)continue;
+            const int c0=static_cast<int>(std::max(0.0f,std::floor(l)-1));
+            const int r0=static_cast<int>(std::max(0.0f,std::floor(t)-1));
+            const int c1=static_cast<int>(std::min(float(map.columns-1),std::floor(r)));
+            const int r1=static_cast<int>(std::min(float(map.rows-1),std::floor(b)));
+            for(int row=r0;row<=r1;++row)for(int col=c0;col<=c1;++col){
+                const auto index=static_cast<std::size_t>(row)*map.columns+col;
+                if(index<map.cells.size() && source_water_tile_overlaps_rect(
+                    map.cells[index],l-col,t-row,r-col,b-row))return true;
+            }
+        }
+        return false;
+    }
+
     FootstepSurface surface_at(float x,float y) const noexcept {
         // Sand and forest may overlap; water takes precedence if present.
         FootstepSurface surface=FootstepSurface::ground;
