@@ -55,7 +55,7 @@ assert "source_bunker_lootbox_closed(box)" in world
 assert "placements_[index].source_variable_1=1;" in world
 # Scene must use the transactional source path, never bypass its drops.
 transaction=(ROOT/"include/minidayz/source_box_simple_drops.hpp").read_text(encoding="utf-8")
-assert re.search(r"source_open_simple_box\s*\(\s*world_,idx,player_pos,ground_loot_,world_\.source_random\(\)\)",scene)
+assert re.search(r"source_open_simple_box\s*\(\s*world_,idx,player_pos,ground_loot_,world_\.source_random\(\),\s*perks_\.level\(minidayz::items::SourcePerk::farmer\)\)",scene)
 assert "world_.open_source_bunker_lootbox(idx)" not in scene
 assert "if(!world.open_source_bunker_lootbox(index))return false;" in transaction
 assert transaction.index("if(nested && !source_box_default_nested_drops") < transaction.index("if(!world.open_source_bunker_lootbox(index))return false;")
