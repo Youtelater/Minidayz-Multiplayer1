@@ -1,4 +1,5 @@
 #pragma once
+#include "minidayz/source_spawn_condition.hpp"
 #include "minidayz/world.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/ground_loot.hpp"
@@ -108,15 +109,13 @@ inline OriginalCarSearchResult source_search_original_car_trunk(
         const auto chosen=original_car_trunk_item(*pool,rng());
         if(!chosen || !source_item_exists(chosen))
             return OriginalCarSearchResult::invalid;
-        items[count++]={chosen,1,source_has_random_container_charge(chosen)
-            ? source_initial_container_charge(chosen,rng()) : kUseSourceItemCondition};
+        items[count++]={chosen,1,source_new_loot_condition(chosen,rng)};
         if(perk_trunkster_level==2 &&
            original_car_trunk_extra_chance(rng())) {
             const auto bonus_item=original_car_trunk_item(*pool,rng());
             if(!bonus_item || !source_item_exists(bonus_item))
                 return OriginalCarSearchResult::invalid;
-            items[count++]={bonus_item,1,source_has_random_container_charge(bonus_item)
-                ? source_initial_container_charge(bonus_item,rng()) : kUseSourceItemCondition};
+            items[count++]={bonus_item,1,source_new_loot_condition(bonus_item,rng)};
         }
     }
     if(ground.count()+count>kMaximumGroundLootItems)
