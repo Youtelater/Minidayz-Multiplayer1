@@ -1563,7 +1563,7 @@ public:
             chop_facing_tree();
         update_source_automatic_doors();
         if(source_bed_build_.active || source_pump_pending_.runtime_uid ||
-           item_use_runtime_.consuming())movement={};
+           item_use_runtime_.using_item_animation())movement={};
         // Source PlayerBase193 AltMove MaxSpeed UID156884066447061.
         // Apply only the verified runtime modifiers currently provided by
         // their original event subsystems. Remaining original damage,
@@ -2803,7 +2803,7 @@ public:
             held_visual,p.animation!=minidayz::PlayerAnimation::idle,true);
         const bool outlined=source_player_outline_ &&
             minidayz::stage1::source_family_contains(1064,source_skin_object);
-        const bool using_item=item_use_runtime_.consuming()!=nullptr;
+        const bool using_item=item_use_runtime_.using_item_animation();
         const float use_elapsed=item_use_runtime_.consume_elapsed();
         bool sprite_drawn=false;
         if(p.alive && using_item){
