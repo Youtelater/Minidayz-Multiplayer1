@@ -1,5 +1,6 @@
 #pragma once
 
+#include "minidayz/source_weapon_attachment.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,46 +16,75 @@ bool source_item_exists(std::uint16_t item_id) noexcept;
 // Exact English item name in root l_eng_items.xml, or nullptr if unknown.
 const char* source_item_name(std::uint16_t item_id) noexcept;
 
+// Old on-disk items remain exactly six bytes. Runtime records carry the
+// original firearm's independent magazine and attachment instance values.
+struct LegacyInventorySlot {
+    std::uint16_t item_id{},count{};
+    std::uint8_t condition{100},fractional_loss{};
+    bool empty() const noexcept{return !item_id || !count;}
+};
+struct LegacyGroundItem {
+    std::uint16_t item_id{},count{};
+    std::uint8_t condition{kUseSourceItemCondition},fractional_loss{};
+    bool empty() const noexcept{return !item_id || !count;}
+};
 struct InventorySlot {
-    std::uint16_t item_id{};
-    std::uint16_t count{};
-    // Ceiling of source variable 6 for equipment. The four-variable
-    // gasoline can, MRE, spinning rod and radio have no var6: their
-    // explicit source variable 1 value can occupy this same native byte.
-    std::uint8_t condition{100};
-    // Exact source condition = condition*100 - fractional_loss.
-    // Loaded ammo boxes use the same encoding for their stored round count.
-    // Occupies previous padding byte, retaining v10 item layout.
-    std::uint8_t fractional_loss{};
-    bool empty() const noexcept { return item_id == 0 || count == 0; }
+    std::uint16_t item_id{},count{};
+    std::uint8_t condition{100},fractional_loss{};
+    WeaponItemState weapon{};
+    constexpr InventorySlot() noexcept=default;
+    constexpr InventorySlot(std::uint16_t id,std::uint16_t n,
+        std::uint8_t c=100,std::uint8_t fraction=0,WeaponItemState w={}) noexcept
+        :item_id(id),count(n),condition(c),fractional_loss(fraction),weapon(w){}
+    constexpr InventorySlot(const LegacyInventorySlot& s) noexcept
+        :InventorySlot(s.item_id,s.count,s.condition,s.fractional_loss){}
+    constexpr operator LegacyInventorySlot() const noexcept {
+        return {item_id,count,condition,fractional_loss};
+    }
+    bool empty() const noexcept{return !item_id || !count;}
 };
-
 struct GroundItem {
-    std::uint16_t item_id{};
-    std::uint16_t count{};
-    // Same per-object state-byte representation as InventorySlot.
-    std::uint8_t condition{kUseSourceItemCondition};
-    std::uint8_t fractional_loss{};
-    bool empty() const noexcept { return item_id == 0 || count == 0; }
+    std::uint16_t item_id{},count{};
+    std::uint8_t condition{kUseSourceItemCondition},fractional_loss{};
+    WeaponItemState weapon{};
+    constexpr GroundItem() noexcept=default;
+    constexpr GroundItem(std::uint16_t id,std::uint16_t n,
+        std::uint8_t c=kUseSourceItemCondition,std::uint8_t fraction=0,WeaponItemState w={}) noexcept
+        :item_id(id),count(n),condition(c),fractional_loss(fraction),weapon(w){}
+    constexpr GroundItem(const LegacyGroundItem& s) noexcept
+        :GroundItem(s.item_id,s.count,s.condition,s.fractional_loss){}
+    constexpr operator LegacyGroundItem() const noexcept {
+        return {item_id,count,condition,fractional_loss};
+    }
+    bool empty() const noexcept{return !item_id || !count;}
 };
-
-static_assert(sizeof(InventorySlot) == 6 && sizeof(GroundItem) == 6,
-              "Fractional durability cannot change the old item layout");
+static_assert(sizeof(LegacyInventorySlot)==6 && sizeof(LegacyGroundItem)==6,
+              "Original item save ABI must remain six bytes");
 struct SatchelSnapshot {
     std::uint16_t item_id{};
     std::uint8_t condition{100};
     std::uint8_t fractional_loss{};
 };
 
-struct InventorySnapshot {
-    std::array<InventorySlot, kMaximumInventorySlotCount> slots{};
+template<class Slot> struct BasicInventorySnapshot {
+    std::array<Slot,kMaximumInventorySlotCount> slots{};
     std::uint16_t capacity{static_cast<std::uint16_t>(kInventorySlotCount)};
     std::uint16_t equipped_backpack{};
     std::uint8_t equipped_backpack_condition{100};
     std::uint8_t equipped_backpack_fractional_loss{};
+    BasicInventorySnapshot() noexcept=default;
+    template<class Other> BasicInventorySnapshot(const BasicInventorySnapshot<Other>& b) noexcept { *this=b; }
+    template<class Other> BasicInventorySnapshot& operator=(const BasicInventorySnapshot<Other>& b) noexcept {
+        for(std::size_t i=0;i<slots.size();++i)slots[i]=static_cast<Slot>(b.slots[i]);
+        capacity=b.capacity;equipped_backpack=b.equipped_backpack;
+        equipped_backpack_condition=b.equipped_backpack_condition;
+        equipped_backpack_fractional_loss=b.equipped_backpack_fractional_loss;return *this;
+    }
 };
+using InventorySnapshot=BasicInventorySnapshot<InventorySlot>;
+using LegacyInventorySnapshot=BasicInventorySnapshot<LegacyInventorySlot>;
 
-static_assert(sizeof(InventorySnapshot) == 198 && sizeof(SatchelSnapshot) == 4,
+static_assert(sizeof(LegacyInventorySnapshot) == 198 && sizeof(SatchelSnapshot) == 4,
               "Equipped bag durability must preserve the native save layout");
 
 // Baseline stack limits ported from the original Check_stack_size event.
@@ -140,12 +170,12 @@ public:
     bool add(std::uint16_t item_id, std::uint16_t amount,
              std::uint16_t max_stack = 0,
              std::uint8_t condition = kUseSourceItemCondition,
-             std::uint8_t fractional_loss = 0) noexcept;
+             std::uint8_t fractional_loss = 0, WeaponItemState weapon = {}) noexcept;
     // Place or merge into one exact slot without silently choosing another.
     bool add_to_slot(std::size_t slot, std::uint16_t item_id,
                      std::uint16_t amount, std::uint16_t max_stack = 0,
                      std::uint8_t condition = kUseSourceItemCondition,
-                     std::uint8_t fractional_loss = 0) noexcept;
+                     std::uint8_t fractional_loss = 0, WeaponItemState weapon = {}) noexcept;
     bool remove(std::size_t slot, std::uint16_t amount) noexcept;
     // Apply source condition loss; an item is destroyed when condition reaches zero.
     bool damage_condition(std::size_t slot, std::uint8_t loss) noexcept;
