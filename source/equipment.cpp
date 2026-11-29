@@ -136,7 +136,7 @@ bool EquipmentSystem::restore(const EquipmentSnapshot& saved) noexcept {
             if (normalized.item_ids[i] == normalized.item_ids[j]) return false;
     }
     state_ = normalized;
-    loaded_ammo_.primary={};
+    loaded_ammo_.primary={}; attachments_[0]={};
     fractions_ = {};
     return true;
 }
@@ -262,15 +262,11 @@ bool EquipmentSystem::equip_from_inventory(
     if (!next_inventory.remove(inventory_slot,1) ||
         !next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()) ||
         (outgoing_id!=0 && !next_inventory.add(outgoing_id,1,0,
-            state_.conditions[slot_index],fractions_.fractional_loss[slot_index])))
+            state_.conditions[slot_index],fractions_.fractional_loss[slot_index],
+            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{})))
         return false;
-    // Native inventory slots have no loaded-round field yet. Return any
-    // loaded rounds to carried inventory atomically when replacing a gun.
-    if(equipment_slot==EquipmentSlot::weapon){
-        const auto loaded=loaded_ammo_.primary;
-        if(loaded.count && !next_inventory.add(loaded.ammo,loaded.count))return false;
-        next_equipment.loaded_ammo_.primary={};
-    }
+    if(equipment_slot==EquipmentSlot::weapon &&
+       !next_equipment.restore_weapon_state(incoming->weapon,false))return false;
     inventory=next_inventory;
     *this=next_equipment;
     return true;
@@ -293,14 +289,11 @@ bool EquipmentSystem::equip_from_ground(
     next_equipment.fractions_.fractional_loss[index] = item.fractional_loss;
     if (!next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()))
         return false;
-    if (slot == EquipmentSlot::weapon) {
-        const auto loaded = loaded_ammo_.primary;
-        if (loaded.count && !next_inventory.add(loaded.ammo, loaded.count)) return false;
-        next_equipment.loaded_ammo_.primary = {};
-    }
+    if(slot==EquipmentSlot::weapon &&
+       !next_equipment.restore_weapon_state(item.weapon,false))return false;
 
     item = equipped(slot) ? GroundItem{equipped(slot), 1, state_.conditions[index],
-                                     fractions_.fractional_loss[index]} : GroundItem{};
+        fractions_.fractional_loss[index],slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}} : GroundItem{};
     inventory = next_inventory;
     *this = next_equipment;
     return true;
@@ -322,7 +315,7 @@ bool EquipmentSystem::damage_condition_hundredths(
         state_.conditions[i]*100u - fraction);
     if (loss_hundredths>=exact) {
         state_.item_ids[i]=0;
-        if(slot==EquipmentSlot::weapon)loaded_ammo_.primary={};
+        if(slot==EquipmentSlot::weapon){loaded_ammo_.primary={};attachments_[0]={};}
         state_.conditions[i]=100;
         fractions_.fractional_loss[i]=0;
     } else {
@@ -425,13 +418,12 @@ bool EquipmentSystem::unequip_to_inventory(
     next_equipment.state_.conditions[slot_index]=100;
     next_equipment.fractions_.fractional_loss[slot_index]=0;
     if (!next_inventory.add_to_slot(inventory_slot,outgoing_id,1,0,
-                                    outgoing_condition,outgoing_fraction) ||
+                                    outgoing_condition,outgoing_fraction,
+            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}) ||
         !next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()) ||
         !next_inventory.slot_enabled(inventory_slot)) return false;
     if(equipment_slot==EquipmentSlot::weapon){
-        const auto loaded=loaded_ammo_.primary;
-        if(loaded.count && !next_inventory.add(loaded.ammo,loaded.count))return false;
-        next_equipment.loaded_ammo_.primary={};
+        next_equipment.loaded_ammo_.primary={};next_equipment.attachments_[0]={};
     }
     inventory=next_inventory;
     *this=next_equipment;
@@ -451,7 +443,7 @@ bool EquipmentSystem::restore_quick_pistol(
             return false;
     }
     quick_pistol_=saved;
-    loaded_ammo_.quick={};
+    loaded_ammo_.quick={};attachments_[1]={};
     return true;
 }
 
@@ -466,13 +458,14 @@ bool EquipmentSystem::equip_quick_pistol_from_inventory(
     const QuickPistolSnapshot next{
         incoming->item_id,incoming->condition,incoming->fractional_loss};
     if(!proposed.remove(index,1))return false;
+    if(!valid_weapon_item_state(incoming->weapon,next.item_id,1,true))return false;
     if(old.item_id && !proposed.add(old.item_id,1,0,
-                                   old.condition,old.fractional_loss))return false;
-    if(loaded_ammo_.quick.count &&
-       !proposed.add(loaded_ammo_.quick.ammo,loaded_ammo_.quick.count))return false;
+                                   old.condition,old.fractional_loss,weapon_state(true)))return false;
+    auto candidate=*this;
+    candidate.quick_pistol_=next;
+    if(!candidate.restore_weapon_state(incoming->weapon,true))return false;
     inventory=proposed;
-    quick_pistol_=next;
-    loaded_ammo_.quick={};
+    *this=candidate;
     return true;
 }
 
@@ -482,12 +475,10 @@ bool EquipmentSystem::unequip_quick_pistol_to_inventory(
     auto proposed=inventory;
     if(!proposed.add_to_slot(index,quick_pistol_.item_id,1,0,
                               quick_pistol_.condition,
-                              quick_pistol_.fractional_loss))return false;
-    if(loaded_ammo_.quick.count &&
-       !proposed.add(loaded_ammo_.quick.ammo,loaded_ammo_.quick.count))return false;
+                              quick_pistol_.fractional_loss,weapon_state(true)))return false;
     inventory=proposed;
     quick_pistol_={};
-    loaded_ammo_.quick={};
+    loaded_ammo_.quick={};attachments_[1]={};
     return true;
 }
 
@@ -498,7 +489,7 @@ bool EquipmentSystem::damage_quick_pistol_hundredths(
         quick_pistol_.condition*100u-quick_pistol_.fractional_loss);
     if(loss>=exact){
         quick_pistol_={};
-        loaded_ammo_.quick={};
+        loaded_ammo_.quick={};attachments_[1]={};
     }else{
         const auto remaining=static_cast<std::uint16_t>(exact-loss);
         quick_pistol_.condition=static_cast<std::uint8_t>((remaining+99u)/100u);
@@ -532,4 +523,45 @@ const SourceReloadRule* EquipmentSystem::reload_from_inventory(
     loaded.count=static_cast<std::uint16_t>(loaded.count+count);
     return rule;
 }
+
+bool EquipmentSystem::restore_weapon_state(const WeaponItemState& s,bool quick) noexcept {
+    const auto id=quick?quick_pistol():equipped(EquipmentSlot::weapon);
+    if(!valid_weapon_item_state(s,id,id?1:0,quick))return false;
+    attachments_[quick?1:0]=s;attachments_[quick?1:0].loaded={};
+    (quick?loaded_ammo_.quick:loaded_ammo_.primary)=s.loaded;
+    return true;
+}
+bool EquipmentSystem::detach_to_inventory(InventorySystem& inventory,
+    std::uint8_t variable,bool quick) noexcept {
+    const auto id=quick?quick_pistol():equipped(EquipmentSlot::weapon);
+    auto s=weapon_state(quick);
+    const auto returned=source_attached_item(id,quick,variable,s.value(variable));
+    if(!returned)return false;
+    auto proposed=inventory;
+    if(!proposed.add(returned,1))return false;
+    if(variable==20 && s.launcher_loaded){
+        const auto grenade=s.grip==1?105:106;
+        if(!proposed.add(grenade,1))return false;
+        s.launcher_loaded=0;
+    }
+    if(!s.set(variable,0) || !restore_weapon_state(s,quick))return false;
+    inventory=proposed;return true;
+}
+bool EquipmentSystem::attach_from_inventory(InventorySystem& inventory,
+    std::size_t slot,bool quick) noexcept {
+    const auto* item=inventory.slot(slot);
+    const auto id=quick?quick_pistol():equipped(EquipmentSlot::weapon);
+    if(!item || item->empty() || !id)return false;
+    const auto* rule=source_attachment_rule(item->item_id,id,quick);
+    if(!rule)return false;
+    auto next_inventory=inventory;
+    auto next=*this;
+    if(!next_inventory.remove(slot,1))return false;
+    if(next.weapon_state(quick).value(rule->variable) &&
+       !next.detach_to_inventory(next_inventory,rule->variable,quick))return false;
+    auto s=next.weapon_state(quick);
+    if(!s.set(rule->variable,rule->value) || !next.restore_weapon_state(s,quick))return false;
+    inventory=next_inventory;*this=next;return true;
+}
+
 } // namespace minidayz::items
