@@ -197,7 +197,7 @@ bool InventorySystem::change_clothing_pockets(ClothingPockets pockets) noexcept 
         if (item.empty() || !clothing_slot_enabled(index) ||
             next.clothing_slot_enabled(index)) continue;
         next.slots_[index]={};
-        if (!next.add(item.item_id,item.count,0,item.condition,item.fractional_loss))
+        if (!next.add(item.item_id,item.count,0,item.condition,item.fractional_loss,item.weapon))
             return false;
     }
     *this=next;
@@ -494,12 +494,13 @@ bool InventorySystem::unequip_satchel_to_slot(std::size_t index) noexcept {
 
 bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
                           std::uint16_t max_stack,
-                          std::uint8_t condition, std::uint8_t fractional_loss) noexcept {
-    if (!valid_item(item_id) || amount == 0) return false;
+                          std::uint8_t condition, std::uint8_t fractional_loss, WeaponItemState weapon) noexcept {
+    if (!valid_item(item_id) || amount == 0 || !valid_stored_weapon_state(weapon,item_id,amount)) return false;
     if (condition == kUseSourceItemCondition)
         condition = source_default_condition(item_id);
     if (condition > 100 || fractional_loss >= 100 ||
         (fractional_loss != 0 && condition == 0)) return false;
+    if (!weapon.empty()) max_stack=1;
     if (max_stack == 0) max_stack = source_max_stack(item_id);
     if (max_stack == 0) return false;
 
@@ -510,7 +511,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
         if (entry.empty()) {
             available += max_stack;
         } else if (entry.item_id == item_id && entry.condition == condition &&
-                   entry.fractional_loss == fractional_loss &&
+                   entry.fractional_loss == fractional_loss && entry.weapon==weapon &&
                    entry.count < max_stack) {
             available += static_cast<std::uint32_t>(max_stack - entry.count);
         }
@@ -522,7 +523,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
         auto& entry = slots_[i];
         if (!slot_accepts(i, item_id)) continue;
         if (entry.item_id != item_id || entry.condition != condition ||
-            entry.fractional_loss != fractional_loss ||
+            entry.fractional_loss != fractional_loss || entry.weapon!=weapon ||
             entry.count >= max_stack) continue;
         const auto room = static_cast<std::uint32_t>(max_stack - entry.count);
         const auto added = remaining < room ? remaining : room;
@@ -534,7 +535,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
         auto& entry = slots_[i];
         if (!slot_accepts(i, item_id) || !entry.empty()) continue;
         const auto added = remaining < max_stack ? remaining : max_stack;
-        entry = {item_id, static_cast<std::uint16_t>(added), condition, fractional_loss};
+        entry = {item_id, static_cast<std::uint16_t>(added), condition, fractional_loss, weapon};
         remaining -= added;
         if (remaining == 0) return true;
     }
@@ -544,23 +545,24 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
 bool InventorySystem::add_to_slot(std::size_t index, std::uint16_t item_id,
                                   std::uint16_t amount,
                                   std::uint16_t max_stack,
-                                  std::uint8_t condition, std::uint8_t fractional_loss) noexcept {
+                                  std::uint8_t condition, std::uint8_t fractional_loss, WeaponItemState weapon) noexcept {
     if (index >= capacity_ || !valid_item(item_id) || amount == 0 ||
-        !slot_accepts(index, item_id))
+        !slot_accepts(index, item_id) || !valid_stored_weapon_state(weapon,item_id,amount))
         return false;
     if (condition == kUseSourceItemCondition)
         condition = source_default_condition(item_id);
     if (condition > 100 || fractional_loss >= 100 ||
         (fractional_loss != 0 && condition == 0)) return false;
+    if (!weapon.empty()) max_stack=1;
     if (max_stack == 0) max_stack = source_max_stack(item_id);
     if (max_stack == 0 || amount > max_stack) return false;
     auto& entry = slots_[index];
     if (entry.empty()) {
-        entry = {item_id, amount, condition, fractional_loss};
+        entry = {item_id, amount, condition, fractional_loss, weapon};
         return true;
     }
     if (entry.item_id != item_id || entry.condition != condition ||
-        entry.fractional_loss != fractional_loss || entry.count > max_stack || amount > max_stack - entry.count)
+        entry.fractional_loss != fractional_loss || entry.weapon!=weapon || entry.count > max_stack || amount > max_stack - entry.count)
         return false;
     entry.count = static_cast<std::uint16_t>(entry.count + amount);
     return true;
@@ -656,7 +658,7 @@ bool InventorySystem::pickup(GroundItem& ground, std::uint16_t max_stack) noexce
     const std::uint8_t condition = ground.condition == kUseSourceItemCondition
         ? source_default_condition(ground.item_id) : ground.condition;
     if (condition > 100 || !add(ground.item_id, ground.count, max_stack, condition,
-                                   ground.fractional_loss))
+                                   ground.fractional_loss,ground.weapon))
         return false;
     ground = {};
     return true;
@@ -681,7 +683,7 @@ bool InventorySystem::drop(std::size_t index, std::uint16_t amount,
                 ? source_default_condition(ground.item_id) : ground.condition;
         if (!valid_item(ground.item_id) || ground.item_id != source.item_id ||
             ground_condition != source.condition ||
-            ground.fractional_loss != source.fractional_loss ||
+            ground.fractional_loss != source.fractional_loss || ground.weapon!=source.weapon ||
             ground_condition > 100 ||
             ground.count > stack_limit ||
             moving > stack_limit - ground.count)
@@ -691,7 +693,7 @@ bool InventorySystem::drop(std::size_t index, std::uint16_t amount,
     }
 
     if (ground.empty()) {
-        ground = {source.item_id, moving, source.condition, source.fractional_loss};
+        ground = {source.item_id, moving, source.condition, source.fractional_loss, source.weapon};
     } else {
         ground.count = static_cast<std::uint16_t>(ground.count + moving);
     }
@@ -715,10 +717,10 @@ bool InventorySystem::move(std::size_t from, std::size_t to,
     if (destination.empty()) {
         if (max_stack == 0) max_stack = source_max_stack(source.item_id);
         if (max_stack == 0 || moving > max_stack) return false;
-        destination = {source.item_id, moving, source.condition, source.fractional_loss};
+        destination = {source.item_id, moving, source.condition, source.fractional_loss, source.weapon};
     } else if (destination.item_id == source.item_id &&
                destination.condition == source.condition &&
-               destination.fractional_loss == source.fractional_loss) {
+               destination.fractional_loss == source.fractional_loss && destination.weapon==source.weapon) {
         if (max_stack == 0) max_stack = source_max_stack(source.item_id);
         if (max_stack == 0 || destination.count > max_stack ||
             moving > max_stack - destination.count)
@@ -823,7 +825,7 @@ bool InventorySystem::restore_with_satchel(
 
     for (std::size_t i = 0; i < kMaximumInventorySlotCount; ++i) {
         const auto& entry = normalized_input.slots[i];
-        if (entry.condition > 100 || entry.fractional_loss >= 100 ||
+        if (entry.condition > 100 || entry.fractional_loss >= 100 || !valid_stored_weapon_state(entry.weapon,entry.item_id,entry.count) ||
             (entry.fractional_loss > 0 && (entry.condition == 0 || entry.empty())))
             return false;
         if (i >= normalized_input.capacity) {
@@ -864,7 +866,7 @@ bool InventorySystem::restore_with_satchel(
                 auto& target = normalized.slots[j];
                 if (target.empty() || target.item_id != displaced.item_id ||
                     target.condition != displaced.condition ||
-                    target.fractional_loss != displaced.fractional_loss ||
+                    target.fractional_loss != displaced.fractional_loss || target.weapon!=displaced.weapon ||
                     target.count >= limit)
                     continue;
                 const std::uint16_t amount = std::min<std::uint16_t>(
