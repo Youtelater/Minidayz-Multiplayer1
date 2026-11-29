@@ -15,15 +15,24 @@ constexpr int kKeyHeight = 28;
 constexpr int kKeyLeft = 16;
 constexpr int kKeyTop = 82;
 
+bool is_item_record(std::uint16_t id) noexcept {
+    // These catalog IDs are menu actions: Build Mode and Experience Shop.
+    return id != 66 && id != 67;
+}
+
+const char* item_name(std::uint16_t id) noexcept {
+    return is_item_record(id) ? items::source_item_name(id) : nullptr;
+}
+
 std::uint16_t adjacent_item(std::uint16_t id, bool forward) noexcept {
     if (forward) {
         for (const auto& item : items::kItemDefinitions) {
-            if (item.id > id && item.name[0] != '\0') return item.id;
+            if (item.id > id && item.name[0] != '\0' && is_item_record(item.id)) return item.id;
         }
     } else {
         for (std::size_t i = items::kItemDefinitionCount; i > 0; --i) {
             const auto& item = items::kItemDefinitions[i - 1];
-            if (item.id < id && item.name[0] != '\0') return item.id;
+            if (item.id < id && item.name[0] != '\0' && is_item_record(item.id)) return item.id;
         }
     }
     return id;
@@ -84,7 +93,7 @@ bool ItemTestConsole::update(const InputState& input, items::GroundLootSystem& g
     }
 
     if ((input.pressed & KEY_A) || in(171, 112, 132, 35)) {
-        if (!items::source_item_name(item_id_))
+        if (!item_name(item_id_))
             feedback_ = "Enter a valid item ID.";
         else if (!quantity_ || quantity_ > items::source_max_stack(item_id_))
             feedback_ = "Use a quantity within the stack range.";
@@ -111,7 +120,7 @@ void ItemTestConsole::render(Renderer& renderer) const noexcept {
     button(16, 34, 140, 23, text, !editing_quantity_);
     std::snprintf(text, sizeof(text), "Quantity  %u", static_cast<unsigned>(quantity_));
     button(171, 34, 132, 23, text, editing_quantity_);
-    const char* name = items::source_item_name(item_id_);
+    const char* name = item_name(item_id_);
     renderer.draw_text(name ? name : "Enter an item ID or browse with Left / Right", 16, 61, 0.37f);
     if (name) {
         std::snprintf(text, sizeof(text), "Stack range  1-%u",
