@@ -133,7 +133,7 @@ bool GroundLootSystem::restore(const GroundLootSnapshot& saved) noexcept {
             !std::isfinite(entry.y)) return false;
     }
     for (std::size_t i = saved.count; i < saved.entries.size(); ++i)
-        if (!saved.entries[i].item.empty()) return false;
+        if (!saved.entries[i].item.empty() || !saved.entries[i].item.weapon.empty()) return false;
     entries_ = saved.entries;
     count_ = saved.count;
     return true;
