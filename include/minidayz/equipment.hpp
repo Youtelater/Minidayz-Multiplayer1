@@ -87,6 +87,12 @@ public:
         return quick?loaded_ammo_.quick:loaded_ammo_.primary;
     }
     bool restore_loaded_ammo(const LoadedAmmoSnapshot& saved) noexcept;
+    WeaponItemState weapon_state(bool quick) const noexcept {
+        auto s=attachments_[quick?1:0];s.loaded=loaded_ammo(quick);return s;
+    }
+    bool restore_weapon_state(const WeaponItemState& state,bool quick) noexcept;
+    bool attach_from_inventory(InventorySystem& inventory,std::size_t slot,bool quick) noexcept;
+    bool detach_to_inventory(InventorySystem& inventory,std::uint8_t variable,bool quick) noexcept;
     const SourceReloadRule* reload_from_inventory(InventorySystem& inventory,
         std::size_t slot,bool quick) noexcept;
     // mp_kit.js defines the allowed pistol item IDs; these transfers
@@ -123,13 +129,14 @@ public:
     bool unequip_to_inventory(InventorySystem& inventory,
                               EquipmentSlot equipment_slot,
                               std::size_t inventory_slot) noexcept;
-    void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; loaded_ammo_={}; }
+    void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; loaded_ammo_={}; attachments_={}; }
 
 private:
     EquipmentSnapshot state_{};
     EquipmentFractionSnapshot fractions_{};
     QuickPistolSnapshot quick_pistol_{};
     LoadedAmmoSnapshot loaded_ammo_{};
+    std::array<WeaponItemState,2> attachments_{};
 };
 
 } // namespace minidayz::items
