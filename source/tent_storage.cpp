@@ -7,7 +7,7 @@ namespace minidayz::items {
 namespace {
 bool valid_stack(const InventorySlot& item) noexcept {
     return item.item_id != 0 && item.count != 0 &&
-           source_item_exists(item.item_id) && item.condition <= 100 &&
+           source_item_exists(item.item_id) && valid_stored_weapon_state(item.weapon,item.item_id,item.count) && item.condition <= 100 &&
            item.fractional_loss < 100 &&
            (item.fractional_loss == 0 || item.condition != 0) &&
            item.count <= source_max_stack(item.item_id);
@@ -87,7 +87,7 @@ bool TentStorageSystem::store_from_inventory(InventorySystem& inventory,
     for (auto& stored : updated) {
         if (stored.item_id != moving.item_id ||
             stored.condition != moving.condition ||
-            stored.fractional_loss != moving.fractional_loss ||
+            stored.fractional_loss != moving.fractional_loss || stored.weapon!=moving.weapon ||
             stored.count >= limit)
             continue;
         const auto room = static_cast<std::uint32_t>(limit - stored.count);
@@ -100,7 +100,7 @@ bool TentStorageSystem::store_from_inventory(InventorySystem& inventory,
         if (!remaining) break;
         if (!stored.empty()) continue;
         const auto amount = remaining < limit ? remaining : limit;
-        stored = {moving.item_id, static_cast<std::uint16_t>(amount), moving.condition, moving.fractional_loss};
+        stored = {moving.item_id, static_cast<std::uint16_t>(amount), moving.condition, moving.fractional_loss,moving.weapon};
         remaining -= amount;
     }
     if (remaining || !inventory.remove(inventory_slot, moving.count)) return false;
@@ -116,7 +116,7 @@ bool TentStorageSystem::take_to_inventory(InventorySystem& inventory,
     auto& item = tents_[tent_index].items[tent_slot];
     if (!valid_stack(item) ||
         !inventory.add(item.item_id, item.count, 0, item.condition,
-                       item.fractional_loss)) return false;
+                       item.fractional_loss,item.weapon)) return false;
     item = {};
     return true;
 }
