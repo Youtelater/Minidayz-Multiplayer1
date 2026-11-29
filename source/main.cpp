@@ -13,6 +13,7 @@
 #include "minidayz/source_door_auto.hpp"
 #include "minidayz/source_door_solid.hpp"
 #include "minidayz/source_building_polygon_collision.hpp"
+#include "minidayz/source_loot_reach.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/source_furniture_interaction.hpp"
 #include "minidayz/source_interior_container.hpp"
@@ -944,7 +945,7 @@ public:
         }
         if (!nearby_open_ && (input.pressed & KEY_R) &&
             ground_loot_.equip_or_pickup_nearest(
-                inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius))
+                inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius, ground_loot_access()))
             stage2_audio_.play_item_pickup();
         auto movement=read_player_movement(input);
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
@@ -3691,19 +3692,29 @@ private:
         }
         return -1;
     }
-    // Original checkpile event UID 253517814133609 checks distance <=20.
-    static constexpr float kNearbyLootRadius=20.0f;
+    static constexpr float kNearbyLootRadius=minidayz::items::kSourceLootReach;
+    minidayz::items::GroundLootAccess ground_loot_access() const noexcept {
+        return {this, [](const void* context,
+                        const minidayz::items::GroundLootEntry& loot) noexcept {
+            const auto* scene=static_cast<const WorldPreviewScene*>(context);
+            const auto& player=scene->player_.state();
+            return minidayz::items::source_loot_path_is_clear(
+                player.x,player.y,loot.x,loot.y,[scene](float x,float y) noexcept {
+                    return blocked_at(scene,x,y,nullptr);
+                });
+        }};
+    }
     struct NearbyLootPage {
         std::array<std::size_t,minidayz::items::ui::kLiveNearbyRows> indices{};
         std::size_t total{},rows{};
     };
     NearbyLootPage nearby_loot_page(std::size_t page_index) const noexcept {
         NearbyLootPage page{};
-        const auto& p=player_.state();
+        const auto access=ground_loot_access();
         const auto skip=page_index*page.indices.size();
         for(std::size_t i=0;i<ground_loot_.count();++i){
             const auto* e=ground_loot_.entry(i);
-            if(!e || std::hypot(e->x-p.x,e->y-p.y)>kNearbyLootRadius)continue;
+            if(!e || !access.allows(*e))continue;
             if(page.total++>=skip && page.rows<page.indices.size())
                 page.indices[page.rows++]=i;
         }
@@ -3729,7 +3740,7 @@ private:
             if(!live_nearby_row(static_cast<int>(row)).contains(x,y))continue;
             const auto& p=player_.state();
             nearby_pickup_failed_=!ground_loot_.equip_or_pickup_at(
-                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius);
+                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius,ground_loot_access());
             if(!nearby_pickup_failed_)stage2_audio_.play_item_pickup();
             return true;
         }
@@ -5163,7 +5174,7 @@ private:
         return blocked_at(context,x,y,nullptr);
     }
 
-    static bool blocked_at(void* context,float x,float y,std::size_t* trunk) noexcept {
+    static bool blocked_at(const void* context,float x,float y,std::size_t* trunk) noexcept {
         const auto* scene = static_cast<const WorldPreviewScene*>(context);
         if (!scene || !std::isfinite(x) || !std::isfinite(y) ||
             x < 0.0f || y < 0.0f ||

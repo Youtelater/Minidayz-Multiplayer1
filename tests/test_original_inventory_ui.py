@@ -41,7 +41,13 @@ assert "visible_inventory_index(local,inventory_page_)" in src
 assert "visible_inventory_cell(local)" in src
 assert "render_live_nearby(renderer);" in src
 assert "nearby_open_=true" not in src
-assert "kNearbyLootRadius=20.0f" in src
+reach = (R/"include/minidayz/source_loot_reach.hpp").read_text()
+assert "kSourceLootReach = 20.0f" in reach
+assert "kNearbyLootRadius=minidayz::items::kSourceLootReach" in src
+assert "kNearbyLootRadius, ground_loot_access()" in src
+assert "kNearbyLootRadius,ground_loot_access()" in src
+assert "if(!e || !access.allows(*e))continue;" in src
+assert "return blocked_at(scene,x,y,nullptr);" in src
 assert "bind_source_storage(" in src
 assert "original_gui_icon(item_id)" in src
 assert "source_backpack_capacity(inventory_.equipped_backpack())" in src

@@ -1537,3 +1537,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Restored the Y-button map using original Sprite519 frames from `generate_minimap` (6302523114231127) and the Sprite631 player marker. The 3DS fits the source tile grid proportionally and offers Y, B, or touch to close. The custom colored roads and markers have been removed. Discovery, drag scrolling, and legend behavior still need separate checks.
 - Restored the existing 59×24 clock artwork (Sprite196, `gui_time_bg-sheet0.png`) associated with the source Timer text Sprite287. The 3DS positions the artwork and existing live clock in the top-right HUD, with a text fallback if the sprite is unavailable.
+
+### Step 4B — ground loot reach across walls
+
+- The original `checkpile` distance limit remains 20 world units. The live 3DS pickup path also probes the line to the item against the existing movement collision masks, including solid house foundations and closed doors. Blocked loot is filtered from the nearby list, and R selects the nearest reachable item. Touch pickup rechecks access before equipment or inventory changes.
+- Added a pickup regression using a source tent foundation mask: a closer item across the wall stays in place, a reachable item can still be picked up, and the open entrance permits pickup.

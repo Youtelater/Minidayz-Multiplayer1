@@ -6,16 +6,16 @@ namespace minidayz::items {
 
 bool GroundLootSystem::equip_or_pickup_nearest(
     InventorySystem& inventory, EquipmentSystem& equipment,
-    float x, float y, float radius) noexcept {
-    const auto* item = nearest(x, y, radius);
+    float x, float y, float radius, GroundLootAccess access) noexcept {
+    const auto* item = nearest(x, y, radius, access);
     return item && equip_or_pickup_at(inventory, equipment,
-        static_cast<std::size_t>(item - entries_.data()), x, y, radius);
+        static_cast<std::size_t>(item - entries_.data()), x, y, radius, access);
 }
 
 bool GroundLootSystem::equip_or_pickup_at(
     InventorySystem& inventory, EquipmentSystem& equipment,
-    std::size_t index, float x, float y, float radius) noexcept {
-    if (!reachable(index, x, y, radius)) return false;
+    std::size_t index, float x, float y, float radius, GroundLootAccess access) noexcept {
+    if (!reachable(index, x, y, radius) || !access.allows(entries_[index])) return false;
     auto item = entries_[index].item;
     EquipmentSlot slot{};
     bool picked;

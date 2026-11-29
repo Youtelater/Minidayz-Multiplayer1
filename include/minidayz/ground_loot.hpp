@@ -20,6 +20,16 @@ struct GroundLootEntry {
     float y{};
 };
 
+// Optional live-world access check. Plain inventory callers have no walls.
+struct GroundLootAccess {
+    const void* context{};
+    bool (*can_reach)(const void*, const GroundLootEntry&) noexcept {};
+
+    bool allows(const GroundLootEntry& entry) const noexcept {
+        return !can_reach || can_reach(context, entry);
+    }
+};
+
 struct GroundLootSnapshot {
     std::array<GroundLootEntry, kMaximumGroundLootItems> entries{};
     std::uint16_t count{};
@@ -47,12 +57,14 @@ public:
                         float radius) noexcept;
 
     bool equip_or_pickup_at(InventorySystem& inventory, EquipmentSystem& equipment,
-                            std::size_t index, float x, float y, float radius) noexcept;
+                            std::size_t index, float x, float y, float radius,
+                            GroundLootAccess access = {}) noexcept;
     bool equip_or_pickup_nearest(InventorySystem& inventory, EquipmentSystem& equipment,
-                                 float x, float y, float radius) noexcept;
+                                 float x, float y, float radius,
+                                 GroundLootAccess access = {}) noexcept;
 
-    const GroundLootEntry* nearest(float x, float y,
-                                   float radius) const noexcept;
+    const GroundLootEntry* nearest(float x, float y, float radius,
+                                   GroundLootAccess access = {}) const noexcept;
     const GroundLootEntry* entry(std::size_t index) const noexcept;
     std::size_t count() const noexcept { return count_; }
 

@@ -61,7 +61,7 @@ bool GroundLootSystem::drop_from_inventory(
 }
 
 const GroundLootEntry* GroundLootSystem::nearest(
-    float x, float y, float radius) const noexcept {
+    float x, float y, float radius, GroundLootAccess access) const noexcept {
     if (!std::isfinite(x) || !std::isfinite(y) ||
         !std::isfinite(radius) || radius < 0.0f) return nullptr;
     const float radius_squared = radius * radius;
@@ -71,7 +71,7 @@ const GroundLootEntry* GroundLootSystem::nearest(
         const float dx = entries_[i].x - x;
         const float dy = entries_[i].y - y;
         const float distance_squared = dx * dx + dy * dy;
-        if (distance_squared <= best_squared) {
+        if (distance_squared <= best_squared && access.allows(entries_[i])) {
             best_squared = distance_squared;
             best = &entries_[i];
         }
