@@ -16,6 +16,7 @@ int main() {
     OriginalTimedLootMarker marker{1200.2f, 80.7f, 15, false};
     OriginalTimedLootContext context{0, 0, true, false, false, 0};
     GroundLootSystem ground;
+    std::mt19937 spawn_rng(1234);
     assert(!source_timed_loot_respawn(ground, marker, context, UINT32_MAX, 0));
     for (int i = 0; i < 1479; ++i) assert(!timer.advance(1.0f));
     assert(timer.advance(1.0f));
@@ -24,13 +25,13 @@ int main() {
                                     context, UINT32_MAX, 0));
     assert(!source_timed_loot_respawn(ground, marker, context, 0, 0));
     assert(ground.count() == 0);
-    assert(source_timed_loot_respawn(ground, marker, context, UINT32_MAX, 0));
+    assert(source_timed_loot_respawn(ground, marker, context, UINT32_MAX, 0,&spawn_rng));
     assert(ground.count() == 1);
     assert(ground.entry(0)->x == 1200.0f && ground.entry(0)->y == 81.0f);
     assert(ground.entry(0)->item.item_id ==
            kOriginalTimedLootChoices[kOriginalTimedLootPools[0].first]);
     context.seed_pubg = 1;
-    assert(source_timed_loot_respawn(ground, marker, context, 0, UINT32_MAX));
+    assert(source_timed_loot_respawn(ground, marker, context, 0, UINT32_MAX,&spawn_rng));
     const auto& pool = kOriginalTimedLootPools[1];
     assert(ground.entry(1)->item.item_id ==
         kOriginalTimedLootChoices[pool.first + pool.count - 1]);

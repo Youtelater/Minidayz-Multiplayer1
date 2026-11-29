@@ -1,5 +1,5 @@
 #pragma once
-#include "minidayz/source_spawn_condition.hpp"
+#include "minidayz/source_spawn_item.hpp"
 #include "minidayz/world.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/ground_loot.hpp"
@@ -73,7 +73,7 @@ inline std::uint16_t original_car_trunk_item(
 inline OriginalCarSearchResult source_search_original_car_trunk(
     WorldSystem& world,std::size_t index,GroundLootSystem& ground,
     std::uint8_t trunk_bonus,std::uint8_t perk_trunkster_level,
-    std::mt19937& rng) noexcept {
+    std::mt19937& rng,std::uint8_t farmer_level=0) noexcept {
     const auto* car=world.placement(index);
     if(!car || car->object!=241 || !car->runtime_uid ||
        car->source_variable_0!=0 || perk_trunkster_level>2 ||
@@ -109,13 +109,13 @@ inline OriginalCarSearchResult source_search_original_car_trunk(
         const auto chosen=original_car_trunk_item(*pool,rng());
         if(!chosen || !source_item_exists(chosen))
             return OriginalCarSearchResult::invalid;
-        items[count++]={chosen,1,source_new_loot_condition(chosen,rng)};
+        items[count++]=source_new_loot_item(chosen,rng,farmer_level);
         if(perk_trunkster_level==2 &&
            original_car_trunk_extra_chance(rng())) {
             const auto bonus_item=original_car_trunk_item(*pool,rng());
             if(!bonus_item || !source_item_exists(bonus_item))
                 return OriginalCarSearchResult::invalid;
-            items[count++]={bonus_item,1,source_new_loot_condition(bonus_item,rng)};
+            items[count++]=source_new_loot_item(bonus_item,rng,farmer_level);
         }
     }
     if(ground.count()+count>kMaximumGroundLootItems)

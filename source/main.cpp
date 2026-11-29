@@ -505,7 +505,7 @@ public:
                     }
                     if(!generating.source_active_location_events()){
                         const auto result=minidayz::items::source_spawn_initial_building_loot(
-                            generating,*generated_initial_loot,generating.source_random());
+                            generating,*generated_initial_loot,generating.source_random(),perks_.level(minidayz::items::SourcePerk::farmer));
                         if(!result.complete()){
                             fail_world_generation(traveling);
                             return;
@@ -520,7 +520,7 @@ public:
                     }
                     if(generating.source_active_location_events() &&
                        (!generating.start_source_location_reload({survivor.x,survivor.y}) ||
-                        !generating.execute_source_location_creation(*generated_initial_loot))){
+                        !generating.execute_source_location_creation(*generated_initial_loot,perks_.level(minidayz::items::SourcePerk::farmer)))){
                         fail_world_generation(traveling);
                         return;
                     }
@@ -591,7 +591,7 @@ public:
                 if(!(new_game_generation_ || traveling) || !world_.source_active_location_events()){
                     (void)world_.start_source_location_reload({player_.state().x,player_.state().y});
                     if(world_.source_active_location_events()){
-                        source_location_creation_retry_=!world_.execute_source_location_creation(ground_loot_);
+                        source_location_creation_retry_=!world_.execute_source_location_creation(ground_loot_,perks_.level(minidayz::items::SourcePerk::farmer));
                         source_location_creation_retry_count_=ground_loot_.count();
                     }
                 }
@@ -1491,6 +1491,7 @@ public:
             context.on_bridge = false; // Map preview cannot enter Bridge layout.
             context.check_loot_timer_fired = true;
             context.seed_pubg = 0; // Original normal single-player source branch.
+            context.farmer_level=perks_.level(minidayz::items::SourcePerk::farmer);
             for (std::size_t i = 0; i < world_.placement_count(); ++i) {
                 const auto* placement = world_.placement(i);
                 if (!placement || placement->object != 218 ||
@@ -1610,7 +1611,7 @@ public:
         if(world_.source_active_location_events() &&
            (locations_changed || (source_location_creation_retry_ &&
              ground_loot_.count()<source_location_creation_retry_count_))){
-            source_location_creation_retry_=!world_.execute_source_location_creation(ground_loot_);
+            source_location_creation_retry_=!world_.execute_source_location_creation(ground_loot_,perks_.level(minidayz::items::SourcePerk::farmer));
             source_location_creation_retry_count_=ground_loot_.count();
         }
         // Re-evaluate after movement for source-frame-1 closing transitions
@@ -4362,7 +4363,7 @@ private:
         const auto outcome=minidayz::items::source_search_original_car_trunk(
             world_,nearest,ground_loot_,perks_.source_trunk_bonus(),
             perks_.level(minidayz::items::SourcePerk::trunkster),
-            world_.source_random());
+            world_.source_random(),perks_.level(minidayz::items::SourcePerk::farmer));
         using Result=minidayz::items::OriginalCarSearchResult;
         if(outcome==Result::invalid)return false;
         if(outcome==Result::capacity_failure){
@@ -4872,7 +4873,7 @@ private:
             // can be created. Unsupported source categories remain closed.
             const auto category=box->source_variable_0;
             if(minidayz::items::source_open_simple_box(
-                world_,idx,player_pos,ground_loot_,world_.source_random()) &&
+                world_,idx,player_pos,ground_loot_,world_.source_random(),perks_.level(minidayz::items::SourcePerk::farmer)) &&
                 minidayz::items::source_box_requests_run_save(category)){
                 // Source Save_run_progress (398740622982942) requires
                 // levelchanging=0, saveandexit=0, sav_checked!=-2.

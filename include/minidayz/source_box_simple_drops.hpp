@@ -1,5 +1,5 @@
 #pragma once
-#include "minidayz/source_spawn_condition.hpp"
+#include "minidayz/source_spawn_item.hpp"
 #include "minidayz/generated/source_box_simple_drops.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_roof_interaction.hpp"
@@ -16,15 +16,15 @@ namespace minidayz::items {
 // Original unlock variables initialize to zero; these branches use that state
 // until achievement unlock state is connected. No synthetic random item pool.
 inline bool source_box_default_nested_drops(std::uint64_t category,
-    std::mt19937& random,GroundLootSystem& ground,float x,float y) noexcept {
+    std::mt19937& random,GroundLootSystem& ground,float x,float y,
+    std::uint8_t farmer_level=0) noexcept {
     const auto pick=[&](const auto& a) noexcept {
         return a[source_initial_loot_choice_index(random(),sizeof(a)/sizeof(a[0]))];
     };
     const auto drop=[&](std::uint16_t item,int dx,int dy) noexcept {
         const auto id=source_initial_item_after_default_unlocks(item);
         if(!id || !source_item_exists(id))return false;
-        const auto charge=source_new_loot_condition(id,random);
-        return ground.add({id,1,charge},x+dx,y+dy);
+        return ground.add(source_new_loot_item(id,random,farmer_level),x+dx,y+dy);
     };
     switch(category){
     case 51: { // 655155288571769
@@ -727,7 +727,8 @@ inline bool source_box_special_equipment(int category,std::mt19937& rng,
 // when its branch is not yet supported or cannot fit in ground storage.
 // The actual box is selected by the original Player181 collision mask.
 inline bool source_open_simple_box(WorldSystem& world,std::size_t index,
-    WorldPoint actor,GroundLootSystem& ground,std::mt19937& rng) noexcept {
+    WorldPoint actor,GroundLootSystem& ground,std::mt19937& rng,
+    std::uint8_t farmer_level=0) noexcept {
     const auto* box=world.placement(index);
     if(!box || !world.source_placement_active(*box) ||
        !world_source::source_bunker_lootbox_closed(*box) ||
@@ -750,7 +751,7 @@ inline bool source_open_simple_box(WorldSystem& world,std::size_t index,
     auto random=std::unique_ptr<std::mt19937>(new(std::nothrow) std::mt19937(rng));
     if(!next || !random)return false;
     if(nested && !source_box_default_nested_drops(box->source_variable_0,
-        *random,*next,box->x,box->y))return false;
+        *random,*next,box->x,box->y,farmer_level))return false;
     if(direct && !source_box_direct_quantity_drops(box->source_variable_0,
         *next,box->x,box->y))return false;
     if(special && !source_box_456789_drops(*random,*next,box->x,box->y))return false;
@@ -766,8 +767,7 @@ inline bool source_open_simple_box(WorldSystem& world,std::size_t index,
         const auto requested=kSourceBoxChoices[drop.first+pick];
         const auto id=source_initial_item_after_default_unlocks(requested);
         if(!id || !source_item_exists(id))return false;
-        const auto charge=source_new_loot_condition(id,(*random));
-        if(!next->add({id,1,charge},
+        if(!next->add(source_new_loot_item(id,*random,farmer_level),
                       box->x+drop.dx,box->y+drop.dy))return false;
     }
     if(!world.open_source_bunker_lootbox(index))return false;

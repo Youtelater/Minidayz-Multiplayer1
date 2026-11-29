@@ -1,5 +1,5 @@
 #include "minidayz/item_use.hpp"
-#include "minidayz/source_spawn_condition.hpp"
+#include "minidayz/source_spawn_item.hpp"
 #include "minidayz/source_combat_aim.hpp"
 #include <cmath>
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
@@ -10,6 +10,39 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    // Exact c2runtime round(random()) and ceil(random()) endpoints.
+    static_assert(source_spawn_round(0,15,25)==15);
+    static_assert(source_spawn_round(0xffffffffu,15,25)==25);
+    static_assert(source_spawn_round(0x80000000u,15,25)==20);
+    static_assert(source_spawn_ceil(0x80000000u,7)==4);
+    static_assert(source_spawn_value(*source_spawn_value_rule(11),0x80000000u,2)==30);
+    static_assert(source_spawn_value(*source_spawn_value_rule(11),0x80000000u,1)==20);
+    {
+        struct SequenceRandom {
+            std::uint32_t draws[5]{};
+            unsigned index{};
+            std::uint32_t operator()() noexcept {assert(index<5);return draws[index++];}
+        };
+        SequenceRandom ammo{{0x80000000u}};
+        auto stack=source_new_loot_item(11,ammo,2);
+        assert(stack.item_id==11 && stack.count==30 && ammo.index==1);
+        SequenceRandom battery{{0x80000000u}};
+        auto charged=source_new_loot_item(22,battery);
+        assert(charged.count==1 && charged.condition==55 && battery.index==1);
+        SequenceRandom firearm{{0x80000000u,0u,0x80000000u}};
+        auto gun=source_new_loot_item(151,firearm);
+        assert(gun.condition==50 && gun.weapon.loaded.count==8 &&
+               gun.weapon.loaded.ammo==12 && firearm.index==3);
+        assert(valid_stored_weapon_state(gun.weapon,gun.item_id,gun.count));
+        SequenceRandom bow{{0xffffffffu,0u}};
+        auto crossbow=source_new_loot_item(164,bow);
+        assert(crossbow.condition==25 && crossbow.weapon.loaded.ammo==52 &&
+               crossbow.weapon.loaded.count==1 && bow.index==2);
+        SequenceRandom farmer{{0u,0xffffffffu,0x80000000u}};
+        auto bonus=source_new_loot_item(152,farmer,1);
+        assert(bonus.weapon.loaded.count==4 && farmer.index==3);
+    }
+
     // Source Spawn_drop default condition pools, including duplicate weights.
     static_assert(source_initial_container_charge(53,0u)==0);
     static_assert(source_initial_container_charge(53,0x40000000u)==25);

@@ -2,7 +2,7 @@
 #include "minidayz/generated/original_timed_loot.hpp"
 #include "minidayz/generated/original_initial_building_loot.hpp"
 #include "minidayz/ground_loot.hpp"
-#include "minidayz/source_spawn_condition.hpp"
+#include "minidayz/source_spawn_item.hpp"
 #include <random>
 #include <cmath>
 #include <cstddef>
@@ -26,6 +26,7 @@ struct OriginalTimedLootContext {
     bool on_bridge{};
     bool check_loot_timer_fired{};
     std::uint8_t seed_pubg{}; // exact original source variable, 0 or 1
+    std::uint8_t farmer_level{};
 };
 
 // Use one random draw for the original source eligibility choose(...) and
@@ -63,9 +64,10 @@ inline bool source_timed_loot_respawn(
         const auto id = kOriginalTimedLootChoices[source.first + choice];
         if (id == kSourceUnspawnableItem) return false;
         // Construct round() of marker X/Y (Math.round behavior).
-        if(source_spawn_condition_needs_rng(id) && !spawn_rng)return false;
-        const auto charge=(spawn_rng ? source_new_loot_condition(id,*spawn_rng) : source_spawn_condition(id,0u));
-        return ground.add({id, 1, charge},
+        if(source_new_loot_needs_rng(id) && !spawn_rng)return false;
+        std::mt19937 fixed_rng(0); // only used for source rows with no random action
+        auto& random=spawn_rng?*spawn_rng:fixed_rng;
+        return ground.add(source_new_loot_item(id,random,context.farmer_level),
                           std::floor(marker.x + 0.5f),
                           std::floor(marker.y + 0.5f));
     }

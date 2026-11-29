@@ -3091,7 +3091,8 @@ void WorldSystem::replay_source_location_transitions(
     for(std::size_t i=0;i<source_active_locations_.size();++i)
         if(source_active_locations_[i])source_previously_loaded_locations_[i]=1;
 }
-bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& ground) noexcept {
+bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& ground,
+    std::uint8_t farmer_level) noexcept {
     if(!source_active_location_events_)return true;
     if(!source_reload_started_ || !generation_complete())return false;
     // Root normal-mode Trigger_spawn 723893136813997 destroys its marker.
@@ -3109,7 +3110,7 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
                 if(!item || !items::source_item_exists(item))continue;
                 const float x=p.x+(point->x-point->origin_x)*p.width;
                 const float y=p.y+(point->y-point->origin_y)*p.height;
-                if(!ground.add({item,1,items::kUseSourceItemCondition},x,y))return false;
+                if(!ground.add(items::source_new_loot_item(item,rng_,farmer_level),x,y))return false;
             }
             for(auto& other:placements_)
                 if(other.source_secret_house_drop)other.source_initial_loot_consumed=true;
@@ -3118,7 +3119,7 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
         if(p.object!=218 || !p.source_initial_loot_trigger ||
            !bounds_.contains({p.x,p.y}))return true;
         const auto before=rng_;
-        const auto result=items::source_spawn_initial_loot_for_marker(ground,p,rng_);
+        const auto result=items::source_spawn_initial_loot_for_marker(ground,p,rng_,farmer_level);
         if(result==items::InitialBuildingLootResult::capacity_failure){
             rng_=before;
             return false;

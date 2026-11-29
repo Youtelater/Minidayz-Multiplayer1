@@ -345,7 +345,8 @@ public:
     bool source_pond_overlaps(float x,float y,float half_extent) const noexcept;
     bool start_source_location_reload(WorldPoint player) noexcept;
     bool update_source_location_reload(WorldPoint actor,float seconds) noexcept;
-    bool execute_source_location_creation(items::GroundLootSystem& ground) noexcept;
+    bool execute_source_location_creation(items::GroundLootSystem& ground,
+        std::uint8_t farmer_level=0) noexcept;
     bool source_active_location_events() const noexcept {return source_active_location_events_;}
     bool source_location_active(std::size_t marker_index) const noexcept {
         return !source_reload_started_ || (marker_index<map_markers_.size() &&
