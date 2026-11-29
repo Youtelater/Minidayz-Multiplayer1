@@ -1,4 +1,7 @@
 #include "minidayz/engine.hpp"
+#ifdef MINIDAYZ_ITEM_TEST
+#include "item_test_console.hpp"
+#endif
 #include "minidayz/source_special_terrain.hpp"
 #include "minidayz/boot_menu.hpp"
 #include "minidayz/menu_preferences.hpp"
@@ -822,6 +825,13 @@ public:
             }
             return;
         }
+#ifdef MINIDAYZ_ITEM_TEST
+        if (!paused_ && !bridge_crossing_.active() && item_test_console_.update(
+                input, ground_loot_, player_.state().x, player_.state().y)) {
+            touch_down_ = input.touching;
+            return;
+        }
+#endif
         // START is a physical 3DS pause control. Keep survival, AI,
         // crafting timers and autosave time frozen while the menu is up.
         if (input.pressed & KEY_START) paused_ = !paused_;
@@ -1809,6 +1819,12 @@ public:
     }
 
     void render_bottom(minidayz::Renderer& renderer) noexcept override {
+#ifdef MINIDAYZ_ITEM_TEST
+        if (item_test_console_.is_open()) {
+            item_test_console_.render(renderer);
+            return;
+        }
+#endif
         if (loading_world_) {
             renderer.draw_solid_rect(0.0f, 0.0f, 320.0f, 240.0f,
                                      C2D_Color32(20, 25, 23, 255),0.01f);
@@ -5468,6 +5484,9 @@ private:
     minidayz::items::InventorySystem inventory_{};
     minidayz::items::EquipmentSystem equipment_{};
     minidayz::items::GroundLootSystem ground_loot_{};
+#ifdef MINIDAYZ_ITEM_TEST
+    minidayz::ItemTestConsole item_test_console_{};
+#endif
     minidayz::items::TentStorageSystem tents_{};
     minidayz::items::StashStorageSystem stashes_{};
     minidayz::items::SourceDayNightClock day_night_{};

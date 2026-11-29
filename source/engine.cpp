@@ -943,7 +943,12 @@ void Engine::poll_input() noexcept {
  hidCircleRead(&cp); if(touching) hidTouchRead(&tp);
  input_.held=held; input_.pressed=held&~previous_held_; input_.released=previous_held_&~held;
  input_.circle=cp; input_.touch=tp; input_.touching=touching; previous_held_=held;
- if(input_.pressed & KEY_SELECT) performance_overlay_=!performance_overlay_;
+#ifdef MINIDAYZ_ITEM_TEST
+ if((input_.held & KEY_L) && (input_.pressed & KEY_SELECT))
+#else
+ if(input_.pressed & KEY_SELECT)
+#endif
+  performance_overlay_=!performance_overlay_;
 }
 void Engine::update(float dt) noexcept {
  // Track measured elapsed time during slower 3DS frames instead of

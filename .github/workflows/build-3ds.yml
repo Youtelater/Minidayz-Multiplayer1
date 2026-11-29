@@ -582,6 +582,26 @@ jobs:
             *.elf
           if-no-files-found: error
 
+      - name: Compile 3DS item test build
+        id: compile_item_test
+        if: ${{ !cancelled() && steps.compile_3ds.outcome == 'success' }}
+        shell: bash
+        run: |
+          export DEVKITPRO=/opt/devkitpro
+          export DEVKITARM=/opt/devkitpro/devkitARM
+          export PATH="$DEVKITARM/bin:$DEVKITPRO/tools/bin:$PATH"
+          source /etc/profile
+          make -o stage1-assets ITEM_TEST=1 minidayz-3ds-item-test.3dsx
+          test -s minidayz-3ds-item-test.3dsx
+
+      - name: Upload 3DS item test build
+        if: ${{ !cancelled() && steps.compile_item_test.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3DS-Item-Test
+          path: minidayz-3ds-item-test.3dsx
+          if-no-files-found: error
+
       - name: Upload generated NPC runtime source for audit
         uses: actions/upload-artifact@v4
         with:

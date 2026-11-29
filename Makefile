@@ -12,6 +12,9 @@ TOPDIR ?= $(CURDIR)
 # TARGET CONFIGURATION
 #-----------------------------------------------------------------
 TARGET		:= minidayz-3ds
+ifeq ($(ITEM_TEST),1)
+TARGET          := minidayz-3ds-item-test
+endif
 BUILD		:= build
 SOURCES		:= source
 DATA		:= data
@@ -23,12 +26,16 @@ INCLUDES	:= include source /opt/devkitpro/libctru/include $(PORTLIBS)/include
 # SOURCE & OBJECT MAPPING (Dynamic & Reliable)
 #-----------------------------------------------------------------
 # Automatically find all source files in the source directory
-CPPFILES	:= $(notdir $(wildcard $(SOURCES)/*.cpp))
+CPPFILES	:= $(filter-out item_test_console.cpp,$(notdir $(wildcard $(SOURCES)/*.cpp)))
 CFILES		:= $(notdir $(wildcard $(SOURCES)/*.c))
 SFILES		:= $(notdir $(wildcard $(SOURCES)/*.s))
 
 # Automatically generate corresponding object files inside the build directory
 OFILES		:= $(addprefix $(BUILD)/, $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o))
+ifeq ($(ITEM_TEST),1)
+ITEM_TEST_OBJECTS := $(addprefix $(BUILD)/,main.item-test.o engine.item-test.o item_test_console.item-test.o)
+OFILES := $(filter-out $(BUILD)/main.o $(BUILD)/engine.o,$(OFILES)) $(ITEM_TEST_OBJECTS)
+endif
 
 # Search paths for source files
 vpath %.cpp source
@@ -94,6 +101,12 @@ $(TARGET).elf: $(OFILES)
 	@$(CXX) $(LDFLAGS) $(OFILES) $(LIBS) -o $@
 
 $(OFILES): | stage1-assets $(BUILD)
+
+ifeq ($(ITEM_TEST),1)
+$(BUILD)/%.item-test.o: %.cpp
+	@echo cxx $< " (item test)"
+	@$(CXX) -c $(CXXFLAGS) -DMINIDAYZ_ITEM_TEST $< -o $@
+endif
 
 $(BUILD)/%.o: %.cpp
 	@echo cxx $<

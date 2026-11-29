@@ -1515,3 +1515,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Previous consumption CI failures repaired: exact large source event UID (no JavaScript numeric rounding), updated hands animation clock test. Native reload tests and direct original source audit added; build/emulator verification pending.
 
 - Added save-roundtrip coverage for independent loaded-round state, return of rounds during unequip, and rejection of an invalid reload extension.
+
+### Step 4B — temporary item test console
+
+- The separate `3DS-Item-Test` build opens a touchscreen item spawner with SELECT during live play. Enter an item ID or browse with the D-pad, set a quantity within the displayed stack range, and press A or tap Spawn. Press B or SELECT to return. The test build uses L + SELECT for the performance overlay.
+- The console puts loot at the survivor's feet through the regular ground-loot system. Pick it up from the nearby panel or with R to exercise normal pickup, equipment, crafting and item-use behavior. Spawned loot is eligible for normal saves. The console is compiled out of the standard build, and normal loot tables are untouched. Spawning by ID does not verify natural loot availability.
