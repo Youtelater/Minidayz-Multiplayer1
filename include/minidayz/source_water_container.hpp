@@ -22,6 +22,18 @@ constexpr std::uint8_t source_initial_water_charge(std::uint32_t draw) noexcept 
     return static_cast<std::uint8_t>(((static_cast<std::uint64_t>(draw)*5u)>>32)*25u);
 }
 
+// Spawn_drop 5819175706699192 sets gasoline can (53) instance
+// variable 1 with choose(0,25,50,100). Unlike bottles it has no 75 row.
+constexpr bool source_has_random_container_charge(std::uint16_t id) noexcept {
+    return id == 53 || source_has_random_water_charge(id);
+}
+constexpr std::uint8_t source_initial_container_charge(std::uint16_t id,
+                                                       std::uint32_t draw) noexcept {
+    constexpr std::uint8_t fuel[]{0,25,50,100};
+    if(id==53) return fuel[(static_cast<std::uint64_t>(draw)*4u)>>32];
+    return source_initial_water_charge(draw);
+}
+
 inline constexpr unsigned kWaterSipCharge = 25;
 inline constexpr float kWaterUseSeconds = 2.0f;
 
