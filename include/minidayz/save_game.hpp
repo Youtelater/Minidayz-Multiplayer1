@@ -28,15 +28,16 @@ struct PendingCraftSnapshot {
     float seconds_remaining{};
 };
 
-struct SavedGame {
+template<class I,class G,class T,class S>
+struct BasicSavedGame {
     std::uint32_t magic{kSaveMagic};
     std::uint32_t version{kSaveVersion};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    I inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
-    minidayz::items::GroundLootSnapshot ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    G ground_loot{};
+    T tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     // v10 adds the separate satchel. v11 interprets previously unused item
@@ -49,7 +50,7 @@ struct SavedGame {
     // v13 adds independent six-slot Supplies Stash positions and cargo.
     // v14 keeps the same layout but switches PlayerState.temperature from the
     // old preview weather exposure to the original persisted BODY warmth.
-    minidayz::items::StashStorageSnapshot stashes{};
+    S stashes{};
     // v15 appends the original 1.5-second Timer_ALL and its phase state.
     minidayz::items::SourceDayNightSnapshot source_time{};
     // v16 persists the original 360-second Rain timer and active phase.
@@ -66,7 +67,39 @@ struct SavedGame {
     float source_energy_seconds{};
     // Optional trailer; do not alter the legacy serialized body.
     alignas(4) minidayz::items::LoadedAmmoSnapshot loaded_ammo{};
+    std::array<items::WeaponItemState,2> equipped_weapon_state{};
+    BasicSavedGame()=default;
+    template<class II,class GG,class TT,class SS>
+    BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
+    template<class II,class GG,class TT,class SS>
+    BasicSavedGame& operator=(const BasicSavedGame<II,GG,TT,SS>& b) noexcept {
+        magic=b.magic;
+        version=b.version;
+        seed=b.seed;
+        player=b.player;
+        inventory=b.inventory;
+        equipment=b.equipment;
+        ground_loot=b.ground_loot;
+        tents=b.tents;
+        pending_item_use=b.pending_item_use;
+        perks=b.perks;
+        satchel=b.satchel;
+        equipment_fraction=b.equipment_fraction;
+        stashes=b.stashes;
+        source_time=b.source_time;
+        source_rain=b.source_rain;
+        source_loot=b.source_loot;
+        pending_craft=b.pending_craft;
+        world_level=b.world_level;
+        quick_pistol=b.quick_pistol;
+        source_energy_seconds=b.source_energy_seconds;
+        loaded_ammo=b.loaded_ammo;
+        equipped_weapon_state=b.equipped_weapon_state;
+        return *this;
+    }
 };
+using SavedGame=BasicSavedGame<items::InventorySnapshot,items::GroundLootSnapshot,items::TentStorageSnapshot,items::StashStorageSnapshot>;
+using LegacySavedGame=BasicSavedGame<items::LegacyInventorySnapshot,items::LegacyGroundLootSnapshot,items::LegacyTentStorageSnapshot,items::LegacyStashStorageSnapshot>;
 
 
 bool load_saved_game(SavedGame& save, BridgePosition* bridge=nullptr,
