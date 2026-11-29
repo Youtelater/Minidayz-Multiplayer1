@@ -70,4 +70,48 @@ inline bool source_solid_tile_contains(
     }
     return inside;
 }
+
+// Original water interaction overlaps Sprite181 (30x30), rather than its
+// independent 2x2 movement base. The original water polygons are triangles
+// or whole tiles; SAT tests rectangle/polygon overlap including the edges.
+inline bool source_water_tile_overlaps_rect(std::uint32_t descriptor,
+    float left,float top,float right,float bottom) noexcept {
+    if(descriptor==kTileEmpty || left>right || top>bottom ||
+       right<0 || bottom<0 || left>1 || top>1)return false;
+    const auto* first=kOriginalSolidTilePolygons;
+    const auto* last=first+kOriginalSolidTilePolygonCount;
+    const auto id=source_tile_frame(descriptor);
+    const auto* poly=std::lower_bound(first,last,
+        std::pair<std::uint16_t,std::uint32_t>{208,id},
+        [](const OriginalSolidTilePolygon& a,const auto& b){
+            return std::pair<std::uint16_t,std::uint32_t>{a.object,a.tile}<b;
+        });
+    if(poly==last || poly->object!=208 || poly->tile!=id || poly->count<3)return true;
+    // Undo UV flips on the axis-aligned rectangle; anti-diagonal reflection
+    // also preserves axis alignment.
+    if(descriptor & kTileFlipH){const float old=left;left=1-right;right=1-old;}
+    if(descriptor & kTileFlipV){const float old=top;top=1-bottom;bottom=1-old;}
+    if(descriptor & kTileFlipD){
+        const float l=left,r=right;left=1-bottom;right=1-top;top=1-r;bottom=1-l;
+    }
+    const auto separated=[&](float ax,float ay){
+        float lo=0,hi=0;
+        for(std::uint16_t j=0;j<poly->count;++j){
+            const auto& v=kOriginalSolidTileVertices[poly->first+j];
+            const float d=ax*v.x+ay*v.y;
+            if(!j){lo=hi=d;}else{lo=std::min(lo,d);hi=std::max(hi,d);}
+        }
+        const float rlo=ax*(ax>=0?left:right)+ay*(ay>=0?top:bottom);
+        const float rhi=ax*(ax>=0?right:left)+ay*(ay>=0?bottom:top);
+        return hi<rlo || rhi<lo;
+    };
+    if(separated(1,0)||separated(0,1))return false;
+    for(std::uint16_t j=0;j<poly->count;++j){
+        const auto& a=kOriginalSolidTileVertices[poly->first+j];
+        const auto& b=kOriginalSolidTileVertices[poly->first+(j+1)%poly->count];
+        if(separated(b.y-a.y,a.x-b.x))return false;
+    }
+    return true;
+}
+
 } // namespace minidayz::terrain
