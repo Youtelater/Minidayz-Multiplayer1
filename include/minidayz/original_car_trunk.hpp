@@ -108,15 +108,15 @@ inline OriginalCarSearchResult source_search_original_car_trunk(
         const auto chosen=original_car_trunk_item(*pool,rng());
         if(!chosen || !source_item_exists(chosen))
             return OriginalCarSearchResult::invalid;
-        items[count++]={chosen,1,source_has_random_water_charge(chosen)
-            ? source_initial_water_charge(rng()) : kUseSourceItemCondition};
+        items[count++]={chosen,1,source_has_random_container_charge(chosen)
+            ? source_initial_container_charge(chosen,rng()) : kUseSourceItemCondition};
         if(perk_trunkster_level==2 &&
            original_car_trunk_extra_chance(rng())) {
             const auto bonus_item=original_car_trunk_item(*pool,rng());
             if(!bonus_item || !source_item_exists(bonus_item))
                 return OriginalCarSearchResult::invalid;
-            items[count++]={bonus_item,1,source_has_random_water_charge(bonus_item)
-                ? source_initial_water_charge(rng()) : kUseSourceItemCondition};
+            items[count++]={bonus_item,1,source_has_random_container_charge(bonus_item)
+                ? source_initial_container_charge(bonus_item,rng()) : kUseSourceItemCondition};
         }
     }
     if(ground.count()+count>kMaximumGroundLootItems)
