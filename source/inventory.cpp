@@ -51,6 +51,10 @@ const char* source_item_name(std::uint16_t item_id) noexcept {
 }
 
 std::uint8_t source_default_condition(std::uint16_t item_id) noexcept {
+    // Map instance 1372 (UID 790) starts with variable1=0. Spawn_drop
+    // may supply -1 for an unfilled good filter; native zero is the
+    // equivalent non-drinkable charge. Explicit collected charge is 100.
+    if(item_id==759 || item_id==760)return 0;
     std::size_t first = 0;
     std::size_t last = kSourceItemConditionCount;
     while (first < last) {
