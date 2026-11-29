@@ -102,26 +102,28 @@ inline OriginalCarSearchResult source_search_original_car_trunk(
     // Consume source RNG only when the same original event is fired.
     // The original order is trunk_rng, choose item if success, then the
     // optional independent level2 extra-roll and its weighted choice.
-    std::uint16_t items[2]{};
+    GroundItem items[2]{};
     unsigned count=0;
     if(original_car_trunk_chance(rng(),trunk_bonus)) {
         const auto chosen=original_car_trunk_item(*pool,rng());
         if(!chosen || !source_item_exists(chosen))
             return OriginalCarSearchResult::invalid;
-        items[count++]=chosen;
+        items[count++]={chosen,1,source_has_random_water_charge(chosen)
+            ? source_initial_water_charge(rng()) : kUseSourceItemCondition};
         if(perk_trunkster_level==2 &&
            original_car_trunk_extra_chance(rng())) {
             const auto bonus_item=original_car_trunk_item(*pool,rng());
             if(!bonus_item || !source_item_exists(bonus_item))
                 return OriginalCarSearchResult::invalid;
-            items[count++]=bonus_item;
+            items[count++]={bonus_item,1,source_has_random_water_charge(bonus_item)
+                ? source_initial_water_charge(rng()) : kUseSourceItemCondition};
         }
     }
     if(ground.count()+count>kMaximumGroundLootItems)
         return OriginalCarSearchResult::capacity_failure;
     GroundLootSystem after=ground;
     for(unsigned i=0;i<count;++i)
-        if(!after.add({items[i],1,kUseSourceItemCondition},
+        if(!after.add(items[i],
                       std::floor(drop_x+0.5f),std::floor(drop_y+0.5f)))
             return OriginalCarSearchResult::capacity_failure;
     if(!world.mark_source_car_trunk_searched(index))
