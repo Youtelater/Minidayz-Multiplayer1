@@ -14,7 +14,7 @@ struct SourceConsumeRule {
 };
 inline constexpr SourceConsumeRule kSourceConsumeRules[]{
     {1,false,SourceConsumeSound::soft,2.0f,2423662454581986ULL},
-    {2,false,SourceConsumeSound::soft,2.0f,9202542028411180ULL},
+    {2,false,SourceConsumeSound::soft,2.0f,9202542028411181ULL},
     {3,false,SourceConsumeSound::soft,2.0f,6875570626139952ULL},
     {4,false,SourceConsumeSound::crunchy,2.0f,7457466116889936ULL},
     {5,false,SourceConsumeSound::soft,2.0f,8438099836160493ULL},

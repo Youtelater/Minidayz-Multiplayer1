@@ -90,7 +90,8 @@ pants=main.rfind('kSourcePlayerPantsLayer',0,hands)
 assert pants>=0
 clothing=main.index('kSourcePlayerClothingLayer',hands_draw)
 assert pants<hands<hands_layer<hands_draw<clothing
-assert 'source_hands,animation,p.animation_elapsed' in main[hands:hands_draw]
+assert 'source_hands,animation,using_item?use_elapsed:p.animation_elapsed' in main[hands:hands_draw]
+assert 'draw_original_hands("using_item")' in main[hands:hands_draw]
 assert 'draw_original_hands(armed_hands)' in main[hands:hands_draw]
 
 # Original Map weather/night sprite layers must composite above all gameplay
