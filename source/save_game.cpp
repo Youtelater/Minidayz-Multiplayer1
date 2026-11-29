@@ -42,7 +42,7 @@ static_assert(sizeof(LegacyEquipmentSnapshotV3) == 14, "v3 equipment snapshot AB
 // Keep their disk ABI untouched while v21 expands the room for original
 // building loot. The old fixed-size array is part of the on-disk format.
 struct LegacyGroundLootSnapshotV20 {
-    std::array<minidayz::items::GroundLootEntry,64> entries{};
+    std::array<minidayz::items::LegacyGroundLootEntry,64> entries{};
     std::uint16_t count{};
 };
 inline minidayz::items::GroundLootSnapshot migrate_ground_v20(
@@ -59,7 +59,7 @@ struct SavedGameV5 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
 };
@@ -70,10 +70,10 @@ struct SavedGameV7 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
 };
 
@@ -91,10 +91,10 @@ struct SavedGameV8 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     LegacyPerkSnapshotV8 perks{};
 };
@@ -107,10 +107,10 @@ struct SavedGameV9 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
 };
@@ -121,10 +121,10 @@ struct SavedGameV11 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
@@ -136,10 +136,10 @@ struct SavedGameV12 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
@@ -152,15 +152,15 @@ struct SavedGameV14 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
 };
 
 // Version 15 stored source day/night phase but not the recurring
@@ -170,15 +170,15 @@ struct SavedGameV15 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
 };
 
@@ -188,15 +188,15 @@ struct SavedGameV16 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
 };
@@ -205,15 +205,15 @@ struct SavedGameV16 {
 struct SavedGameV17 {
     std::uint32_t magic{}, version{}, seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
     minidayz::items::SourceLootTimerSnapshot source_loot{};
@@ -223,15 +223,15 @@ struct SavedGameV17 {
 struct SavedGameV19 {
     std::uint32_t magic{},version{},seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
     minidayz::items::SourceLootTimerSnapshot source_loot{};
@@ -242,15 +242,15 @@ struct SavedGameV19 {
 struct SavedGameV20 {
     std::uint32_t magic{},version{},seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
     minidayz::items::SourceLootTimerSnapshot source_loot{};
@@ -277,15 +277,15 @@ static_assert(offsetof(SavedGameV20,quick_pistol)+
 struct SavedGameV21 {
     std::uint32_t magic{},version{},seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
-    minidayz::items::GroundLootSnapshot ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyGroundLootSnapshot ground_loot{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
     minidayz::items::SourceLootTimerSnapshot source_loot{};
@@ -293,22 +293,22 @@ struct SavedGameV21 {
     std::uint8_t world_level{};
     minidayz::items::QuickPistolSnapshot quick_pistol{};
 };
-static_assert(offsetof(SavedGame,source_energy_seconds)==sizeof(SavedGameV21),
+static_assert(offsetof(LegacySavedGame,source_energy_seconds)==sizeof(SavedGameV21),
     "v22 Edrink timer must follow the complete v21 native file");
 
 // v18 persisted pending crafting but not the active source map level.
 struct SavedGameV18 {
     std::uint32_t magic{},version{},seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
     minidayz::items::ItemUseRuntimeSnapshot pending_item_use{};
     minidayz::items::SourcePerkSnapshot perks{};
     minidayz::items::SatchelSnapshot satchel{};
     minidayz::items::EquipmentFractionSnapshot equipment_fraction{};
-    minidayz::items::StashStorageSnapshot stashes{};
+    minidayz::items::LegacyStashStorageSnapshot stashes{};
     minidayz::items::SourceDayNightSnapshot source_time{};
     minidayz::items::SourceRainTimerSnapshot source_rain{};
     minidayz::items::SourceLootTimerSnapshot source_loot{};
@@ -332,10 +332,10 @@ struct SavedGameV6 {
     std::uint32_t version{};
     std::uint32_t seed{};
     minidayz::PlayerState player{};
-    minidayz::items::InventorySnapshot inventory{};
+    minidayz::items::LegacyInventorySnapshot inventory{};
     minidayz::items::EquipmentSnapshot equipment{};
     LegacyGroundLootSnapshotV20 ground_loot{};
-    minidayz::items::TentStorageSnapshot tents{};
+    minidayz::items::LegacyTentStorageSnapshot tents{};
 };
 
 minidayz::items::InventorySnapshot migrate_inventory_v3(
@@ -378,8 +378,8 @@ inline constexpr std::uint32_t kUndergroundSaveMagic=0x4d445547u;
 constexpr int kWorldVisualSlotPrefix=0x56;
 constexpr int kBagConditionPrefix=0x42;
 constexpr int kReloadAmmoPrefix=0x52;
-constexpr std::size_t kSavedGameBodyBytes=offsetof(SavedGame,loaded_ammo);
-static_assert(kSavedGameBodyBytes==offsetof(SavedGame,source_energy_seconds)+sizeof(float),
+constexpr std::size_t kSavedGameBodyBytes=offsetof(LegacySavedGame,loaded_ammo);
+static_assert(kSavedGameBodyBytes==offsetof(LegacySavedGame,source_energy_seconds)+sizeof(float),
               "Keep pre-reload save body unchanged");
 
 bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition* bridge,
@@ -425,17 +425,19 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
     } else if (header_ok && candidate.version == 4u) {
         // Version 4 persisted player, inventory and equipment; ground loot was
         // not part of that format, so it starts empty when migrated.
+        minidayz::items::LegacyInventorySnapshot old_inventory{};
         body_ok =
             std::fread(&candidate.player, sizeof(candidate.player), 1, file) == 1 &&
-            std::fread(&candidate.inventory, sizeof(candidate.inventory), 1, file) == 1 &&
+            std::fread(&old_inventory, sizeof(old_inventory), 1, file) == 1 &&
             std::fread(&candidate.equipment, sizeof(candidate.equipment), 1, file) == 1;
+        candidate.inventory=old_inventory;
         candidate.ground_loot = {};
         if (body_ok) {
             // Version 4 wrote the complete SavedGame struct, including up to
             // three bytes of tail padding required by its 4-byte alignment.
             const std::size_t legacy_bytes = 3 * sizeof(std::uint32_t) +
                 sizeof(minidayz::PlayerState) +
-                sizeof(minidayz::items::InventorySnapshot) +
+                sizeof(minidayz::items::LegacyInventorySnapshot) +
                 sizeof(minidayz::items::EquipmentSnapshot);
             const std::size_t padding = (4 - (legacy_bytes % 4)) % 4;
             body_ok = consume_legacy_padding(file, padding);
@@ -717,8 +719,9 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             candidate.source_energy_seconds=0.0f;
         }
     } else if (header_ok && (candidate.version == 22u || candidate.version == 23u || candidate.version == 24u || candidate.version == 25u || candidate.version == 26u || candidate.version == 27u || candidate.version == 28u || candidate.version == 29u || candidate.version == 30u || candidate.version == 31u || candidate.version == 32u || candidate.version == 33u || candidate.version == 34u || candidate.version == kSaveVersion)) {
-        body_ok = std::fseek(file, 0, SEEK_SET) == 0 &&
-                  std::fread(&candidate, kSavedGameBodyBytes, 1, file) == 1;
+        auto wire=std::unique_ptr<LegacySavedGame>(new(std::nothrow) LegacySavedGame{});
+        body_ok=wire && std::fseek(file,0,SEEK_SET)==0 && std::fread(wire.get(),kSavedGameBodyBytes,1,file)==1;
+        if(body_ok)candidate=*wire;
     }
     BridgePosition local{};
     if (candidate.magic==kBridgeSaveMagic || candidate.magic==kUndergroundSaveMagic) {
