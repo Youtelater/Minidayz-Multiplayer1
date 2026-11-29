@@ -166,6 +166,16 @@ int main() {
         assert(use_item_from_inventory(drinks,1,thirsty,rules));
         assert(drinks.slot(1)->condition==50 && thirsty.state().thirst==65.0f);
 
+        constexpr auto exact=source_water_refill_scaled(54,7500,4000);
+        static_assert(exact.pump_used==2500 && exact.new_charge==10000);
+        constexpr auto half=source_water_refill_scaled(55,7500,1500);
+        static_assert(half.pump_used==1500 && half.new_charge==8250);
+        InventorySystem fractional;
+        PlayerState fraction_state=initial;fraction_state.thirst=10.0f;
+        PlayerSystem fraction_drinker(fraction_state);
+        assert(fractional.add_to_slot(0,55,1,0,1,50));
+        assert(use_item_from_inventory(fractional,0,fraction_drinker,rules));
+        assert(fractional.slot(0)->condition==0 && fraction_drinker.state().thirst==10.5f);
         constexpr auto bottle=source_water_refill(54,75,20);
         static_assert(bottle.pump_used==13 && bottle.new_charge==100);
         constexpr auto partial=source_water_refill(54,10,11);

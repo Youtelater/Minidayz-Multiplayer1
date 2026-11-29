@@ -161,6 +161,13 @@ void test_source_furniture_and_pump() {
     assert(found_same);
     assert(world.set_source_pump_water(pump,70));
     assert(world.placement(pump)->source_variable_0==70);
+    assert(world.set_source_pump_water_scaled(pump,11500));
+    assert(world.placement(pump)->source_variable_0==57);
+    assert(world.placement(pump)->source_pump_fraction==100);
+    assert(source_pump_water_scaled(*world.placement(pump))==11500);
+    assert(source_pump_draw_scaled(50.0f,1500).thirst_gain==7.5f);
+    assert(world.set_source_pump_water(pump,70));
+    assert(world.placement(pump)->source_pump_fraction==0);
     assert(!world.set_source_pump_water(pump,201));
     assert(!world.set_source_pump_water(world.placement_count(),5));
 }

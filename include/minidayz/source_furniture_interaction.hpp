@@ -92,6 +92,9 @@ inline std::uint32_t source_bed_overlap_frame(
     return bed.object==kFurnitureBed && source_furniture_active(bed) &&
            player_overlaps ? 1u : 0u;
 }
+inline unsigned source_pump_water_scaled(const WorldPlacement& p) noexcept {
+    return static_cast<unsigned>(p.source_variable_0)*200u+p.source_pump_fraction;
+}
 struct SourcePumpDraw {
     std::uint16_t consumed{};
     float thirst_gain{};
@@ -117,6 +120,19 @@ inline SourcePumpDraw source_pump_draw(float thirst,
         ?static_cast<std::uint16_t>(std::floor(std::min(kPumpSip,thirst_max-thirst)+0.5f))
         :static_cast<std::uint16_t>(water);
     draw.thirst_gain=draw.consume_before_wait?kPumpSip:static_cast<float>(water);
+    return draw;
+}
+
+inline SourcePumpDraw source_pump_draw_scaled(float thirst,unsigned water,
+                                            float thirst_max=kPumpThirstMax) noexcept {
+    SourcePumpDraw draw{};
+    if(!std::isfinite(thirst)||!std::isfinite(thirst_max)||thirst_max<=0.0f||
+       thirst<0.0f||thirst>=thirst_max||water==0||water>kPumpMaxWater*200u)return draw;
+    draw.can_use=true;
+    draw.consume_before_wait=water>5000u;
+    draw.consumed=static_cast<std::uint16_t>(draw.consume_before_wait?
+        static_cast<unsigned>(std::floor(std::min(kPumpSip,thirst_max-thirst)+0.5f))*200u:water);
+    draw.thirst_gain=draw.consume_before_wait?kPumpSip:static_cast<float>(water)/200.0f;
     return draw;
 }
 

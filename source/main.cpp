@@ -4410,17 +4410,18 @@ private:
             !player_.state().alive || item.count!=1) return false;
         const auto chosen=nearest_overlapping_furniture(minidayz::world_source::kFurniturePump);
         const auto* pump=world_.placement(chosen);
-        if (!pump || pump->source_variable_0<=0) return false;
-        const auto charge=item.condition-(item.fractional_loss!=0);
-        if (charge<0) return false;
-        const auto result=source_water_refill(item.item_id,static_cast<unsigned>(charge),
-                                              static_cast<unsigned>(pump->source_variable_0));
+        if (!pump) return false;
+        const auto water=minidayz::world_source::source_pump_water_scaled(*pump);
+        const auto charge=item.condition*100u-item.fractional_loss;
+        const auto result=source_water_refill_scaled(item.item_id,charge,water);
         if (!result.pump_used) return false;
         auto next_inventory=inventory_;
         auto next_use=item_use_runtime_;
-        if (!next_inventory.restore_condition(slot,static_cast<std::uint8_t>(result.new_charge)) ||
-            (result.new_charge==100 && !next_use.begin_water_use(item.item_id,false)) ||
-            !world_.set_source_pump_water(chosen,pump->source_variable_0-result.pump_used))
+        if (!next_inventory.remove(slot,1) || !next_inventory.add_to_slot(slot,item.item_id,1,0,
+                static_cast<std::uint8_t>((result.new_charge+99u)/100u),
+                static_cast<std::uint8_t>((100u-result.new_charge%100u)%100u)) ||
+            (result.new_charge==10000u && !next_use.begin_water_use(item.item_id,false)) ||
+            !world_.set_source_pump_water_scaled(chosen,water-result.pump_used))
             return false;
         inventory_=next_inventory;
         item_use_runtime_=next_use;
@@ -4504,19 +4505,20 @@ private:
         }
         if(p->object!=kFurniturePump)return;
         if(source_pump_pending_.runtime_uid)return;
-        if(p->source_variable_0==0){
+        const auto water=source_pump_water_scaled(*p);
+        if(water==0){
             source_furniture_feedback_="WATER PUMP EMPTY";
         }else if(player_.state().thirst>=preview_rules_.max_thirst){
             source_furniture_feedback_="THIRST ALREADY FULL";
         }else{
-            const auto use=source_pump_draw(player_.state().thirst,
-                p->source_variable_0,preview_rules_.max_thirst);
+            const auto use=source_pump_draw_scaled(player_.state().thirst,
+                water,preview_rules_.max_thirst);
             if(!use.can_use)return;
             // Root 401776724287473 deducts water BEFORE the wait.
             // Root 5981791044814398 captures the remaining low volume
             // and empties the pump AFTER the wait.
-            if(use.consume_before_wait && !world_.set_source_pump_water(
-                    chosen,p->source_variable_0-use.consumed))return;
+            if(use.consume_before_wait && !world_.set_source_pump_water_scaled(
+                    chosen,water-use.consumed))return;
             source_pump_pending_={
                 p->runtime_uid,static_cast<std::uint32_t>(chosen),
                 kPumpUseDelay,use.thirst_gain,use.consume_before_wait};

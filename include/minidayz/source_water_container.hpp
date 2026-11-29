@@ -49,9 +49,20 @@ constexpr SourceWaterRefill source_water_refill(
     // item_activate2 events 5723072407978811 / 6460581177424641 and
     // their partial-fill branches consume only the missing water.
     const auto used = std::min(pump_water, (100 - charge + factor - 1) / factor);
-    // Native pump volume is integral. Round a half-unit debit up rather
-    // than leave an odd bottle charge permanently stuck at 99%.
+    // Legacy whole-unit compatibility helper. Runtime uses the exact scaled helper below.
     return {used, std::min(100u, charge + used * factor)};
+}
+
+// Charge is measured in hundredths, pump volume in 1/200 units. This
+// represents the original bottle's half-unit subtraction without rounding.
+constexpr SourceWaterRefill source_water_refill_scaled(
+    std::uint16_t id,unsigned charge,unsigned pump_water) noexcept {
+    const auto factor=source_water_charge_per_unit(id);
+    if(!factor || charge>=10000u)return {0,charge};
+    const auto needed=(10000u-charge)*2u/factor;
+    // Factor 1 needs pairs of 1/200 units to fit the existing item save.
+    const auto used=std::min(pump_water,needed)/(2u/factor)*(2u/factor);
+    return {used,charge+used*factor/2u};
 }
 
 } // namespace minidayz::items

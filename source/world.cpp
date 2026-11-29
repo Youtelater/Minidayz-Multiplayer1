@@ -644,7 +644,7 @@ bool WorldSystem::advance_source_generation() {
         for (const auto& p : placements_)
             original_sprite_states_.push_back({
                 p.runtime_uid,p.object,p.source_animation,
-                p.source_frame,p.opacity,p.layer,p.source_variable_0,p.source_initial_loot_consumed});
+                p.source_frame,p.opacity,p.layer,p.source_variable_0,p.source_initial_loot_consumed,p.source_pump_fraction});
     }
     return true;
 }
@@ -2556,12 +2556,18 @@ bool WorldSystem::set_placement_layer(
 
 bool WorldSystem::set_source_pump_water(
     std::size_t index,std::uint64_t water) noexcept {
+    if(water>world_source::kPumpMaxWater)return false;
+    return set_source_pump_water_scaled(index,static_cast<unsigned>(water)*200u);
+}
+
+bool WorldSystem::set_source_pump_water_scaled(std::size_t index,unsigned water) noexcept {
     if(!initialized_ || index>=placements_.size() ||
-       water>world_source::kPumpMaxWater)return false;
+       water>world_source::kPumpMaxWater*200u)return false;
     auto& p=placements_[index];
     if(p.object!=world_source::kFurniturePump ||
        p.layer!=world_source::kFurnitureLayer)return false;
-    p.source_variable_0=water;
+    p.source_variable_0=water/200u;
+    p.source_pump_fraction=static_cast<std::uint8_t>(water%200u);
     return true;
 }
 
@@ -2803,9 +2809,10 @@ std::vector<WorldSpriteState> WorldSystem::capture_sprite_states() const {
             p.source_frame==base.frame && p.opacity==base.opacity &&
             p.layer==base.layer &&
             p.source_variable_0==base.source_variable_0 &&
-            p.source_initial_loot_consumed==base.source_initial_loot_consumed) continue;
+            p.source_initial_loot_consumed==base.source_initial_loot_consumed &&
+            p.source_pump_fraction==base.source_pump_fraction) continue;
         result.push_back({p.runtime_uid,p.object,p.source_animation,
-                          p.source_frame,p.opacity,p.layer,p.source_variable_0,p.source_initial_loot_consumed});
+                          p.source_frame,p.opacity,p.layer,p.source_variable_0,p.source_initial_loot_consumed,p.source_pump_fraction});
     }
     return result;
 }
@@ -2840,6 +2847,8 @@ bool WorldSystem::restore_sprite_states(
         const auto frames=stage1::animations_for_object(state.object);
         if (!frames.data || state.animation>=frames.size ||
             state.frame>=frames.data[state.animation].frames) return false;
+        if(state.source_pump_fraction>=200 || (state.source_pump_fraction &&
+           (state.object!=world_source::kFurniturePump || state.source_variable_0>=world_source::kPumpMaxWater)))return false;
         if(state.object==world_source::kFurniturePump &&
            state.source_variable_0!=~std::uint64_t{0} &&
            state.source_variable_0>world_source::kPumpMaxWater)return false;
@@ -2862,6 +2871,7 @@ bool WorldSystem::restore_sprite_states(
         placed.layer=baseline.layer;
         placed.source_variable_0=baseline.source_variable_0;
         placed.source_initial_loot_consumed=baseline.source_initial_loot_consumed;
+        placed.source_pump_fraction=baseline.source_pump_fraction;
         if(placed.object==world_source::kSourceBunkerLootbox){
             placed.source_variable_1=
                 placed.source_frame==world_source::kSourceBunkerLootboxOpenedFrame?1u:0u;
@@ -2877,6 +2887,7 @@ bool WorldSystem::restore_sprite_states(
                 p.source_frame=state.frame;
                 p.opacity=state.opacity;
                 p.source_initial_loot_consumed=state.source_initial_loot_consumed;
+                p.source_pump_fraction=state.source_pump_fraction;
                 if(state.layer!=0xffff)p.layer=state.layer;
                 if(state.source_variable_0!=~std::uint64_t{0})
                     p.source_variable_0=state.source_variable_0;
@@ -3063,6 +3074,7 @@ void WorldSystem::replay_source_location_transitions(
         p.opacity=baseline.opacity;
         p.layer=baseline.layer;
         p.source_variable_0=baseline.source_variable_0;
+        p.source_pump_fraction=baseline.source_pump_fraction;
     }
     // Reset door collider transform as well as visibility after its
     // original frame0 is recreated. The collider belongs to this owner.
@@ -3086,7 +3098,7 @@ void WorldSystem::replay_source_location_transitions(
         const auto owner=p.source_reload_marker-1;
         if(previous[owner] || !source_active_locations_[owner] || !source_previously_loaded_locations_[owner])continue;
         if(p.object==296)p.source_frame=source_random_bounded(rng_,2u);
-        else if(p.object==442)p.source_variable_0=100u+100u*source_random_bounded(rng_,2u);
+        else if(p.object==442){p.source_variable_0=100u+100u*source_random_bounded(rng_,2u);p.source_pump_fraction=0;}
     }
     for(std::size_t i=0;i<source_active_locations_.size();++i)
         if(source_active_locations_[i])source_previously_loaded_locations_[i]=1;
@@ -3173,7 +3185,7 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
             }
             if(create && p.source_reload_randomize){
                 if(p.object==296)p.source_frame=source_random_bounded(rng_,2u);
-                else if(p.object==442)p.source_variable_0=100u+100u*source_random_bounded(rng_,2u);
+                else if(p.object==442){p.source_variable_0=100u+100u*source_random_bounded(rng_,2u);p.source_pump_fraction=0;}
             }
             if(!dispatch(p))complete=false;
         }

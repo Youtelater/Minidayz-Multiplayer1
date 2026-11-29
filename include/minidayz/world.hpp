@@ -59,6 +59,8 @@ struct WorldSpriteState {
     // Original source variable0 for fixtures; old v1/v2 save sentinel.
     std::uint64_t source_variable_0{~std::uint64_t{0}};
     bool source_initial_loot_consumed{};
+    // Pump-only fractional water, in 1/200 units; zero for every other object.
+    std::uint8_t source_pump_fraction{};
 };
 
 // Exact Construct 573.SpawnAnotherObject(951,items_on_ground,0) record.
@@ -155,6 +157,8 @@ struct WorldPlacement {
     bool source_reload_randomize{};
     // Tombstone of an original normal-mode Trigger_spawn marker.
     bool source_initial_loot_consumed{};
+    // Pump-only fractional water, in 1/200 units; zero for every other object.
+    std::uint8_t source_pump_fraction{};
     // Transient equivalent of Destroy(tree) and Destroy(linked solid)
     // during original create_map_element overlap rejection.
     bool source_overlap_rejected{};
@@ -288,6 +292,7 @@ public:
     bool set_placement_layer(std::size_t index,
                              std::uint16_t layer) noexcept;
     bool set_source_pump_water(std::size_t index,std::uint64_t water) noexcept;
+    bool set_source_pump_water_scaled(std::size_t index,unsigned water) noexcept;
     // Original tree var0: independent HP stored in existing world sprite state.
     bool set_source_tree_health(std::size_t index,std::uint64_t health) noexcept;
     // Original collision-on-796 transition: frame1 and instance bool1

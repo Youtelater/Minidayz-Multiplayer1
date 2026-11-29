@@ -139,19 +139,21 @@ bool use_item_from_inventory(InventorySystem& inventory,
     if (delayed && delayed->busy()) return false;
     if (const auto factor = source_water_charge_per_unit(item->item_id)) {
         if (secondary || item->count != 1) return false;
-        const auto charge = item->condition - (item->fractional_loss != 0);
+        const auto charge = item->condition*100u-item->fractional_loss;
         if (charge <= 0) return false;
         const auto id = item->item_id;
-        const auto used = std::min<unsigned>(static_cast<unsigned>(charge), kWaterSipCharge);
+        const auto used = std::min<unsigned>(charge, kWaterSipCharge*100u);
+        const auto remaining=charge-used;
         auto next = inventory;
         if (!next.remove(inventory_slot, 1) ||
             !next.add_to_slot(inventory_slot, id, 1, 0,
-                              static_cast<std::uint8_t>(charge - used))) return false;
-        const bool full_sip = used == kWaterSipCharge;
+                              static_cast<std::uint8_t>((remaining+99u)/100u),
+                              static_cast<std::uint8_t>((100u-remaining%100u)%100u))) return false;
+        const bool full_sip = used == kWaterSipCharge*100u;
         if (delayed && !delayed->begin_water_use(id, full_sip)) return false;
         inventory = next;
         if (!delayed || !full_sip)
-            player.adjust_thirst(static_cast<float>(used) / factor, rules.max_thirst);
+            player.adjust_thirst(static_cast<float>(used) / (100u*factor), rules.max_thirst);
         return true;
     }
     if (is_loaded_ammo_box(item->item_id))
