@@ -2,6 +2,8 @@
 #include "minidayz/generated/original_timed_loot.hpp"
 #include "minidayz/generated/original_initial_building_loot.hpp"
 #include "minidayz/ground_loot.hpp"
+#include "minidayz/source_water_container.hpp"
+#include <random>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +36,7 @@ inline bool source_timed_loot_respawn(
     const OriginalTimedLootMarker& marker,
     const OriginalTimedLootContext& context,
     std::uint32_t eligibility_random,
-    std::uint32_t item_random) noexcept {
+    std::uint32_t item_random, std::mt19937* spawn_rng=nullptr) noexcept {
     if (!context.check_loot_timer_fired || !context.on_map_layout ||
         context.on_bridge || context.seed_pubg > 1 ||
         marker.category != 15 ||
@@ -61,7 +63,10 @@ inline bool source_timed_loot_respawn(
         const auto id = kOriginalTimedLootChoices[source.first + choice];
         if (id == kSourceUnspawnableItem) return false;
         // Construct round() of marker X/Y (Math.round behavior).
-        return ground.add({id, 1, kUseSourceItemCondition},
+        if(source_has_random_water_charge(id) && !spawn_rng)return false;
+        const auto charge=source_has_random_water_charge(id)
+            ? source_initial_water_charge((*spawn_rng)()) : kUseSourceItemCondition;
+        return ground.add({id, 1, charge},
                           std::floor(marker.x + 0.5f),
                           std::floor(marker.y + 0.5f));
     }
