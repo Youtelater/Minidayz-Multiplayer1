@@ -308,6 +308,27 @@ public:
         return reload_timeline_.begin(*rule,quick,
             [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
     }
+    bool collect_source_filter_water(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->item_id!=759 || item->count!=1 ||
+           !player_.state().alive || reload_timeline_.busy() ||
+           item_use_runtime_.busy() || bridge_crossing_.active())return false;
+        // Source glwater compares sprite181, whose authored collision
+        // bounds are 30x30, with Tilemap208's original polygons.
+        const auto& player=player_.state();
+        if(!terrain_collision_.water_overlaps(player.x,player.y,15.0f) &&
+           !world_.source_pond_overlaps(player.x,player.y,15.0f))return false;
+        auto next_inventory=inventory_;
+        auto next_runtime=item_use_runtime_;
+        if(!next_inventory.remove(slot,1) || !next_runtime.begin_filter_collection())
+            return false;
+        inventory_=next_inventory;
+        item_use_runtime_=next_runtime;
+        stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::canteenFill);
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
@@ -350,6 +371,12 @@ public:
         auto* scene=static_cast<WorldPreviewScene*>(context);
         if(!scene)return false;
         if(!scene->player_.state().alive)return true;
+        if(id==minidayz::items::ItemUseRuntime::kWaterFilterCollect){
+            // Complete the original Check_space_inventory(-1,760,100)
+            // after the Wait. If storage changed, retain the pending
+            // action rather than silently destroy the collected filter.
+            return scene->inventory_.add(760,1,0,100);
+        }
         if(!minidayz::items::apply_source_item_use_effect(id,secondary,
                scene->player_,scene->preview_rules_,scene->perks_.item_use_flags()))
             return false;
@@ -1125,6 +1152,8 @@ public:
                         else
                             (void)use_original_inventory_item(selected,
                                 action == 1);
+                    } else if (action == 5) {
+                        (void)collect_source_filter_water(selected);
                     } else if (action == 2) {
                         const std::uint16_t item_id = item->item_id;
                         if (ground_loot_.drop_from_inventory(
@@ -2160,11 +2189,12 @@ public:
                 }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
             }
             static constexpr const char* actions[] = {
-                "USE", "ALT", "DROP", "NEARBY", "SPLIT"
+                "USE", "ALT", "DROP", "NEARBY", "SPLIT", "COLLECT"
             };
-            for (int i = 0; i < 5; ++i) {
+            for (int i = 0; i < 6; ++i) {
                 if (i==3 || !selected_item || selected_item->empty() ||
-                             (i==4 && selected_item->count<2)) continue;
+                             (i==4 && selected_item->count<2) ||
+                             (i==5 && selected_item->item_id!=759)) continue;
                 const auto button=minidayz::items::ui::action_rect(i);
                 const std::uint16_t object=i==3?537:292;
                 (void)ui_art({object,0,0},button.x,button.y,button.w,button.h,0.61f);
