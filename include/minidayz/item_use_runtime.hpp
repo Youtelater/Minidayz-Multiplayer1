@@ -56,6 +56,15 @@ public:
         return true;
     }
 
+    // glwater event 684964905768019 consumes the good filter and waits
+    // two seconds before granting item 760 at charge 100.
+    static constexpr std::uint16_t kWaterFilterCollect = 0xfffd;
+    bool begin_filter_collection() noexcept {
+        if(busy())return false;
+        pending_={kWaterFilterCollect,kWaterUseSeconds};
+        return true;
+    }
+
     static const SourceMedicalRule* medical_rule(std::uint16_t item_id) noexcept {
         for (const auto& rule : kSourceMedicalRules)
             if (rule.item_id == item_id) return &rule;
@@ -127,7 +136,8 @@ public:
             pending_ = {};
             return;
         }
-        if (source_water_charge_per_unit(pending_.pending_medical_item_id)) {
+        if (pending_.pending_medical_item_id == kWaterFilterCollect ||
+            source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||
                 !complete_consume(consume_context,pending_.pending_medical_item_id,false)) {
                 pending_.seconds_remaining = 0.001f;
@@ -175,7 +185,8 @@ public:
                         : source_consume_rule(saved.pending_medical_item_id)
                             ? source_consume_rule(saved.pending_medical_item_id)->seconds
                             : source_water_charge_per_unit(saved.pending_medical_item_id) ||
-                              saved.pending_medical_item_id == kWaterCooldownOnly
+                              saved.pending_medical_item_id == kWaterCooldownOnly ||
+                              saved.pending_medical_item_id == kWaterFilterCollect
                                 ? kWaterUseSeconds : 0.0f;
             if (max_seconds == 0.0f || saved.seconds_remaining <= 0.0f ||
                 saved.seconds_remaining > max_seconds)
