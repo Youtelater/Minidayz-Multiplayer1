@@ -156,6 +156,29 @@ bool use_item_from_inventory(InventorySystem& inventory,
             player.adjust_thirst(static_cast<float>(used) / (100u*factor), rules.max_thirst);
         return true;
     }
+    // Original item_activate 240443286380760 subtracts 50 from the
+    // MRE's instance value, retaining the half-full ration after first use.
+    // The second use removes it; each use supplies the same source stats.
+    if(!secondary && item->item_id==85){
+        if(item->count!=1 || item->condition<50 || item->fractional_loss)return false;
+        const auto remaining=static_cast<std::uint8_t>(item->condition-50);
+        ItemUseEffect effect{};
+        if(!source_item_use_effect(85,false,perks,effect))return false;
+        auto next=inventory;
+        if(!next.remove(inventory_slot,1) ||
+           (remaining && !next.add_to_slot(inventory_slot,85,1,0,remaining)))return false;
+        if(delayed && !delayed->begin_consuming(85,false))return false;
+        inventory=next;
+        return delayed || apply_source_item_use_effect(85,false,player,rules,perks);
+    }
+    // Medkit 3636204879010892 uses six seconds of the source using_item
+    // animation before healing; it contains no Audio.Play action.
+    if(!secondary && item->item_id==ItemUseRuntime::kOriginalMedkitItemId && delayed){
+        auto next=inventory;
+        if(!next.remove(inventory_slot,1) || !delayed->begin_medkit())return false;
+        inventory=next;
+        return true;
+    }
     if (is_loaded_ammo_box(item->item_id))
         return !secondary && unpack_ammo_box(inventory, inventory_slot, *item);
     // Original Newspapers and Scout Handbook item-activate events consume

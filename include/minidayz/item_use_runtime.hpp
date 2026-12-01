@@ -39,14 +39,25 @@ public:
     const SourceConsumeRule* consuming() const noexcept {
         return source_consume_rule(pending_.pending_medical_item_id);
     }
+    static constexpr std::uint16_t kOriginalMedkitItemId=19;
+    static constexpr float kOriginalMedkitSeconds=6.0f;
+    bool begin_medkit() noexcept {
+        if(busy())return false;
+        pending_={kOriginalMedkitItemId,kOriginalMedkitSeconds};
+        return true;
+    }
     bool using_item_animation() const noexcept {
-        return consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
+        return pending_.pending_medical_item_id==kOriginalMedkitItemId ||
+            medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
     float consume_elapsed() const noexcept {
         const auto* row=consuming();
-        return using_item_animation()?std::max(0.0f,(row?row->seconds:kWaterUseSeconds)-remaining()):0.0f;
+        const auto* medical=medical_rule(pending_.pending_medical_item_id);
+        const float duration=row?row->seconds:medical?static_cast<float>(medical->cooldown_seconds):
+            pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:kWaterUseSeconds;
+        return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
     bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
         const auto* row=source_consume_rule(id,secondary);
@@ -141,7 +152,8 @@ public:
             pending_ = {};
             return;
         }
-        if (pending_.pending_medical_item_id == kWaterFilterCollect ||
+        if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
+            pending_.pending_medical_item_id == kWaterFilterCollect ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||
                 !complete_consume(consume_context,pending_.pending_medical_item_id,false)) {
@@ -181,6 +193,7 @@ public:
             float reading_seconds = 0.0f;
             std::uint32_t reading_experience = 0;
             const float max_seconds =
+                saved.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
                 source_reading_rule(saved.pending_medical_item_id,
                                     reading_seconds, reading_experience)
                     ? reading_seconds

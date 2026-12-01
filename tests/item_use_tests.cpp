@@ -214,6 +214,43 @@ int main() {
         static_assert(source_initial_water_charge(0xffffffffu)==100);
     }
 
+    // Verify the source MRE's two uses and the source medkit's Wait(6).
+    {
+        PlayerState hungry=initial;
+        hungry.hunger=0;hungry.thirst=0;hungry.health=10;
+        PlayerSystem survivor(hungry);
+        InventorySystem provisions;
+        ItemUseRuntime delayed;
+        assert(provisions.add_to_slot(0,85,1,0,100));
+        assert(use_item_from_inventory(provisions,0,survivor,rules,false,{},&delayed));
+        assert(provisions.slot(0)->condition==50 && delayed.remaining()==3);
+        assert(survivor.state().hunger==0);
+        struct Context {PlayerSystem* player; const PlayerRules* rules;};
+        Context ctx{&survivor,&rules};
+        auto complete=[](void* ptr,std::uint16_t id,bool secondary) noexcept {
+            auto& c=*static_cast<Context*>(ptr);
+            return apply_source_item_use_effect(id,secondary,*c.player,*c.rules,{});
+        };
+        delayed.update(3,survivor,nullptr,nullptr,complete,&ctx);
+        assert(survivor.state().hunger==40 && survivor.state().thirst==40);
+        assert(use_item_from_inventory(provisions,0,survivor,rules,false,{},&delayed));
+        assert(provisions.count(85)==0);
+        delayed.update(3,survivor,nullptr,nullptr,complete,&ctx);
+        assert(survivor.state().hunger==80 && survivor.state().thirst==80);
+        assert(provisions.add_to_slot(0,19,1));
+        assert(use_item_from_inventory(provisions,0,survivor,rules,false,{},&delayed));
+        assert(provisions.count(19)==0 && survivor.state().health==10);
+        assert(delayed.using_item_animation() && delayed.remaining()==6);
+        delayed.update(2,survivor,nullptr,nullptr,complete,&ctx);
+        assert(delayed.consume_elapsed()==2 && survivor.state().health==10);
+        ItemUseRuntime resumed;
+        assert(resumed.restore(delayed.snapshot()));
+        resumed.update(4,survivor,nullptr,nullptr,complete,&ctx);
+        assert(!resumed.busy() && survivor.state().health==60);
+        assert(resumed.begin(18) && resumed.using_item_animation());
+        assert(resumed.consume_elapsed()==0);
+    }
+
     InventorySystem inventory;
     assert(inventory.add(1, 1));
     assert(use_item_from_inventory(inventory, 0, player, rules));

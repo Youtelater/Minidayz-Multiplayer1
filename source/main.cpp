@@ -366,6 +366,8 @@ public:
             using minidayz::items::SourceConsumeSound;
             if(minidayz::items::source_water_charge_per_unit(item_id))
                 stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::waterSip);
+            else if(!secondary && (item_id==18 || item_id==26))
+                stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::bandage);
             else if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
                 const auto cue=row->sound==SourceConsumeSound::drink
                     ?minidayz::OriginalWorldSound::drinkSoda0
