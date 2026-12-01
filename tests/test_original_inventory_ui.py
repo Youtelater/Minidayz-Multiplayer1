@@ -237,3 +237,66 @@ assert len(records)==164
 for id,obj,frame in records:
     assert (obj,frame) in frames[id], (id,obj,frame)
 print("PASS: original equipment GUI frames and live nearby geometry")
+
+
+# All 66 original firearm templates initialize attachment variables 17-20
+# to zero. Normal Spawn_drop never overrides those values for firearm IDs.
+# Empty factory attachment state is therefore source-authored, not missing.
+firearm_ids=set(range(151,200)) | set(range(230,247))
+map_layout=next(layout for layout in project[5] if layout[0]=="Map")
+firearm_objects={}
+for layer in map_layout[6]:
+    for instance in layer[14] if len(layer)>14 else []:
+        values=instance[3]
+        if not isinstance(values,list) or len(values)<21:
+            continue
+        if not isinstance(values[16],list) or not values[16]:
+            continue
+        item=values[16][0]
+        if not isinstance(item,int) or item not in firearm_ids:
+            continue
+        assert values[17:21]==[[0]]*4,(item,values[17:21])
+        firearm_objects[item]=instance[1]
+assert set(firearm_objects)==firearm_ids
+def source_events(events):
+    for event in events:
+        if isinstance(event,list) and len(event)>=7 and event[0]==0:
+            yield event
+            if len(event)>7:
+                yield from source_events(event[7])
+game_events=next(sheet[1] for sheet in project[6] if sheet[0]=="Game_events")
+source_by_uid={event[4]:event for event in source_events(game_events)}
+spawn=source_by_uid[5418835019314848]
+for event in spawn[7]:
+    if not isinstance(event,list) or len(event)<7 or event[0]!=0:
+        continue
+    firearm=False
+    for condition in event[5]:
+        if condition[:2]!=[189,112]:
+            continue
+        param=condition[9][-1][1]
+        if isinstance(param,list) and param[0]==0 and param[1] in firearm_ids:
+            firearm=True
+    if not firearm:
+        continue
+    for child in source_events([event]):
+        for action in child[6]:
+            if action[0] not in firearm_objects.values() or action[1]!=88 or len(action)<6:
+                continue
+            assert action[5][0] not in [[10,17],[10,18],[10,19],[10,20]]
+assert "draw_original_firearm_card(renderer,item_id,weapon_state" in bottom
+assert "kFirearmGuiPins[gui.frame][j]" in src
+assert "objects[]={768,769,774,949}" in src
+print("PASS: all 66 original firearm templates and normal Spawn_drop start with no attached parts")
+
+# Original MRE decrements instance value by 50, and original medkit
+# waits six seconds before adding health. Neither may become one
+# immediate generic consumption in native gameplay.
+mre=source_by_uid[240443286380760]
+assert any(a[:2]==[189,272] and a[5]==[[7,[18,[12,[5,[20,189,93,False,None,[[0,1]]],[0,50]],[0,0]],[0,0],[5,[20,189,93,False,None,[[0,1]]],[0,50]]]]] for a in mre[6])
+assert any(a[:2]==[-1,54] and a[5]==[[0,[0,3]]] for a in mre[6])
+medkit=source_by_uid[3636204879010892]
+wait=next(i for i,a in enumerate(medkit[6]) if a[:2]==[-1,54] and a[5]==[[0,[0,6]]])
+heal=next(i for i,a in enumerate(medkit[6]) if a[:2]==[181,83] and a[5]==[[10,15],[7,[0,50]]])
+assert wait<heal
+print("PASS: original MRE charge and medkit wait provenance")
