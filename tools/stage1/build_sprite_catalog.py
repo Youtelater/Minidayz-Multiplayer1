@@ -154,6 +154,20 @@ def main() -> int:
     for oi, ai, name, count, speed, loop in animations:
         safe = name.replace("\\", "\\\\").replace('"', '\\"')
         header.append(f'{{{oi},{ai},"{safe}",{count},{cf(speed)},{str(loop).lower()}}},')
+    header += ["};",
+        "// Original t1 GUI firearm named imagepoints used by Pin position-only.",
+        "struct FirearmGuiPin { float x,y; bool present; };",
+        "inline constexpr FirearmGuiPin kFirearmGuiPins[][4] = {"]
+    for frame in objects[1][7][0][7]:
+        points = {name: (x,y) for name,x,y in frame[9]}
+        pins = []
+        for name in ("scope", "silencer", "belt", "gl"):
+            if name in points:
+                x,y = points[name]
+                pins.append("{" + cf(x) + "," + cf(y) + ",true}")
+            else:
+                pins.append("{0.0f,0.0f,false}")
+        header.append("{" + ",".join(pins) + "},")
     header += ["};", "} // namespace minidayz::stage1", ""]
     HEADER.write_text("\n".join(header), encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="minidayz_frames_") as tmp:

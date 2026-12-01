@@ -67,8 +67,28 @@ def main():
                 index=mapping.setdefault(rect,len(mapping))
                 expected.append((oi,ai,fi,index%MAX_FRAMES_PER_ATLAS,
                                 f"{ident(fr[0])}_p{index//MAX_FRAMES_PER_ATLAS:03d}"))
+    # Independently check named GUI imagepoints, including the original
+    # off-frame positions. Do not clamp those coordinates to the sprite.
+    header_text=HEADER.read_text(encoding="utf-8")
+    pin_text=header_text.split("kFirearmGuiPins[][4] = {",1)[1].split("\n};",1)[0]
+    pin_rows=re.findall(r"\{([^{}]+)\}",pin_text)
+    expected_pins=[]
+    for fr in objects[1][7][0][7]:
+        points={name:(x,y) for name,x,y in fr[9]}
+        for name in ("scope","silencer","belt","gl"):
+            x,y=points.get(name,(0,0))
+            expected_pins.append((x,y,name in points))
+    assert len(pin_rows)==len(expected_pins)
+    for row,(x,y,present) in zip(pin_rows,expected_pins):
+        ax,ay,ap=row.split(",")
+        assert abs(float(ax.removesuffix("f"))-x)<1e-7
+        assert abs(float(ay.removesuffix("f"))-y)<1e-7
+        assert (ap=="true")==present
+    for obj,count in ((768,9),(769,7),(774,4),(949,11)):
+        assert len(objects[obj][7][0][7])==count
+    print("Verified original firearm GUI pin coordinates and attachment frame counts")
     actual=[]
-    for line in HEADER.read_text(encoding="utf-8").splitlines():
+    for line in header_text.splitlines():
         m=RECORD.match(line)
         if m:
             oi,ai,fi,idx=(int(m[k]) for k in range(1,5))

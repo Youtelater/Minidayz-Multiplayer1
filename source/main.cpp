@@ -2178,8 +2178,11 @@ public:
                 const float readout_height=reload_rule && i==7 ? 22.0f : 0.0f;
                 // Keep the fitted icon inside the card and clear of the
                 // firearm's two status lines.
-                draw_inventory_item(renderer,item_id,x+w*0.5f,y+(h-readout_height)*0.5f,
-                    w-4,h-readout_height-4,0.86f,i==7?-1.5707963268f:0.0f);
+                const auto weapon_state=equipment_.weapon_state(i==8);
+                if(i!=7 || !draw_original_firearm_card(renderer,item_id,weapon_state,
+                    x+w*0.5f,y+(h-readout_height)*0.5f,w-4,h-readout_height-4))
+                    draw_inventory_item(renderer,item_id,x+w*0.5f,y+(h-readout_height)*0.5f,
+                        w-4,h-readout_height-4,0.86f,i==7?-1.5707963268f:0.0f);
                 const auto condition=i==5 ? inventory_.equipped_backpack_condition()
                     : i==6 ? inventory_.equipped_satchel_condition()
                     : i==8 ? equipment_.quick_pistol_snapshot().condition
@@ -2212,13 +2215,20 @@ public:
                 "USE", "ALT", "DROP", "NEARBY", "SPLIT", "COLLECT"
             };
             if(!selected_item && (selected_equipment_slot_==7 || selected_equipment_slot_==8)) {
-                const auto state=equipment_.weapon_state(selected_equipment_slot_==8);
+                const bool quick=selected_equipment_slot_==8;
+                const auto state=equipment_.weapon_state(quick);
+                const auto weapon=quick?equipment_.quick_pistol():
+                    equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
                 constexpr int slots[]={0,1,2,4};
-                constexpr const char* labels[]={"SCOPE","MUZZLE","BELT","GRIP"};
-                for(unsigned j=0;j<4;++j)if(state.value(static_cast<std::uint8_t>(17+j))){
+                for(unsigned j=0;j<4;++j){
+                    const auto variable=static_cast<std::uint8_t>(17+j);
+                    const auto attachment=minidayz::items::source_attached_item(
+                        weapon,quick,variable,state.value(variable));
+                    if(!attachment)continue;
                     const auto b=minidayz::items::ui::action_rect(slots[j]);
                     (void)ui_art({292,0,0},b.x,b.y,b.w,b.h,0.61f);
-                    renderer.draw_text(labels[j],b.x+5.0f,b.y+6.0f,0.23f);
+                    draw_inventory_item(renderer,attachment,b.x+10,b.y+b.h*0.5f,18,19,0.84f);
+                    renderer.draw_text("OFF",b.x+22.0f,b.y+7.0f,0.20f);
                 }
             }
             for (int i = 0; i < 6; ++i) {
@@ -3604,6 +3614,65 @@ private:
 
     static constexpr std::size_t kInventoryPageSize = minidayz::items::ui::kPageSize;
     static constexpr std::size_t kCraftPageSize = 3;
+
+    // Root item_activate pins t768/t769/t774/t949 to t1's named
+    // scope/silencer/belt/gl imagepoints. Pin mode 1 is position-only:
+    // rotate the parent's coordinates, not the already vertical child art.
+    // Fit the entire source composition to the 3DS card, not each image
+    // separately, so installed attachments preserve their relative size.
+    static bool draw_original_firearm_card(minidayz::Renderer& renderer,
+        std::uint16_t item,const minidayz::items::WeaponItemState& state,
+        float x,float y,float width,float height) noexcept {
+        using namespace minidayz::stage1;
+        const auto gui=minidayz::items::ui::original_gui_icon(item);
+        if(gui.object!=1 || gui.frame>=sizeof(kFirearmGuiPins)/sizeof(kFirearmGuiPins[0])
+           || width<=0 || height<=0)return false;
+        const auto find_frame=[](std::uint16_t object,std::uint32_t frame)
+            ->const SpriteFrameDef* {
+            const auto* end=kSpriteFrames+kSpriteFrameCount;
+            const auto key=std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{object,0,frame};
+            const auto* f=std::lower_bound(kSpriteFrames,end,key,[](const auto& a,const auto& b){
+                return std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{a.object,a.animation,a.frame}<b;
+            });
+            return f!=end && f->object==object && f->animation==0 && f->frame==frame
+                && f->width>0 && f->height>0?f:nullptr;
+        };
+        const auto* base=find_frame(1,gui.frame);
+        if(!base || base->width<=1 || base->height<=1)return false;
+        struct Overlay {const SpriteFrameDef* frame{};float x{},y{};};
+        Overlay overlay[4]{};
+        constexpr std::uint16_t objects[]={768,769,774,949};
+        // Rotated base rectangle relative to the original frame hotspot.
+        float left=-base->origin_y*base->height;
+        float right=(1.0f-base->origin_y)*base->height;
+        float top=-(1.0f-base->origin_x)*base->width;
+        float bottom=base->origin_x*base->width;
+        for(unsigned j=0;j<4;++j){
+            const auto var=static_cast<std::uint8_t>(17+j);
+            const auto value=state.value(var);
+            const auto& pin=kFirearmGuiPins[gui.frame][j];
+            if(!value || !pin.present ||
+               !minidayz::items::source_attached_item(item,false,var,value))continue;
+            const auto* f=find_frame(objects[j],value);
+            if(!f || f->width<=1 || f->height<=1)continue;
+            const float px=(pin.y-base->origin_y)*base->height;
+            const float py=-(pin.x-base->origin_x)*base->width;
+            overlay[j]={f,px,py};
+            left=std::min(left,px-f->origin_x*f->width);
+            right=std::max(right,px+(1.0f-f->origin_x)*f->width);
+            top=std::min(top,py-f->origin_y*f->height);
+            bottom=std::max(bottom,py+(1.0f-f->origin_y)*f->height);
+        }
+        const float scale=std::min(width/(right-left),height/(bottom-top));
+        const float bx=x-(left+right)*scale*0.5f;
+        const float by=y-(top+bottom)*scale*0.5f;
+        if(!renderer.draw_source_sprite(1,0,gui.frame,bx,by,
+            scale,scale,0.86f,-1.5707963268f))return false;
+        for(const auto& o:overlay)if(o.frame)
+            (void)renderer.draw_source_sprite(o.frame->object,0,o.frame->frame,
+                bx+o.x*scale,by+o.y*scale,scale,scale,0.87f);
+        return true;
+    }
 
     static void draw_inventory_item(minidayz::Renderer& renderer,
                                     std::uint16_t item_id, float x, float y,
