@@ -369,12 +369,15 @@ public:
             else if(!secondary && (item_id==18 || item_id==26))
                 stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::bandage);
             else if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
-                const auto cue=row->sound==SourceConsumeSound::drink
-                    ?minidayz::OriginalWorldSound::drinkSoda0
-                    :row->sound==SourceConsumeSound::crunchy
-                        ?minidayz::OriginalWorldSound::eatingCrunchy0
-                        :minidayz::OriginalWorldSound::eatingSoft0;
-                stage2_audio_.play_original_world_sound(cue);
+                using Sound=minidayz::OriginalWorldSound;
+                switch(row->sound){
+                    case SourceConsumeSound::drink:stage2_audio_.play_original_world_sound(Sound::drinkSoda0);break;
+                    case SourceConsumeSound::crunchy:stage2_audio_.play_original_world_sound(Sound::eatingCrunchy0);break;
+                    case SourceConsumeSound::soft:stage2_audio_.play_original_world_sound(Sound::eatingSoft0);break;
+                    case SourceConsumeSound::whiskey:stage2_audio_.play_original_world_sound(Sound::whiskeyUse);break;
+                    case SourceConsumeSound::vitamins:stage2_audio_.play_original_world_sound(Sound::vitaminsUse);break;
+                    case SourceConsumeSound::silent:break;
+                }
             }
         }
         return used;

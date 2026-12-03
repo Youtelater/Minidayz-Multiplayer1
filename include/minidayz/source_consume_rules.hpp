@@ -4,7 +4,7 @@ namespace minidayz::items {
 // Extracted from the root Construct Game_events item_activate/item_activate2
 // audio actions, PlayerCollision181.var21=1 and first Wait before var21=0.
 // All three recordings play at -10 dB. Do not classify by guessed food type.
-enum class SourceConsumeSound : std::uint8_t { soft, crunchy, drink };
+enum class SourceConsumeSound : std::uint8_t { soft, crunchy, drink, silent, whiskey, vitamins };
 struct SourceConsumeRule {
     std::uint16_t item_id;
     bool secondary;
@@ -23,11 +23,15 @@ inline constexpr SourceConsumeRule kSourceConsumeRules[]{
     {8,false,SourceConsumeSound::drink,2.0f,6190132969761093ULL},
     {9,false,SourceConsumeSound::drink,2.0f,9445752062606524ULL},
     {10,false,SourceConsumeSound::drink,2.0f,5615295536129311ULL},
+    {25,false,SourceConsumeSound::whiskey,2.0f,823287800501128ULL},
+    {28,false,SourceConsumeSound::silent,6.0f,284692480162693ULL},
     {27,false,SourceConsumeSound::soft,2.0f,668869836644454ULL},
     {30,false,SourceConsumeSound::drink,2.0f,513278454363525ULL},
     {31,false,SourceConsumeSound::soft,2.0f,664292209374328ULL},
     {32,false,SourceConsumeSound::soft,2.0f,924310929639521ULL},
     {33,false,SourceConsumeSound::soft,2.0f,784806617951451ULL},
+    {34,false,SourceConsumeSound::silent,3.0f,183674645158829ULL},
+    {708,false,SourceConsumeSound::vitamins,2.0f,113118391751308ULL},
     {60,true,SourceConsumeSound::soft,3.0f,4545757416560946ULL},
     {61,false,SourceConsumeSound::soft,3.0f,6894560624278819ULL},
     {63,false,SourceConsumeSound::drink,2.0f,435941792839578ULL},

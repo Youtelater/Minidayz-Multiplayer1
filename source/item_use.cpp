@@ -265,6 +265,8 @@ bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
         if (!factor || secondary) return false;
         effect.thirst = static_cast<float>(kWaterSipCharge) / factor;
     }
+    // Original item708 event clears bleeding after its two-second wait.
+    if(item_id==708 && !secondary)player.set_bleeding(0.0f,rules.max_bleeding);
     if (effect.hunger != 0.0f && rules.max_hunger > 0.0f)
         player.adjust_hunger(effect.hunger, rules.max_hunger);
     if (effect.thirst != 0.0f && rules.max_thirst > 0.0f)

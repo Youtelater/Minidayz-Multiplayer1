@@ -91,6 +91,46 @@ int main() {
     }
 
     ItemUseEffect effect{};
+    // Source child events: all eleven previously omitted consumables.
+    {
+        constexpr struct {unsigned id;float food,water,blood;} rows[]{
+            {61,50,10,15},{63,0,20,0},{72,35,10,30},
+            {95,20,10,5},{96,30,10,10},{97,0,0,0},
+            {718,10,10,0},{720,35,10,20},{724,20,5,5},
+            {725,60,15,30},{726,35,20,10}
+        };
+        for(const auto& row:rows){
+            ItemUseEffect extracted{};
+            assert(source_item_use_effect(row.id,false,extracted));
+            assert(extracted.hunger==row.food && extracted.thirst==row.water &&
+                   extracted.health==row.blood);
+            InventorySystem inv;
+            PlayerState before=initial;
+            before.hunger=0;before.thirst=0;before.health=10;
+            PlayerSystem actor(before);
+            ItemUseRuntime pending;
+            assert(inv.add_to_slot(0,row.id,1));
+            assert(use_item_from_inventory(inv,0,actor,rules,false,{},&pending));
+            assert(inv.count(row.id)==0 && pending.busy());
+            struct Context {PlayerSystem* actor;const PlayerRules* rules;};
+            Context ctx{&actor,&rules};
+            const auto complete=[](void* context,std::uint16_t id,bool secondary) noexcept {
+                auto& c=*static_cast<Context*>(context);
+                return apply_source_item_use_effect(id,secondary,*c.actor,*c.rules,{});
+            };
+            pending.update(10,actor,nullptr,nullptr,complete,&ctx);
+            assert(!pending.busy());
+            assert(actor.state().hunger==row.food && actor.state().thirst==row.water &&
+                   actor.state().health==10+row.blood);
+        }
+        PlayerState wounded=initial;wounded.health=10;wounded.bleeding=1;
+        PlayerSystem actor(wounded);
+        assert(apply_source_item_use_effect(708,false,actor,rules,{}));
+        assert(actor.state().bleeding==0 && actor.state().health==60);
+        assert(source_consume_rule(25,false)->sound==SourceConsumeSound::whiskey);
+        assert(source_consume_rule(28,false)->seconds==6.0f);
+        assert(source_consume_rule(34,false)->sound==SourceConsumeSound::silent);
+    }
     assert(source_item_use_effect(1, false, effect));
     assert(effect.hunger == 30.0f && effect.thirst == 5.0f);
     assert(source_item_use_effect(8, false, effect));

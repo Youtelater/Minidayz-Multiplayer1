@@ -253,7 +253,9 @@ void Stage2Audio::play(std::size_t which) noexcept {
         const bool source_item_drink=which==13u &&
             (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::whiskeyUse) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::vitaminsUse));
         const bool water_sip=which==13u &&
             (loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::bandage));
@@ -279,7 +281,9 @@ void Stage2Audio::play(std::size_t which) noexcept {
     const bool source_item_drink=which==13u &&
         (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0));
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::whiskeyUse) ||
+             loaded_world_cue_==static_cast<int>(OriginalWorldSound::vitaminsUse));
     const bool water_sip=which==13u &&
         (loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip) ||
              loaded_world_cue_==static_cast<int>(OriginalWorldSound::bandage));
@@ -327,7 +331,9 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/eatingcrunchy_0.wav",
         "romfs:/wav/whiskey.wav",
         "romfs:/wav/md_canteen_fill.wav",
-        "romfs:/wav/bandage.wav" // original bandage and rags, -5 dB
+        "romfs:/wav/bandage.wav", // original bandage and rags, -5 dB
+        "romfs:/wav/whiskey.wav", // item25 uses -10 dB, unlike bottle sips
+        "romfs:/wav/vitamins.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

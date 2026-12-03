@@ -1587,3 +1587,10 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Factory attachment defaults verified directly against the supplied root Construct source: all 66 firearm templates (IDs 151–199 and 230–246) have variables 17–20 initialized to zero, and normal Spawn_drop branches do not write these fields for firearms. The existing zero-initialized native state is correct for these paths. Added permanent source regression in 5f7d46af; this closes the normal factory-default audit, not specialized externally supplied weapons.
 - Native regression 46553270912 passed for the attachment artwork integration at 45aa125b. The MRE/medical changes and new source contract assertions still require their own CI completion. No emulator run has been performed.
+
+
+### 2026-12-02 — Step 4B nested item event correction
+- Previous baseline be110578 passed [native regression](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/46553958435) and [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/46553958427).
+- Original source item selectors for 61,63,72,95,96,97,718,720,724,725,726 have a condition-free immediate child containing the actual activation actions. The old effect catalog omitted every one of these branches. Source-pinned extraction now yields 51 rows rather than 40, including the deliberately zero-stat item97; the existing source Wait and sound scheduler now executes these consumables. Added native tests for each row and end-to-end delayed consumption.
+- Whiskey25 plays Whiskey at -10 dB and waits 2 seconds, item28 waits 6 seconds silently, item34 waits 3 seconds silently, and item708 plays vitamins at -10 dB, waits 2 seconds and clears bleeding before healing. Original sound/timing audit now covers 50 rows. Item708's additional LP timer/combat effects, vitamins regeneration and other auxiliary effects are not certified in this patch.
+- New CI/emulator verification pending. Specialized item action coverage, extra source timers and movement parity still open; no claim of full Step 4 completion.

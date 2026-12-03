@@ -96,6 +96,19 @@ def conditional_perk_effects(event):
         bonuses[key] += float(when_true[1])
     return bonuses
 
+# Source item_activate branches whose actual stat actions live in a
+# condition-free immediate child of the item-ID selector. Do not flatten
+# arbitrary conditional recipes, weapon activations or sibling branches.
+NESTED_EFFECT_UIDS = {
+    61: 6894560624278819, 63: 435941792839578,
+    72: 28572429057468, 95: 752991817793409,
+    96: 271171644921169, 718: 104959339701032,
+    720: 565909940566240, 724: 238711856603528,
+    725: 479904166108363, 726: 917490604215278,
+    # Source intentionally consumes item97 with no stat change.
+    97: 337447754208487,
+}
+
 def main():
     if not PROJECT.is_file():
         raise SystemExit(f"Missing original Construct project: {PROJECT}")
@@ -119,9 +132,23 @@ def main():
             item_id = item_parameter(event)
             if item_id is None:
                 continue
-            effect = direct_effects(event)
-            bonuses = conditional_perk_effects(event)
-            if not any(effect.values()) and not any(bonuses.values()):
+            effect_event = event
+            nested = not secondary and item_id in NESTED_EFFECT_UIDS
+            if nested:
+                matches = [child for child in children(event)
+                           if isinstance(child, list) and len(child) >= 7
+                           and child[0] == 0 and child[4] == NESTED_EFFECT_UIDS[item_id]]
+                if len(matches) != 1 or matches[0][5] or event[6]:
+                    raise SystemExit(f"Original nested item-use ancestry changed: {item_id}")
+                effect_event = matches[0]
+                if not any(a[:2] == [189, 272] for a in effect_event[6]):
+                    # Canned prepared foods use an ancestor check or
+                    # the source inventory action in their source branch.
+                    if item_id not in (724, 725, 726):
+                        raise SystemExit(f"Original consume action missing: {item_id}")
+            effect = direct_effects(effect_event)
+            bonuses = conditional_perk_effects(effect_event)
+            if not any(effect.values()) and not any(bonuses.values()) and not (nested and item_id == 97):
                 continue
             key = (item_id, secondary)
             if key in seen:
@@ -130,8 +157,8 @@ def main():
             rows.append((item_id, secondary, effect, bonuses))
 
     rows.sort(key=lambda row: (row[0], row[1]))
-    if len(rows) != 40:
-        raise SystemExit(f"Expected 40 direct source item-use effect rows, found {len(rows)}")
+    if len(rows) != 51:
+        raise SystemExit(f"Expected 51 source item-use effect rows, found {len(rows)}")
 
     lines = [
         "#pragma once", "#include <cstddef>", "#include <cstdint>",
