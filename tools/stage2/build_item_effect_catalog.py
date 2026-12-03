@@ -142,10 +142,14 @@ def main():
                     raise SystemExit(f"Original nested item-use ancestry changed: {item_id}")
                 effect_event = matches[0]
                 if not any(a[:2] == [189, 272] for a in effect_event[6]):
-                    # Canned prepared foods use an ancestor check or
-                    # the source inventory action in their source branch.
-                    if item_id not in (724, 725, 726):
-                        raise SystemExit(f"Original consume action missing: {item_id}")
+                    # Prepared meals replace the selected cell with item132.
+                    replacement = [[1, [2, "Check_space_inventory"]],
+                        [13, [7, [0, -1]], [7, [0, 132]],
+                         [7, [20, 189, 93, False, None, [[0, 1]]]]]]
+                    if item_id not in (724, 725, 726) or not any(
+                        a[:2] == [189, 69] and a[5] == replacement
+                        for a in effect_event[6]):
+                        raise SystemExit(f"Original consume or replacement action missing: {item_id}")
             effect = direct_effects(effect_event)
             bonuses = conditional_perk_effects(effect_event)
             if not any(effect.values()) and not any(bonuses.values()) and not (nested and item_id == 97):

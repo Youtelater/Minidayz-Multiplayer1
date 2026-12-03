@@ -245,6 +245,19 @@ bool use_item_from_inventory(InventorySystem& inventory,
         return false;
     }
     const auto item_id=item->item_id;
+    // Source item724/725/726 Check_space_inventory(-1,132,value)
+    // replaces the prepared meal with its empty container in the same
+    // selected inventory cell before the animation.
+    if(!secondary && (item_id==724 || item_id==725 || item_id==726)){
+        const auto old=*item;
+        auto next=inventory;
+        if(!next.remove(inventory_slot,old.count) ||
+           !next.add_to_slot(inventory_slot,132,old.count,0,old.condition,old.fractional_loss))
+            return false;
+        if(delayed && !delayed->begin_consuming(item_id,false))return false;
+        inventory=next;
+        return delayed || apply_source_item_use_effect(item_id,false,player,rules,perks);
+    }
     // Construct consumes the selected stack before its Wait and updates
     // stats afterwards. Persist the pending action using the existing save
     // item-use snapshot; each mapped ID has exactly one activation variant.
