@@ -93,9 +93,18 @@ assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_wuran"],[7,[0,0]]] for a in leave
 for obj,size in ((181,30),(1126,2000)):
     frame=project[3][obj][7][0][7][0]
     assert frame[4:6]==[size,size] and frame[7:9]==[0.5,0.5] and frame[10]==[]
-assert "!contamination_contact && !source_player_in_contamination(false)" in native
-assert "source_contamination_overlap(dx,dy)" in native
-print("PASS source contamination radius and independent sprite-overlap exit")
+outer=event(708791611740826)
+outer_reset=event(683836144144955)
+assert outer_reset in outer[7]
+assert any(c[:2]==[181,108] and not c[5] and c[9]==[[4,1126]] for c in outer[5])
+assert any(c[:2]==[-1,51] and c[9][1:]==[[8,4],[7,[0,800]]] for c in outer[5])
+assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_wuran"],[7,[0,0]]] for a in outer_reset[6])
+positions={e[4]:p for p,e,_ in records}
+assert positions[1908476774148344]<positions[1111579851506865]<positions[1027235222418626]<positions[708791611740826]<positions[1542390308775335]
+reset="if(!contamination_contact)source_survival_.clear_contamination();"
+assert reset in native
+assert native.index("source_survival_.consume_contamination_mask_wear(contamination_mask)")<native.index(reset)<native.index("source_survival_.contamination_tick(player_,")
+print("PASS source contamination exit and outer-band reset, ordered after States/filter wear")
 
 # Source live ordinary needs are skipped during Smoked; sleep is unconditional.
 smoked=event(742352879249613)

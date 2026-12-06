@@ -1673,8 +1673,6 @@ public:
         // tutorial UI, so Tutor_hint_* guards remain zero while playing.
         const bool contamination_contact=source_player_in_contamination();
         const bool contamination_mask=source_player_has_contamination_mask();
-        if(!contamination_contact && !source_player_in_contamination(false))
-            source_survival_.clear_contamination();
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
@@ -1692,6 +1690,11 @@ public:
         // existing frame's protection flag until the next update.
         if(source_survival_.consume_contamination_mask_wear(contamination_mask))
             (void)equipment_.damage_condition_hundredths(minidayz::items::EquipmentSlot::head,10);
+        // Player stats 1027235222418626 and 708791611740826/683836144144955
+        // reset exposure after States and filter wear, before Every(1).
+        // Both leaving the sprite and remaining inside it but beyond 800
+        // clear perk_wuran; they are separate original event branches.
+        if(!contamination_contact)source_survival_.clear_contamination();
         // Original independent Every(1) event 682069609915818 is
         // below the five-second States block. The tutorial guards are
         // inactive during the native single-player world.

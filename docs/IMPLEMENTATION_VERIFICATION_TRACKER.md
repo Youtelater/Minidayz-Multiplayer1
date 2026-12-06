@@ -1714,3 +1714,8 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### December 6 — Step 4A Smoked needs guard
 
 - Root live States first child 742352879249613 checks Sprite181 boolean var52 and intentionally does nothing; its Else 750455457463727 deducts ordinary hunger/thirst. Native live dispatch now skips only that deduction while a restored Smoked timer is active, preserving temperature, sickness and other independent ticks. Sleep repeat 985925996128270 has unconditional needs deductions. Added native timer-expiry regression and direct original-event ordering audit. Smoking item activation (fire requirement, spend, audio, animation and status start) is still missing; this change is not full smoking parity. CI/emulator verification pending.
+
+
+### December 6 — Step 4A contamination outer-band reset reconciliation
+
+- Rechecked the full root Player stats sequence after concurrent commits 82c6442a and 30a09ee1. Original 1027235222418626 resets on non-overlap, but sibling 708791611740826 has an overlapping distance >800 guard and child 683836144144955 also resets perk_wuran. Corrected live reset to cover both branches, and moved it after States/filter wear but before the one-second exposure/infection event, matching root order. Kept the source overlap geometry and concurrent Smoked changes. Regression assertions now cover the outer-band reset and actual event order; latest CI and emulator checks pending. Multiple simultaneously overlapping contamination sprites remain unaudited. Chemical isolation activation remains open.
