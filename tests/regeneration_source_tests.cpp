@@ -168,6 +168,35 @@ int main() {
         assert(actor.state().infection==0);
     }
     {
+        SourceSurvivalState state;
+        state.complete_item(708,true);
+        assert(!state.radiation_medication_active());
+        state.complete_item(708,false);
+        assert(state.snapshot().radiation_medication_seconds==120);
+        state.update(119);
+        assert(state.radiation_medication_active());
+        state.complete_item(708,false); // Named Timer restarts, not additive.
+        state.update(120);
+        assert(!state.radiation_medication_active());
+        auto invalid=state.snapshot();invalid.radiation_medication_seconds=121;
+        assert(!state.restore(invalid));
+        PlayerState initial{};initial.health=100;
+        PlayerSystem actor(initial);
+        const auto rules=source_survival_rules(SurvivalDifficulty::regular);
+        assert(!state.consume_contamination_mask_wear(true));
+        state.contamination_tick(actor,rules,true);
+        assert(!state.consume_contamination_mask_wear(false));
+        assert(!state.consume_contamination_mask_wear(true,true));
+        assert(state.consume_contamination_mask_wear(true));
+        assert(!state.consume_contamination_mask_wear(true));
+        state.update(0.5f);
+        assert(!state.consume_contamination_mask_wear(true));
+        state.update(0.11f);
+        assert(state.consume_contamination_mask_wear(true));
+        state.clear_contamination();state.update(3);
+        assert(!state.consume_contamination_mask_wear(true));
+    }
+    {
         minidayz::world_source::SourceBleedingDecals decals;
         decals.spawn(10,20,0,0,0);
         auto newest=decals.at_in_creation_order(decals.size()-1);

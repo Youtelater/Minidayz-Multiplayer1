@@ -1653,3 +1653,9 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Root accepted zombie hit children 791147402355693 and 507447921773060 restart Bleed for 60 seconds (30 only at Metabolism level 2), set var22, and use the original choose(0..4)==1 or fresh-zombie condition. Implemented a source-verified hit entry point and live timer expiration/cure handling; the optional save extension preserves the timer, with legacy saves retaining prior state. Root 919883555479350 uses the same named Barbwire timer as wire contact, replacing var6 with 50 for two seconds. Implemented shared-timer behavior, not additive penalties. Added native and root source regression assertions.
 - Actual accepted NPC hit dispatch is still a Step 5 dependency, not a new guessed collision attack. The wound/tank entry points are ready for that source event dispatcher; no claim of full gameplay parity. Special radiation/isolation, item deployment and remaining Step 4B actions remain open. CI and emulator checks not yet confirmed.
+
+
+### Step 4A/B — LP medication timer and contaminated-zone mask wear
+
+- Root item708 completion 113118391751308 starts named LP Timer(120), sets perk_lanpian and shows t1185. Root 818620925002184 clears it on expiry. Added the successful-use timer, original HUD art and optional backward-compatible save trailer. Root event 1111579851506865 subtracts 0.1 mask condition every 0.6 seconds while exposed and not isolated; native live equipment wear uses the existing fractional-condition path, and the cadence follows the original C2 Every backlog rule. Added host and original-source regression assertions.
+- The dedicated map_fs bunker mode, radiation damage/bleeding consumer, full chemical clothing/isolation UI and combat integration remain open. No invented world-mode trigger was added. New CI and emulator verification pending.

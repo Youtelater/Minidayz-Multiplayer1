@@ -1682,6 +1682,11 @@ public:
             source_survival_.five_second_tick(player_,preview_rules_,
                 selected_difficulty_,perks_,world_.source_random(),false,contamination_mask);
         }
+        // Original mask filter wear runs before the one-second exposure
+        // event and after the five-second States event. Preserve the
+        // existing frame's protection flag until the next update.
+        if(source_survival_.consume_contamination_mask_wear(contamination_mask))
+            (void)equipment_.damage_condition_hundredths(minidayz::items::EquipmentSlot::head,10);
         // Original independent Every(1) event 682069609915818 is
         // below the five-second States block. The tutorial guards are
         // inactive during the native single-player world.
@@ -3535,6 +3540,8 @@ private:
             (void)renderer.draw_source_sprite_fitted(440,source_survival_.immune()?1:0,0,
                 x(347),y(15),13,15,0.95f);
         if(source_survival_.cold_sick())art(1111,0,848,6,32,32,0.95f);
+        // Original GUI_controls instance 2357, object1185 (LP icon).
+        if(source_survival_.radiation_medication_active())art(1185,0,361,31,26,30,0.95f);
         if(source_survival_.contaminated()){
             const auto frame=minidayz::stage1::source_equipment_animation_frame(1132,"wr",
                 source_survival_.contamination_animation_elapsed());
@@ -3588,6 +3595,7 @@ private:
         if(player_.state().infection>0.0f)pin(440,0);
         if(source_survival_.immune())(void)renderer.pin_source_sprite_texture(440,1,0);
         if(source_survival_.cold_sick())pin(1111,0);
+        if(source_survival_.radiation_medication_active())pin(1185,0);
         if(source_survival_.contaminated()){pin(1132,0);pin(1132,1);}
         pin(17,0);pin(17,1);pin(17,2);
         if(source_weather_exposure_!=0.0f)pin(16,0);

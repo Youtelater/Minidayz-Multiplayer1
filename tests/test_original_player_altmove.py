@@ -205,3 +205,21 @@ assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[1,2]],[3,0],[1,[2,"Barbwire"]
 assert any(a[:2]==[193,88] and a[5]==[[10,6],[7,[0,50]]] for a in tank[6])
 assert "source_survival_.update_wound(dt,player_)" in game
 print("PASS original Bleed duration/restart/expiry and shared tank/wire timer")
+
+# Root item708 completion and mask wear, not inferred from the tracker.
+lp=original[113118391751308]
+assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[0,120]],[3,0],[1,[2,"LP"]]] for a in lp[6])
+assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_lanpian"],[7,[0,1]]] for a in lp[6])
+assert original[818620925002184][5][0][9]==[[1,[2,"LP"]]]
+assert original[818620925002184][6][0][5]==[[11,"perk_lanpian"],[7,[0,0]]]
+icon=next(i for layer in layout[6] for i in layer[14] if i[1]==1185)
+assert icon[0][:5]==[361,31,0,26,30]
+wear=original[1111579851506865]
+assert wear[5][0][9]==[[11,"perk_wuran"],[8,4],[7,[0,0]]]
+assert wear[5][1][9]==[[11,"perk_geli"],[8,1],[7,[0,1]]]
+assert wear[5][2][9]==[[0,[0,0.6]]]
+assert wear[6][0][5]==[[11,"perk_neiceng2"],[7,[0,-0.1]]]
+assert "consume_contamination_mask_wear(contamination_mask)" in game
+assert "EquipmentSlot::head,10)" in game
+assert "art(1185,0,361,31,26,30" in game
+print("PASS original LP timer/icon and mask filter wear")

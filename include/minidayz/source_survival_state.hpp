@@ -18,6 +18,7 @@ struct SourceSurvivalSnapshot {
     std::uint8_t cold_sickness{};
     std::uint8_t regeneration_active{};
     float wound_seconds{};
+    float radiation_medication_seconds{};
 };
 struct SourceResistanceItem { std::uint16_t id; bool secondary; int delta; std::uint64_t event_uid; };
 inline constexpr SourceResistanceItem kSourceResistanceItems[]{
@@ -45,7 +46,9 @@ public:
            !std::isfinite(s.immune_seconds)||s.immune_seconds<0||s.immune_seconds>60 ||
            !std::isfinite(s.smoked_seconds)||s.smoked_seconds<0||s.smoked_seconds>60 ||
            s.cold_sickness>1||s.regeneration_active>1 ||
-           !std::isfinite(s.wound_seconds)||s.wound_seconds<0||s.wound_seconds>60)return false;
+           !std::isfinite(s.wound_seconds)||s.wound_seconds<0||s.wound_seconds>60 ||
+           !std::isfinite(s.radiation_medication_seconds)||s.radiation_medication_seconds<0||
+           s.radiation_medication_seconds>120)return false;
         bool any=false;
         for(float t:s.regeneration_waits){
             if(!std::isfinite(t)||t<0||t>60)return false;
@@ -55,9 +58,9 @@ public:
     }
     bool restore(const SourceSurvivalSnapshot& s) noexcept {
         if(!valid(s))return false;
-        state_=s;clear_contamination();return true;
+        state_=s;clear_contamination();mask_wear_elapsed_=0;return true;
     }
-    void clear() noexcept {state_={};clear_contamination();}
+    void clear() noexcept {state_={};clear_contamination();mask_wear_elapsed_=0;}
     bool contaminated() const noexcept {return contamination_seconds_>0;}
     float contamination_animation_elapsed() const noexcept {return contamination_animation_elapsed_;}
     void clear_contamination() noexcept {
@@ -79,6 +82,10 @@ public:
         if(contaminated())
             contamination_animation_elapsed_=std::fmod(contamination_animation_elapsed_+dt,2.0f);
         state_.immune_seconds=std::max(0.0f,state_.immune_seconds-dt);
+        state_.radiation_medication_seconds=std::max(0.0f,state_.radiation_medication_seconds-dt);
+        // Construct Every(0.6) records wall/game time since the previous
+        // firing, including time while earlier mask/exposure guards fail.
+        mask_wear_elapsed_=std::min(0.64f,mask_wear_elapsed_+dt);
         state_.smoked_seconds=std::max(0.0f,state_.smoked_seconds-dt);
         // Source Wait continuations are independent, not a restarting
         // Timer: any earlier outstanding expiry clears variable33.
@@ -93,6 +100,8 @@ public:
         }
         if(secondary)return;
         if(id==46){state_.cold_sickness=0;state_.immune_seconds=60;}
+        // Root item708 completion: start named Timer LP for 120 seconds.
+        if(id==708)state_.radiation_medication_seconds=120.0f;
         for(const auto& r:kSourceRegenItems)if(r.id==id){
             // Six source activation paths have >=2s initial Wait and
             // <=60s regeneration Wait. At most 31 can be outstanding.
@@ -118,6 +127,18 @@ public:
         if(!std::isfinite(dt)||dt<=0||state_.wound_seconds<=0)return;
         state_.wound_seconds=std::max(0.0f,state_.wound_seconds-dt);
         if(state_.wound_seconds==0)player.set_bleeding(0.0f,1.0f);
+    }
+    bool radiation_medication_active() const noexcept {return state_.radiation_medication_seconds>0;}
+    // Source 1111579851506865: a functioning mask loses 0.1 condition
+    // every 0.6s while perk_wuran>0 and isolation is not active.
+    bool consume_contamination_mask_wear(bool functioning_mask,
+                                         bool isolation_active=false) noexcept {
+        if(!functioning_mask || isolation_active || !contaminated() || mask_wear_elapsed_<0.6f)
+            return false;
+        // c2runtime Every drops backlog when the next firing is at least
+        // 0.04s overdue; at most one action fires in a frame.
+        mask_wear_elapsed_=mask_wear_elapsed_>=0.64f?0.0f:mask_wear_elapsed_-0.6f;
+        return true;
     }
     bool cold_sick() const noexcept {return state_.cold_sickness!=0;}
     bool immune() const noexcept {return state_.immune_seconds>0;}
@@ -180,6 +201,7 @@ private:
     SourceSurvivalSnapshot state_{};
     std::uint8_t contamination_seconds_{};
     float contamination_animation_elapsed_{};
+    float mask_wear_elapsed_{};
 };
 
 } // namespace minidayz::items

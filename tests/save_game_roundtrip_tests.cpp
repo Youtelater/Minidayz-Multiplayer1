@@ -1260,6 +1260,7 @@ int main() {
         snapshot.resistance=67;
         snapshot.cold_sickness=1;
         snapshot.wound_seconds=23;
+        snapshot.radiation_medication_seconds=90;
         assert(survival.restore(snapshot));
         InventorySystem carried;
         EquipmentSystem worn;
@@ -1274,10 +1275,12 @@ int main() {
         assert(restored.source_survival.regeneration_active==1);
         assert(restored.source_survival.regeneration_waits[0]==53);
         assert(restored.source_survival.wound_seconds==23);
+        assert(restored.source_survival.radiation_medication_seconds==90);
         SourceSurvivalState resumed;
         assert(resumed.restore(restored.source_survival));
         resumed.update(53);
         assert(!resumed.immune() && !resumed.regenerating());
+        assert(resumed.snapshot().radiation_medication_seconds==37);
         auto* f=std::fopen(kFile,"r+b");
         assert(f && std::fseek(f,-1,SEEK_END)==0);
         assert(std::fputc(255,f)!=EOF && std::fclose(f)==0);
@@ -1288,6 +1291,7 @@ int main() {
         assert(restored.source_survival.resistance==100);
         assert(!restored.source_survival.regeneration_active);
         assert(restored.source_survival.wound_seconds==0);
+        assert(restored.source_survival.radiation_medication_seconds==0);
     }
     std::remove(kFile);
     std::remove(kTemp);
