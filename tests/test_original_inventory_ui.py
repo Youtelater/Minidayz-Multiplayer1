@@ -53,7 +53,9 @@ assert "original_gui_icon(item_id)" in src
 assert "source_backpack_capacity(inventory_.equipped_backpack())" in src
 assert "ground_loot_.equip_or_pickup_at(" in src
 assert "ground_loot_.equip_or_pickup_nearest(" in src
-assert "if (i==3 || !selected_item || selected_item->empty()" in src
+assert "const auto popup = selected_item_popup();" in src
+assert "popup_action<0" in src
+assert "render_selected_item_popup(renderer);" in src
 assert "minidayz::items::ui::kEquipment" in src
 assert "minidayz::items::ui::action_at" in src
 assert "minidayz::items::ui::action_rect" in src
@@ -72,7 +74,8 @@ assert "unequip_satchel_to_slot" in release
 assert "touch_released" in src
 # A stylus drag that returns to its starting cell is NOT a second tap:
 # otherwise a consumed medical item or food can activate accidentally.
-assert "tap_was_selected_ && !drag_moved_)" in src
+assert "tap_was_selected_ && !drag_moved_)" not in src
+assert "Consumption requires" in src
 # Source equipment requires a genuine stylus drag into a visible storage cell.
 # A stationary touch selects worn gear for inspection, not auto-unequip.
 assert "drag_moved_ && drag_target_slot_>=0" in src
@@ -314,3 +317,10 @@ outer_tear=source_by_uid[4137902571418443]
 assert {c[9][1][1][1] for c in outer_tear[5]}=={1,2,3,4,11,15}
 for uid in (1712694223552946,2208237799005683):
     assert any(a[:2]==[189,69] and a[5]==[[1,[2,"Check_space_inventory"]],[13,[7,[0,-1]],[7,[0,26]],[7,[0,1]]]] for a in source_by_uid[uid][6])
+
+# Source-localized action and proximity label regression.
+assert 'case SourceConsumeSound::soft:case SourceConsumeSound::crunchy:label="Eat"' in src
+assert 'menu.add(1,"Tear into rags")' in src
+assert 'render_nearby_item_label(renderer,camera_x,camera_y);' in top
+label=src.split('void render_nearby_item_label',1)[1].split('struct ItemPopup',1)[0]
+assert 'access.allows(*e)' in label and 'source_item_name(nearest->item.item_id)' in label

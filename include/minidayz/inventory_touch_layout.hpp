@@ -103,6 +103,23 @@ constexpr Rect action_rect(int action) noexcept {
     const int row=action>=4?action-1:action;
     return {kActions.x,kActions.y+25*row,kActions.w,25};
 }
+// Source submenu t292 is anchored at the tapped item. Fit the native
+// touch rows within the inventory pane, leaving the nearby list accessible.
+inline constexpr int kItemPopupRowHeight=20;
+constexpr Rect item_popup(Rect anchor,int rows) noexcept {
+    constexpr int width=126;
+    const int height=(rows+1)*kItemPopupRowHeight;
+    int x=anchor.x+anchor.w/2;
+    if(x+width>320)x=320-width;
+    if(x<94)x=94;
+    int y=anchor.y-kItemPopupRowHeight;
+    if(y+height>230)y=230-height;
+    if(y<0)y=0;
+    return {x,y,width,height};
+}
+constexpr Rect item_popup_row(Rect popup,int row) noexcept {
+    return {popup.x,popup.y+row*kItemPopupRowHeight,popup.w,kItemPopupRowHeight};
+}
 // The actual source free hand slot, Rust_layer t6 UID 152.
 inline constexpr Rect kHandCell=project_rect(-1873,420,60,60);
 inline constexpr int kVisibleBagSlots=6;

@@ -100,4 +100,15 @@ int main(){
     assert(!storage_at(316,110).valid);
     assert(!storage_at(8,98).valid);
     assert(!storage_at(8,219).valid);
+    for(auto anchor:kInventoryCells)for(int rows=0;rows<=5;++rows){
+        const auto popup=item_popup(anchor,rows);
+        assert(popup.x>=94 && popup.x+popup.w<=320);
+        assert(popup.y>=0 && popup.y+popup.h<=230);
+        for(int row=0;row<=rows;++row){
+            const auto hit=item_popup_row(popup,row);
+            assert(popup.contains(hit.x,hit.y));
+            assert(popup.contains(hit.x+hit.w-1,hit.y+hit.h-1));
+            if(row<rows)assert(!hit.contains(hit.x,hit.y+hit.h));
+        }
+    }
 }

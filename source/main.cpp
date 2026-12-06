@@ -1014,6 +1014,13 @@ public:
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
             !perks_open_ && !details_open_ && update_live_nearby(input);
         const bool touch_pressed = !nearby_consumed && input.touching && !touch_down_;
+        const auto popup = selected_item_popup();
+        int popup_action=-1;
+        if(touch_pressed && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ &&
+           popup.id && popup.rect.contains(input.touch.px,input.touch.py)){
+            const int row=(input.touch.py-popup.rect.y)/minidayz::items::ui::kItemPopupRowHeight;
+            popup_action=row==0?6:popup.actions[static_cast<std::size_t>(row-1)];
+        }
         const bool touch_released = !input.touching && touch_down_;
 
         // Cycle inventory -> crafting -> tent storage -> perks -> inventory.
@@ -1159,8 +1166,8 @@ public:
         if (!crafting_open_ && !storage_open_ && !perks_open_ && touch_pressed &&
             ((details_open_ && input.touch.py>=25 && input.touch.py<38) ||
              (!details_open_ && (selected_inventory_slot_>=0 || selected_equipment_slot_>=0) &&
-              minidayz::items::ui::kDetails.contains(
-                 input.touch.px,input.touch.py)))) {
+              (popup_action==6 || (!popup.id && minidayz::items::ui::kDetails.contains(
+                 input.touch.px,input.touch.py)))))) {
             details_open_ = !details_open_;
             details_scroll_=0;
         }
@@ -1169,8 +1176,9 @@ public:
            input.touch.py>=94 && input.touch.py<220)
             details_scroll_+=3;
         if (!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed &&
-            minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0) {
-            const int action = minidayz::items::ui::action_at(
+            ((popup_action>=0 && popup_action<6) || (!popup.id &&
+              minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0))) {
+            const int action = popup.id?popup_action:minidayz::items::ui::action_at(
                 input.touch.px,input.touch.py);
             if(selected_inventory_slot_<0 && (selected_equipment_slot_==7 || selected_equipment_slot_==8) && !reload_timeline_.busy() && !item_use_runtime_.busy()) {
                 const unsigned variable=action==0?17:action==1?18:action==2?19:action==4?20:0;
@@ -1223,7 +1231,7 @@ public:
                 }
             }
         }
-        if (!nearby_open_ && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed) {
+        if (!nearby_open_ && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed && popup_action<0) {
             tap_was_selected_ = false;
             drag_start_x_=input.touch.px;
             drag_start_y_=input.touch.py;
@@ -1436,23 +1444,9 @@ public:
                 if (packing ? minidayz::items::pack_ammo_into_box(inventory_, from, to)
                             : inventory_.move(from, to))
                     selected_inventory_slot_ = drag_target_slot_;
-            } else if (drag_source_slot_ >= 0 &&
-                       drag_target_slot_ == drag_source_slot_ &&
-                       tap_was_selected_ && !drag_moved_) {
-                // Touch activates the already-selected original primary Use
-                // effect, or deploys the original civilian tent.
-                const auto source = static_cast<std::size_t>(drag_source_slot_);
-                const auto* item = inventory_.slot(source);
-                if (item && !item->empty()) {
-                    if (item->item_id == minidayz::items::kOriginalCivilianTentItemId ||
-                        item->item_id == minidayz::items::kOriginalSuppliesStashItemId)
-                        (void)deploy_source_storage(source);
-                    else
-                        (void)use_original_inventory_item(source,false);
-                    item = inventory_.slot(source);
-                    if (!item || item->empty()) selected_inventory_slot_ = -1;
-                }
             }
+            // A stationary tap only selects the item. Consumption requires
+            // an explicit submenu row (or the existing physical shortcut).
             tap_was_selected_ = false;
             drag_moved_=false;
             drag_source_slot_ = -1;
@@ -2195,7 +2189,7 @@ public:
             }
             render_live_nearby(renderer);
             const auto detail=minidayz::items::ui::kDetails;
-            if(selected_inventory_slot_>=0 || selected_equipment_slot_>=0){
+            if((selected_inventory_slot_>=0 || selected_equipment_slot_>=0) && !selected_item_popup().id){
                 (void)ui_art({292,0,0},detail.x,detail.y,detail.w,detail.h,0.61f);
                 renderer.draw_text("INFO",detail.x+8,detail.y+6,0.24f);
             }
@@ -2282,9 +2276,6 @@ public:
                     renderer.draw_text(rounds,bg.x+4,top+10,0.24f);
                 }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
             }
-            static constexpr const char* actions[] = {
-                "USE", "ALT", "DROP", "NEARBY", "SPLIT", "COLLECT"
-            };
             if(!selected_item && (selected_equipment_slot_==7 || selected_equipment_slot_==8)) {
                 const bool quick=selected_equipment_slot_==8;
                 const auto state=equipment_.weapon_state(quick);
@@ -2302,28 +2293,7 @@ public:
                     renderer.draw_text("OFF",b.x+22.0f,b.y+7.0f,0.20f);
                 }
             }
-            if(!selected_item && (selected_equipment_slot_==0 || selected_equipment_slot_==1) &&
-               equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_))){
-                const auto b=minidayz::items::ui::action_rect(1);
-                (void)ui_art({292,0,0},b.x,b.y,b.w,b.h,0.61f);
-                renderer.draw_text("TEAR",b.x+5.0f,b.y+6.0f,0.23f);
-            }
-            for (int i = 0; i < 6; ++i) {
-                if (i==3 || !selected_item || selected_item->empty() ||
-                             (i==4 && selected_item->count<2) ||
-                             (i==5 && selected_item->item_id!=759)) continue;
-                const auto button=minidayz::items::ui::action_rect(i);
-                const std::uint16_t object=i==3?537:292;
-                (void)ui_art({object,0,0},button.x,button.y,button.w,button.h,0.61f);
-                const auto selected_weapon=active_quick_pistol_?equipment_.quick_pistol():
-                    equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
-                const bool reload_label=i==0 && selected_item &&
-                    minidayz::items::source_reload_rule(selected_weapon,selected_item->item_id);
-                const bool refill_label=i==1 &&
-                    minidayz::items::source_water_charge_per_unit(selected_item->item_id);
-                const auto* label=reload_label?"RELOAD":refill_label?"REFILL":actions[i];
-                renderer.draw_text(label,button.x+5.0f,button.y+6.0f,0.23f);
-            }
+
         }
         if (perks_open_) {
             // Source Perks and stats menu has 16 two-level perk variables.
@@ -2747,6 +2717,7 @@ public:
         if(inventory_page_>0) renderer.draw_text("< PAGE",14,231,0.18f);
         renderer.draw_text("CRAFT",132,231,0.18f);
         renderer.draw_text(page_label,244,231,0.18f);
+        if(!drag_moved_)render_selected_item_popup(renderer);
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -3502,6 +3473,7 @@ public:
                 p.x+1.0f,p.y-67.0f,1.0f,1.0f,0.88f);
         }
         render_original_survival_hud(renderer);
+        render_nearby_item_label(renderer,camera_x,camera_y);
     }
 
 private:
@@ -3962,6 +3934,122 @@ private:
                     return blocked_at(scene,x,y,nullptr);
                 });
         }};
+    }
+    // Use the very same original 20-unit checkpile reach and solid-path
+    // filter as pickup and the live left-hand inventory list.
+    void render_nearby_item_label(minidayz::Renderer& renderer,float camera_x,float camera_y) noexcept {
+        if(!player_.state().alive)return;
+        const auto& p=player_.state();
+        const auto access=ground_loot_access();
+        const minidayz::items::GroundLootEntry* nearest=nullptr;
+        float best=kNearbyLootRadius*kNearbyLootRadius;
+        for(std::size_t i=0;i<ground_loot_.count();++i){
+            const auto* e=ground_loot_.entry(i);
+            if(!e || !access.allows(*e))continue;
+            const float dx=e->x-p.x,dy=e->y-p.y,d=dx*dx+dy*dy;
+            if(!nearest || d<best){nearest=e;best=d;}
+        }
+        if(!nearest)return;
+        const char* name=minidayz::items::source_item_name(nearest->item.item_id);
+        if(!name || !*name)return;
+        const float x=std::clamp(nearest->x-camera_x+5.0f,2.0f,400.0f-std::min(240.0f,static_cast<float>(std::strlen(name))*7.0f+4.0f));
+        const float y=std::clamp(nearest->y-camera_y-14.0f,40.0f,222.0f);
+        // The original nearby-item caption is mint with a dark outline.
+        const auto outline=C2D_Color32(17,24,22,255);
+        renderer.draw_text(name,x-1,y,0.29f,outline);
+        renderer.draw_text(name,x+1,y,0.29f,outline);
+        renderer.draw_text(name,x,y-1,0.29f,outline);
+        renderer.draw_text(name,x,y+1,0.29f,outline);
+        renderer.draw_text(name,x,y,0.29f,C2D_Color32(193,232,213,255));
+    }
+    struct ItemPopup {
+        std::uint16_t id{};
+        minidayz::items::ui::Rect rect{};
+        std::array<int,5> actions{};
+        std::array<const char*,5> labels{};
+        int count{};
+        void add(int action,const char* label) noexcept {
+            if(count>=static_cast<int>(actions.size()))return;
+            actions[count]=action;labels[count++]=label;
+        }
+    };
+    ItemPopup selected_item_popup() const noexcept {
+        using namespace minidayz::items;
+        using namespace minidayz::items::ui;
+        ItemPopup menu{};
+        Rect anchor{};
+        if(selected_inventory_slot_>=0){
+            const auto* item=inventory_.slot(static_cast<std::size_t>(selected_inventory_slot_));
+            if(!item || item->empty())return menu;
+            bool found=false;
+            for(int local=0;local<16;++local)if(visible_inventory_index(local,inventory_page_)==selected_inventory_slot_){
+                anchor=visible_inventory_cell(local);found=true;break;
+            }
+            if(!found)return menu;
+            menu.id=item->item_id;
+            const auto id=menu.id;
+            const auto weapon=active_quick_pistol_?equipment_.quick_pistol():equipment_.equipped(EquipmentSlot::weapon);
+            ItemUseEffect effect{};
+            // Source localization l_eng_ui.xml: 318 Eat, 319 Drink,
+            // 322 Fill with water, 324 Use, 325 Apply bandage, 331 Split.
+            for(int secondary=0;secondary<2;++secondary){
+                const auto* rule=source_consume_rule(id,secondary!=0);
+                const bool stat=source_item_use_effect(id,secondary!=0,effect);
+                const char* label=nullptr;
+                if(rule){
+                    switch(rule->sound){
+                    case SourceConsumeSound::soft:case SourceConsumeSound::crunchy:label="Eat";break;
+                    case SourceConsumeSound::drink:case SourceConsumeSound::whiskey:case SourceConsumeSound::nuko:label="Drink";break;
+                    case SourceConsumeSound::vitamins:label=id==29?"Take vitamins":"Use";break;
+                    default:label="Use";break;
+                    }
+                }else if(stat)label="Use";
+                if(!secondary){
+                    if(source_water_charge_per_unit(id))label="Drink";
+                    if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26?"Apply bandage":"Use";
+                    if(id==19)label="Blood transfusion";
+                    if(id==28)label="Saline transfusion";
+                    if(id==49 || id==116)label="Use";
+                    if(is_ammo_box(id))label="Use";
+                    if(source_reload_rule(weapon,id))label=active_quick_pistol_?"Load secondary":"Load primary";
+                }else{
+                    if(source_water_charge_per_unit(id))label="Fill with water";
+                    if(id==kOriginalCivilianTentItemId || id==kOriginalSuppliesStashItemId)label="Deploy";
+                    if(id==26 && item->count>=3)label="Craft rope";
+                }
+                if(label)menu.add(secondary,label);
+            }
+            if(item->count>1)menu.add(4,"Split");
+            if(id==759)menu.add(5,"Collect");
+            // Native drop remains on L, while drag-and-drop equipment and
+            // attachment operations remain unchanged.
+        }else if(selected_equipment_slot_==0 || selected_equipment_slot_==1){
+            const auto gear=gear_slot_for_card(selected_equipment_slot_);
+            if(!equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_)))return menu;
+            menu.id=equipment_.equipped(gear);
+            anchor=kEquipment[static_cast<std::size_t>(selected_equipment_slot_)];
+            menu.add(1,"Tear into rags");
+        }
+        if(menu.id)menu.rect=item_popup(anchor,menu.count);
+        return menu;
+    }
+    void render_selected_item_popup(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::items;
+        using namespace minidayz::items::ui;
+        const auto menu=selected_item_popup();
+        if(!menu.id)return;
+        const auto box=menu.rect;
+        renderer.draw_solid_rect(box.x,box.y,box.w,box.h,C2D_Color32(20,17,14,255),0.885f);
+        const auto head=item_popup_row(box,0);
+        renderer.draw_solid_rect(head.x+1,head.y+1,head.w-2,head.h-2,C2D_Color32(52,47,39,255),0.89f);
+        const char* name=source_item_name(menu.id);
+        renderer.draw_text("i",head.x+4,head.y+4,0.26f,C2D_Color32(229,224,210,255));
+        if(name)renderer.draw_text(name,head.x+14,head.y+4,0.21f,C2D_Color32(229,224,210,255));
+        for(int i=0;i<menu.count;++i){
+            const auto row=item_popup_row(box,i+1);
+            (void)renderer.draw_source_sprite_fitted(292,0,0,row.x+1,row.y+1,row.w-2,row.h-2,0.89f);
+            renderer.draw_text(menu.labels[i],row.x+5,row.y+4,0.25f,C2D_Color32(255,255,255,255));
+        }
     }
     struct NearbyLootPage {
         std::array<std::size_t,minidayz::items::ui::kLiveNearbyRows> indices{};
