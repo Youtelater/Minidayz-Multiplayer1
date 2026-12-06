@@ -140,6 +140,11 @@ public:
         mask_wear_elapsed_=mask_wear_elapsed_>=0.64f?0.0f:mask_wear_elapsed_-0.6f;
         return true;
     }
+    // Root live States 742352879249613 is the empty Smoked branch;
+    // its Else 750455457463727 performs the ordinary needs deduction.
+    bool ordinary_needs_drain(bool sleeping=false) const noexcept {
+        return sleeping || state_.smoked_seconds==0.0f;
+    }
     bool cold_sick() const noexcept {return state_.cold_sickness!=0;}
     bool immune() const noexcept {return state_.immune_seconds>0;}
     bool regenerating() const noexcept {return state_.regeneration_active!=0;}

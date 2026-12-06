@@ -1709,3 +1709,8 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 
 - Baseline a4fd93a5 passed [native regression](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409563), [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409528) and [graphics audit](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409488).
 - Root 1542390308775335 accumulates exposure only within 800 units; 1027235222418626 clears it only after Sprite181 ceases overlap with Sprite1126. Verified original centered rectangular collision frames (30x30 and 2000x2000). The live native path now separates accumulation from overlap-based reset, retaining exposure in the outer band. Added native geometry/retention assertions and root event guard. New CI and emulator testing pending; chemical isolation activation and specialized actions remain open.
+
+
+### December 6 — Step 4A Smoked needs guard
+
+- Root live States first child 742352879249613 checks Sprite181 boolean var52 and intentionally does nothing; its Else 750455457463727 deducts ordinary hunger/thirst. Native live dispatch now skips only that deduction while a restored Smoked timer is active, preserving temperature, sickness and other independent ticks. Sleep repeat 985925996128270 has unconditional needs deductions. Added native timer-expiry regression and direct original-event ordering audit. Smoking item activation (fire requirement, spend, audio, animation and status start) is still missing; this change is not full smoking parity. CI/emulator verification pending.

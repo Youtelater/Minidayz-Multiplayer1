@@ -1678,9 +1678,10 @@ public:
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
-            player_.apply_source_needs_tick(preview_rules_,
-                perks_.level(minidayz::items::SourcePerk::camel)>0,
-                perks_.level(minidayz::items::SourcePerk::hamster)>0);
+            if(source_survival_.ordinary_needs_drain())
+                player_.apply_source_needs_tick(preview_rules_,
+                    perks_.level(minidayz::items::SourcePerk::camel)>0,
+                    perks_.level(minidayz::items::SourcePerk::hamster)>0);
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
             source_survival_.five_second_tick(player_,preview_rules_,

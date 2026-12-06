@@ -96,3 +96,16 @@ for obj,size in ((181,30),(1126,2000)):
 assert "!contamination_contact && !source_player_in_contamination(false)" in native
 assert "source_contamination_overlap(dx,dy)" in native
 print("PASS source contamination radius and independent sprite-overlap exit")
+
+# Source live ordinary needs are skipped during Smoked; sleep is unconditional.
+smoked=event(742352879249613)
+needs=event(750455457463727)
+assert smoked[5][0][:2]==[181,91] and smoked[5][0][9]==[[10,52]]
+assert smoked[5][0][5] is False and smoked[6]==[]
+assert needs[5][0][:2]==[-1,70]
+assert event(2665582317889917)[7][:2]==[smoked,needs]
+assert {a[5][0][1] for a in needs[6] if a[:2]==[181,87]}=={13,14}
+sleep_needs=event(985925996128270)
+assert {a[5][0][1] for a in sleep_needs[6] if a[:2]==[181,87]}=={13,14}
+assert "if(source_survival_.ordinary_needs_drain())" in native
+print("PASS original Smoked ordinary needs guard and unconditional sleep needs")

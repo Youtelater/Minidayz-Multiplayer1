@@ -8,6 +8,18 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    {
+        SourceSurvivalState survival;
+        assert(survival.ordinary_needs_drain());
+        auto snapshot=survival.snapshot();snapshot.smoked_seconds=60.0f;
+        assert(survival.restore(snapshot));
+        assert(!survival.ordinary_needs_drain());
+        assert(survival.ordinary_needs_drain(true)); // Sleep source has no Smoked guard.
+        survival.update(59.0f);
+        assert(!survival.ordinary_needs_drain());
+        survival.update(1.0f);
+        assert(survival.ordinary_needs_drain());
+    }
     assert(source_regeneration_per_original_tick(SurvivalDifficulty::novice) == 2.0f);
     assert(source_regeneration_per_original_tick(SurvivalDifficulty::regular) == 1.75f);
     assert(source_regeneration_per_original_tick(SurvivalDifficulty::veteran) == 1.5f);
