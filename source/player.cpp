@@ -295,6 +295,33 @@ PlayerMoveResult PlayerSystem::update_movement(
     return result;
 }
 
+void PlayerSystem::apply_source_needs_tick(const PlayerRules& rules,
+    bool camel, bool hamster, float sleep_gain) noexcept {
+    if (!state_.alive) return;
+    const float food=5.0f*std::max(0.0f,finite_or_zero(rules.hunger_drain_per_second));
+    const float water=5.0f*std::max(0.0f,finite_or_zero(rules.thirst_drain_per_second));
+    // Game_events 750455457463727 / 985925996128270: subtract
+    // current difficulty needs, then refund 10% for the relevant perk.
+    state_.hunger-=food;
+    state_.thirst-=water;
+    if (hamster) state_.hunger+=food*0.1f;
+    if (camel) state_.thirst+=water*0.1f;
+    state_.hunger+=std::max(0.0f,finite_or_zero(sleep_gain));
+    state_.thirst+=std::max(0.0f,finite_or_zero(sleep_gain));
+    // Source comparison is strictly <0, not <=0. Clamp only after
+    // checking the adjusted value, or starvation can never cause damage.
+    if (state_.hunger<0.0f) {
+        state_.hunger=0.0f;
+        apply_damage(1.0f,PlayerDeathReason::hunger);
+    }
+    if (state_.thirst<0.0f) {
+        state_.thirst=0.0f;
+        apply_damage(1.0f,PlayerDeathReason::thirst);
+    }
+    if (rules.max_hunger>0.0f) state_.hunger=std::min(state_.hunger,rules.max_hunger);
+    if (rules.max_thirst>0.0f) state_.thirst=std::min(state_.thirst,rules.max_thirst);
+}
+
 PlayerSurvivalResult PlayerSystem::update_survival(
     float delta_seconds, const PlayerRules& rules) noexcept {
     PlayerSurvivalResult result{};

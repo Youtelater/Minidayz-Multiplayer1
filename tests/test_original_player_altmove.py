@@ -49,3 +49,34 @@ assert "speed_effects.terrain_slowdown=source_terrain_movement_penalty" in game
 assert "terrain_collision_.sand_overlaps(x,y,15.0f)" in game
 assert "source_player_base_overlaps_wall(*zone,{x,y})" in game
 print("PASS original ground tile 13/14 slowdown and source sand/house exclusions")
+
+
+# Live and sleep needs ticks are independently checked against root source.
+root=json.loads(re.sub(r"(?<![A-Za-z0-9_.])-\s+(?=\d)","-",
+    (R/"data.deobfuscated.js").read_text(encoding="utf-8-sig")))["project"]
+original={e[4]:e for e in nodes(dict(root[6])["Game_events"])}
+for uid in (750455457463727,985925996128270):
+    assert [a[5] for a in original[uid][6] if a[:2]==[181,87]]==[
+        [[10,14],[7,[23,"Thirsty_current"]]],
+        [[10,13],[7,[23,"Starving_current"]]]]
+for uid,var,rate,perk in (
+    (5639327150613063,14,"Thirsty_current","perk_camel"),
+    (169712173195588,14,"Thirsty_current","perk_camel"),
+    (5759709044609146,13,"Starving_current","perk_hamster"),
+    (814421120120570,13,"Starving_current","perk_hamster")):
+    e=original[uid]
+    assert e[5][0][9]==[[11,perk],[8,4],[7,[0,0]]]
+    assert e[6][0][:2]==[181,83]
+    assert e[6][0][5]==[[10,var],[7,[6,[23,rate],[0,0.1]]]]
+for uid,var in ((3061916479508953,13),(189697530221985,14),
+                (524221221766094,13),(435968915431029,14)):
+    e=original[uid]
+    assert e[5][0][9]==[[10,var],[8,2],[7,[0,0]]]
+    assert e[6][0][5]==[[10,var],[7,[0,0]]]
+    assert e[6][1][:2]==[181,87] and e[6][1][5]==[[10,15],[7,[0,1]]]
+assert original[376072841791098][5][0][9]==[[11,"perk_sweethome"],[8,4],[7,[0,1]]]
+assert [a[5] for a in original[376072841791098][6]]==[
+    [[10,14],[7,[1,0.15]]],[[10,13],[7,[1,0.15]]]]
+assert game.count("player_.apply_source_needs_tick(preview_rules_,")==2
+assert "player_.update_survival(5.0f,preview_rules_)" not in game
+print("PASS original live/sleep needs drain, perk refunds and negative-only damage")

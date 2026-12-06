@@ -202,6 +202,40 @@ int main() {
     assert(regular_rules.thirst_drain_per_second == 0.15f);
     assert(veteran_rules.hunger_drain_per_second == 0.2f);
     assert(veteran_rules.thirst_drain_per_second == 0.2f);
+    // Live and sleep use the same original needs tick, not the
+    // frame-clamped preview update. Check all three difficulty rates.
+    for (const auto& source_rules : {novice_rules,regular_rules,veteran_rules}) {
+        PlayerState needs{};
+        needs.health=50.0f; needs.hunger=10.0f; needs.thirst=10.0f;
+        PlayerSystem plain(needs), protected_needs(needs);
+        plain.apply_source_needs_tick(source_rules,false,false);
+        protected_needs.apply_source_needs_tick(source_rules,true,true);
+        const float drain=source_rules.hunger_drain_per_second*5.0f;
+        assert(plain.state().hunger==10.0f-drain);
+        assert(plain.state().thirst==10.0f-drain);
+        assert(protected_needs.state().hunger==10.0f-drain+drain*0.1f);
+        assert(protected_needs.state().thirst==10.0f-drain+drain*0.1f);
+        assert(plain.state().health==50.0f);
+    }
+    {
+        PlayerState needs{};
+        needs.health=5.0f; needs.hunger=0.75f; needs.thirst=0.75f;
+        PlayerSystem exhausted(needs);
+        exhausted.apply_source_needs_tick(regular_rules,false,false);
+        assert(exhausted.state().hunger==0.0f && exhausted.state().thirst==0.0f);
+        assert(exhausted.state().health==5.0f); // exact zero is not negative
+        exhausted.apply_source_needs_tick(regular_rules,false,false);
+        assert(exhausted.state().health==3.0f);
+        needs.hunger=0.65f; needs.thirst=0.65f;
+        PlayerSystem sleeping(needs);
+        sleeping.apply_source_needs_tick(regular_rules,false,false,0.15f);
+        assert(sleeping.state().hunger>0.0f && sleeping.state().thirst>0.0f);
+        assert(sleeping.state().health==5.0f);
+        needs.health=1.0f; needs.hunger=0.0f; needs.thirst=10.0f;
+        PlayerSystem fatal(needs);
+        fatal.apply_source_needs_tick(regular_rules,false,false);
+        assert(!fatal.state().alive && fatal.state().death_reason==PlayerDeathReason::hunger);
+    }
     PlayerState state{};
     state.health = 5.0f;
     state.hunger = 0.0f;

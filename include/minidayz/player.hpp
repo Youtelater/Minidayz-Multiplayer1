@@ -117,6 +117,11 @@ public:
     PlayerSurvivalResult update_survival(
         float delta_seconds, const PlayerRules& rules) noexcept;
 
+    // Original Player stats and sleep both consume needs once per five
+    // seconds. The sleep-only Sweethome gain precedes the <0 damage checks.
+    void apply_source_needs_tick(const PlayerRules& rules, bool camel,
+                                 bool hamster, float sleep_gain=0.0f) noexcept;
+
     // Maps the state/facing to the original player object's animation order:
     // idle_* = 0..3 and run_* = 4..7 for the default skin.
     // Source-derived skin object controls frame count/timing. A character

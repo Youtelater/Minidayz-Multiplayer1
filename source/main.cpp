@@ -1647,13 +1647,15 @@ public:
         } else {
             footstep_elapsed_=0.0f;
         }
-        player_.update_survival(dt, preview_rules_);
         // Exact original Player stats -> States five-second event
         // (UID 2665582317889917). This world preview has no original
         // tutorial UI, so Tutor_hint_* guards remain zero while playing.
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
+            player_.apply_source_needs_tick(preview_rules_,
+                perks_.level(minidayz::items::SourcePerk::camel)>0,
+                perks_.level(minidayz::items::SourcePerk::hamster)>0);
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
         }
@@ -4888,20 +4890,10 @@ private:
             std::floor(pending.sleep_seconds/1.5f));
         // Source UID 985925996128270: repeat floor(sleep_seconds/5).
         for(unsigned i=0;i<steps && player_.state().alive;++i){
-            (void)player_.update_survival(5.0f,preview_rules_);
-            if(perks_.level(minidayz::items::SourcePerk::camel)>0)
-                player_.adjust_thirst(
-                    -preview_rules_.thirst_drain_per_second*5.0f*0.1f,
-                    preview_rules_.max_thirst);
-            if(perks_.level(minidayz::items::SourcePerk::hamster)>0)
-                player_.adjust_hunger(
-                    -preview_rules_.hunger_drain_per_second*5.0f*0.1f,
-                    preview_rules_.max_hunger);
-            const float sweethome=perks_.source_sweethome_needs_gain();
-            if(sweethome>0.0f) {
-                player_.adjust_hunger(sweethome,preview_rules_.max_hunger);
-                player_.adjust_thirst(sweethome,preview_rules_.max_thirst);
-            }
+            player_.apply_source_needs_tick(preview_rules_,
+                perks_.level(minidayz::items::SourcePerk::camel)>0,
+                perks_.level(minidayz::items::SourcePerk::hamster)>0,
+                perks_.source_sweethome_needs_gain());
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
         }
