@@ -1264,7 +1264,7 @@ int main() {
         EquipmentSystem worn;
         assert(write_saved_game_to_paths(12345,player,carried,worn,ground,tents,kFile,kTemp,
             nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,0,nullptr,
-            false,false,false,false,false,false,false,false,false,false,nullptr,
+            false,false,false,false,false,false,false,false,false,false,false,nullptr,
             false,WorldVisualSlot::legacy,false,&survival));
         assert(load_saved_game_from_path(restored,kFile));
         assert(restored.source_survival.resistance==67);
