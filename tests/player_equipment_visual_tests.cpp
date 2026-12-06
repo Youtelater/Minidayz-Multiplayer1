@@ -20,7 +20,7 @@ int main(){
         if(row.animations & ~3u)assert(weapon);
     }
     // The worn overlay is independent of the GUI frame/state index.
-    for(const auto pair : {std::pair<unsigned,unsigned>{250,61},{256,72},
+    for(const auto& pair : {std::pair<unsigned,unsigned>{250,61},{256,72},
                           {353,66},{356,49},{357,63}}){
         const auto* visual=original_equipment_visual(pair.first);
         assert(visual && visual->object==pair.second);
