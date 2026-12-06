@@ -1703,6 +1703,7 @@ public:
             if(contamination_contact)
                 source_survival_.contamination_tick(player_,preview_rules_,contamination_mask);
         }
+        source_survival_.update_wound(dt,player_);
         if(reload_timeline_.busy()){
             const auto weapon=reload_timeline_.quick()?equipment_.quick_pistol():
                 equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
@@ -1717,6 +1718,7 @@ public:
             &WorldPreviewScene::complete_source_consumption,this);
         if(pending_medical==46 && !item_use_runtime_.busy() && player_.state().alive)
             source_survival_.complete_item(46,false);
+        source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
         if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
                                      &WorldPreviewScene::blocked, this);
         // The old 2-second synchronous world journal + survivor write

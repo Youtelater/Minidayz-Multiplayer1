@@ -1648,3 +1648,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Native movement now processes Sprite193 collision entry against each live Sprite572 placement using the PlayerBase polygon and the active wire frame rectangle. The original one-second Barbwire timer sets a 45-point speed penalty, expires during sustained overlap and restarts on a new collision. The player regressions and root event audit passed locally. Newly appended placements are indexed incrementally.
 - Inventory deployment through Ghost573 frames 2/3 remains a separate missing entry point. Tank-hit slowdown, wound creation/expiry and the map_fs radiation/isolation events remain open.
+
+### Step 4A — Original wound timer and shared hit slowdown runtime
+
+- Root accepted zombie hit children 791147402355693 and 507447921773060 restart Bleed for 60 seconds (30 only at Metabolism level 2), set var22, and use the original choose(0..4)==1 or fresh-zombie condition. Implemented a source-verified hit entry point and live timer expiration/cure handling; the optional save extension preserves the timer, with legacy saves retaining prior state. Root 919883555479350 uses the same named Barbwire timer as wire contact, replacing var6 with 50 for two seconds. Implemented shared-timer behavior, not additive penalties. Added native and root source regression assertions.
+- Actual accepted NPC hit dispatch is still a Step 5 dependency, not a new guessed collision attack. The wound/tank entry points are ready for that source event dispatcher; no claim of full gameplay parity. Special radiation/isolation, item deployment and remaining Step 4B actions remain open. CI and emulator checks not yet confirmed.

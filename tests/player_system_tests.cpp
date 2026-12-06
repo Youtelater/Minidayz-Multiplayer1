@@ -64,6 +64,13 @@ int main() {
         wire.contact(true,first);
         wire.update(0.25f);
         assert(wire.penalty()==0);
+        wire.tank_hit();
+        assert(wire.penalty()==50);
+        wire.update(1.5f);
+        assert(wire.penalty()==50);
+        wire.update(0.5f);
+        assert(wire.penalty()==0);
+        wire.tank_hit();
         wire.contact(true,second);
         assert(wire.penalty()==45);
         wire.contact(false,first);

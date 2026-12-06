@@ -192,3 +192,16 @@ assert original[728599270258201][6][0][5]==[[10,6],[7,[0,0]]]
 assert all(frame[10]==[] for frame in root[3][572][7][0][7])
 assert "speed_effects.damage_slowdown=wire_slowdown_.penalty()" in game
 print("PASS original deployed wire collision and named slowdown timer")
+
+# Original accepted zombie wound and tank slowdown timer actions.
+for uid in (791147402355693,507447921773060):
+    e=original[uid]
+    assert any(a[:3]==[181,251,"Timer"] and a[5]==[[1,[2,"Bleed"]]] for a in e[6])
+    assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[18,[12,[23,"perk_metabolism"],[0,2]],[0,30],[0,60]]],[3,0],[1,[2,"Bleed"]]] for a in e[6])
+    assert any(a[:2]==[181,88] and a[5]==[[10,22],[7,[0,1]]] for a in e[6])
+assert original[577333753615269][6][0][5]==[[10,22],[7,[0,0]]]
+tank=next(e for e in nodes(dict(root[6])["Game_events"]) if e[4]==919883555479350 and e[5][0][9][-1]==[7,[2,"zed_tank"]])
+assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[1,2]],[3,0],[1,[2,"Barbwire"]]] for a in tank[6])
+assert any(a[:2]==[193,88] and a[5]==[[10,6],[7,[0,50]]] for a in tank[6])
+assert "source_survival_.update_wound(dt,player_)" in game
+print("PASS original Bleed duration/restart/expiry and shared tank/wire timer")

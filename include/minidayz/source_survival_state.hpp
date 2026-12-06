@@ -17,6 +17,7 @@ struct SourceSurvivalSnapshot {
     std::array<float,32> regeneration_waits{};
     std::uint8_t cold_sickness{};
     std::uint8_t regeneration_active{};
+    float wound_seconds{};
 };
 struct SourceResistanceItem { std::uint16_t id; bool secondary; int delta; std::uint64_t event_uid; };
 inline constexpr SourceResistanceItem kSourceResistanceItems[]{
@@ -43,7 +44,8 @@ public:
         if(!std::isfinite(s.resistance)||s.resistance<0||s.resistance>100 ||
            !std::isfinite(s.immune_seconds)||s.immune_seconds<0||s.immune_seconds>60 ||
            !std::isfinite(s.smoked_seconds)||s.smoked_seconds<0||s.smoked_seconds>60 ||
-           s.cold_sickness>1||s.regeneration_active>1)return false;
+           s.cold_sickness>1||s.regeneration_active>1 ||
+           !std::isfinite(s.wound_seconds)||s.wound_seconds<0||s.wound_seconds>60)return false;
         bool any=false;
         for(float t:s.regeneration_waits){
             if(!std::isfinite(t)||t<0||t>60)return false;
@@ -99,6 +101,23 @@ public:
             }
             break;
         }
+    }
+    // Original accepted zombie hit children 791147402355693 and
+    // 507447921773060. Caller supplies source choose(0..4) after hit/defence.
+    bool apply_verified_zombie_wound(PlayerSystem& player,
+        std::uint8_t metabolism_level,bool fresh,unsigned source_choice) noexcept {
+        if(!player.state().alive || (!fresh && source_choice!=1))return false;
+        state_.wound_seconds=metabolism_level==2?30.0f:60.0f;
+        player.set_bleeding(1.0f,1.0f);
+        return true;
+    }
+    // UID 577333753615269 clears var22 on Bleed expiry. Medical cure
+    // stops the timer. Legacy wounds without a timer retain prior state.
+    void update_wound(float dt,PlayerSystem& player) noexcept {
+        if(player.state().bleeding!=1.0f){state_.wound_seconds=0;return;}
+        if(!std::isfinite(dt)||dt<=0||state_.wound_seconds<=0)return;
+        state_.wound_seconds=std::max(0.0f,state_.wound_seconds-dt);
+        if(state_.wound_seconds==0)player.set_bleeding(0.0f,1.0f);
     }
     bool cold_sick() const noexcept {return state_.cold_sickness!=0;}
     bool immune() const noexcept {return state_.immune_seconds>0;}

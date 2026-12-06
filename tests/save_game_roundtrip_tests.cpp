@@ -1259,6 +1259,7 @@ int main() {
         auto snapshot=survival.snapshot();
         snapshot.resistance=67;
         snapshot.cold_sickness=1;
+        snapshot.wound_seconds=23;
         assert(survival.restore(snapshot));
         InventorySystem carried;
         EquipmentSystem worn;
@@ -1272,6 +1273,7 @@ int main() {
         assert(restored.source_survival.cold_sickness==1);
         assert(restored.source_survival.regeneration_active==1);
         assert(restored.source_survival.regeneration_waits[0]==53);
+        assert(restored.source_survival.wound_seconds==23);
         SourceSurvivalState resumed;
         assert(resumed.restore(restored.source_survival));
         resumed.update(53);
@@ -1285,6 +1287,7 @@ int main() {
         assert(load_saved_game_from_path(restored,kFile));
         assert(restored.source_survival.resistance==100);
         assert(!restored.source_survival.regeneration_active);
+        assert(restored.source_survival.wound_seconds==0);
     }
     std::remove(kFile);
     std::remove(kTemp);

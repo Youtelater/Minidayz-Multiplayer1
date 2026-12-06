@@ -380,6 +380,7 @@ constexpr int kBagConditionPrefix=0x42;
 constexpr int kReloadAmmoPrefix=0x52;
 constexpr int kWeaponStatePrefix=0x57;
 constexpr int kSurvivalStatePrefix=0x53;
+constexpr int kWoundTimerPrefix=0x44;
 bool read_survival_state(std::FILE* f,items::SourceSurvivalSnapshot& s) noexcept {
     if(std::fread(&s.resistance,sizeof(float),1,f)!=1 ||
        std::fread(&s.immune_seconds,sizeof(float),1,f)!=1 ||
@@ -828,6 +829,11 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         body_ok=read_survival_state(file,candidate.source_survival);
         if(body_ok)next=std::fgetc(file);
     }
+    if(body_ok && candidate.version>=22 && next==kWoundTimerPrefix){
+        body_ok=std::fread(&candidate.source_survival.wound_seconds,sizeof(float),1,file)==1 &&
+            items::SourceSurvivalState::valid(candidate.source_survival);
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1041,7 +1047,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          (!has_weapon || (std::fputc(kWeaponStatePrefix,file)!=EOF &&
                              visit_weapon_states(save,[&](const auto& w){return write_weapon_state(file,w); }))) &&
                          (!survival || (std::fputc(kSurvivalStatePrefix,file)!=EOF &&
-                            write_survival_state(file,save.source_survival))) &&
+                            write_survival_state(file,save.source_survival) &&
+                             std::fputc(kWoundTimerPrefix,file)!=EOF &&
+                             std::fwrite(&save.source_survival.wound_seconds,sizeof(float),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

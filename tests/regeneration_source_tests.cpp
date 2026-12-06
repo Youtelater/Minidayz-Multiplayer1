@@ -57,6 +57,30 @@ int main() {
     guards.source_perk_shengbing_inactive = false;
     assert(!source_regeneration_conditions_met(guards));
     {
+        SourceSurvivalState wounds;
+        PlayerState initial{}; initial.health=100;
+        PlayerSystem actor(initial);
+        assert(!wounds.apply_verified_zombie_wound(actor,0,false,0));
+        assert(wounds.apply_verified_zombie_wound(actor,1,false,1));
+        assert(actor.state().bleeding==1 && wounds.snapshot().wound_seconds==60);
+        wounds.update_wound(59,actor);
+        assert(actor.state().bleeding==1);
+        assert(wounds.apply_verified_zombie_wound(actor,2,true,0));
+        assert(wounds.snapshot().wound_seconds==30);
+        SourceSurvivalState restored;
+        assert(restored.restore(wounds.snapshot()));
+        restored.update_wound(29,actor);
+        assert(actor.state().bleeding==1);
+        restored.update_wound(1,actor);
+        assert(actor.state().bleeding==0);
+        assert(restored.apply_verified_zombie_wound(actor,0,true,4));
+        actor.set_bleeding(0,1);
+        restored.update_wound(0,actor);
+        assert(restored.snapshot().wound_seconds==0);
+        auto invalid=restored.snapshot();invalid.wound_seconds=61;
+        assert(!restored.restore(invalid));
+    }
+    {
         SourceSurvivalState survival;
         PlayerState healthy{};
         healthy.health=40;healthy.hunger=90;healthy.thirst=90;healthy.temperature=90;

@@ -28,12 +28,15 @@ public:
             remaining_=std::max(0.0f,remaining_-dt);
     }
     void contact(bool touching,bool& previously_touching) noexcept {
-        if(touching && !previously_touching)remaining_=1.0f;
+        if(touching && !previously_touching){remaining_=1.0f;penalty_=45.0f;}
         previously_touching=touching;
     }
-    float penalty() const noexcept {return remaining_>0.0f?45.0f:0.0f;}
+    // Original tank hit starts the same named Barbwire timer.
+    void tank_hit() noexcept {remaining_=2.0f;penalty_=50.0f;}
+    float penalty() const noexcept {return remaining_>0.0f?penalty_:0.0f;}
 private:
     float remaining_{};
+    float penalty_{};
 };
 
 // Root Game_events / Player stats UID 189013257553857:
