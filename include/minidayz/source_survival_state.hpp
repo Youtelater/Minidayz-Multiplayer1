@@ -53,11 +53,29 @@ public:
     }
     bool restore(const SourceSurvivalSnapshot& s) noexcept {
         if(!valid(s))return false;
-        state_=s;return true;
+        state_=s;clear_contamination();return true;
     }
-    void clear() noexcept {state_={};}
+    void clear() noexcept {state_={};clear_contamination();}
+    bool contaminated() const noexcept {return contamination_seconds_>0;}
+    float contamination_animation_elapsed() const noexcept {return contamination_animation_elapsed_;}
+    void clear_contamination() noexcept {
+        contamination_seconds_=0;
+        contamination_animation_elapsed_=0.0f;
+    }
+    // Game_events 1542390308775335 and 1610582154600209.
+    // Six one-second hits of exposure are sufficient for infection.
+    void contamination_tick(PlayerSystem& player,const PlayerRules& rules,
+                            bool protected_from_contamination) noexcept {
+        if(!player.state().alive)return;
+        // Six is the highest exposure threshold used by this event family.
+        if(contamination_seconds_<6)++contamination_seconds_;
+        if(contamination_seconds_>=6 && !protected_from_contamination && !immune())
+            player.set_infection(1.0f,rules.max_infection);
+    }
     void update(float dt) noexcept {
         if(!std::isfinite(dt)||dt<=0)return;
+        if(contaminated())
+            contamination_animation_elapsed_=std::fmod(contamination_animation_elapsed_+dt,2.0f);
         state_.immune_seconds=std::max(0.0f,state_.immune_seconds-dt);
         state_.smoked_seconds=std::max(0.0f,state_.smoked_seconds-dt);
         // Source Wait continuations are independent, not a restarting
@@ -94,12 +112,12 @@ public:
     }
 
     // Normal single-player source States and GotoSleep repeat. The
-    // radioactive/chemical zone and special equipment modifiers are
-    // separate original event paths and are not approximated here.
+    // separate radiation mode and isolation effects have their own events.
     template<class Random>
     void five_second_tick(PlayerSystem& player,const PlayerRules& rules,
         SurvivalDifficulty difficulty,const SourcePerkSystem& perks,
-        Random& random,bool sleeping=false) noexcept {
+        Random& random,bool sleeping=false,
+        bool protected_from_contamination=false) noexcept {
         if(!player.state().alive)return;
         const auto& p=player.state();
         apply_source_regeneration_event(player,regeneration_conditions(p,sleeping),
@@ -120,6 +138,8 @@ public:
             if(p.thirst<=0)state_.resistance-=1;
             if(p.infection==1)state_.resistance-=1;
             if(cold_sick())state_.resistance-=1;
+            if(contaminated() && !protected_from_contamination)
+                state_.resistance-=2; // Game_events 1908476774148344
             if(state_.resistance<=0)player.apply_damage(1);
             player.apply_source_infection_tick();
         }
@@ -139,6 +159,8 @@ public:
     }
 private:
     SourceSurvivalSnapshot state_{};
+    std::uint8_t contamination_seconds_{};
+    float contamination_animation_elapsed_{};
 };
 
 } // namespace minidayz::items

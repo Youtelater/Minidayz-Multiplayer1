@@ -25,6 +25,19 @@ inline constexpr std::uint64_t kOriginalRadioactiveMilitarySpawnAction=
 inline constexpr std::uint64_t kOriginalRadioactivePickedSpawnAction=
     680790671133170ULL;
 
+// Sprite1126 has the full 2000px default rectangle. The source
+// centre-distance filter (<=800px) lies fully within that rectangle.
+inline bool source_contamination_contact(float dx,float dy) noexcept {
+    return dx*dx+dy*dy<=800.0f*800.0f;
+}
+
+// Source neiceng values 133 and 135 are the equipped mask variants
+// represented by native item IDs 250 and 271.
+constexpr bool source_contamination_mask(std::uint16_t item,
+                                         int condition_hundredths) noexcept {
+    return (item==250 || item==271) && condition_hundredths>=10;
+}
+
 constexpr bool original_radioactive_site_type(std::uint16_t type) noexcept {
     switch(type) {
     case 5: case 22: case 102: case 15: case 103:

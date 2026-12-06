@@ -145,3 +145,24 @@ for uid in (7874329434067746,242298570390211):
         assert comparisons[(10,stat)]==[[8,5],[7,[0,50]]]
 assert "source_survival_.regeneration_conditions(p)" in game
 print("PASS original live and sleep regeneration includes 50")
+
+
+# Ordinary contamination is based on Sprite1126 overlap and distance,
+# not on the unrelated map_fs radiation counter.
+contact=original[1542390308775335]
+assert contact[5][0][9]==[[4,1126]]
+assert contact[5][1][9][1:]==[[8,3],[7,[0,800]]]
+assert contact[6][0][5]==[[11,"perk_wuran"],[7,[0,1]]]
+infection=original[1610582154600209]
+assert infection[5][0][9]==[[10,51]] and infection[5][0][5]
+assert infection[5][-1][9]==[[11,"perk_wuran"],[8,5],[7,[0,6]]]
+assert infection[6][0][5]==[[10,35],[7,[0,1]]]
+assert original[1908476774148344][6][0][5]==[[10,50],[7,[0,2]]]
+assert original[8187326131163544][6][0][5]==[[11,"perk_fangdu"],[7,[0,1]]]
+assert "source_survival_.contamination_tick(player_,preview_rules_,contamination_mask)" in game
+print("PASS original contamination contact, infection and resistance events")
+
+assert any(a[:3]==[15,244,"Flash"] and
+           a[5]==[[0,[1,0.5]],[0,[1,0.5]],[0,[0,1]]] for a in bleed[6])
+assert "source_bleeding_tick_elapsed_>=0.5f" in game
+print("PASS original bleeding HUD flash timing")

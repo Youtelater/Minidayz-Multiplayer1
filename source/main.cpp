@@ -43,6 +43,7 @@
 #include "minidayz/source_equipment_animation.hpp"
 #include "minidayz/source_player_layers.hpp"
 #include "minidayz/source_player_altmove.hpp"
+#include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
@@ -612,6 +613,7 @@ public:
                 visibility_index_.rebuild(world_);
                 rebuild_source_automatic_doors();
                 rebuild_source_house_roofs();
+                rebuild_source_contamination_zones();
                 rebuild_source_furniture();
                 rebuild_source_interior_containers();
                 npc_ready_ = npcs_.initialize(world_);
@@ -1659,6 +1661,9 @@ public:
         // Exact original Player stats -> States five-second event
         // (UID 2665582317889917). This world preview has no original
         // tutorial UI, so Tutor_hint_* guards remain zero while playing.
+        const bool contamination_contact=source_player_in_contamination();
+        const bool contamination_mask=source_player_has_contamination_mask();
+        if(!contamination_contact)source_survival_.clear_contamination();
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
@@ -1668,16 +1673,20 @@ public:
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
             source_survival_.five_second_tick(player_,preview_rules_,
-                selected_difficulty_,perks_,world_.source_random());
+                selected_difficulty_,perks_,world_.source_random(),false,contamination_mask);
         }
         // Original independent Every(1) event 682069609915818 is
         // below the five-second States block. The tutorial guards are
         // inactive during the native single-player world.
+        if(player_.state().bleeding!=1.0f)source_bleed_flash_started_=false;
         source_bleeding_tick_elapsed_+=std::max(0.0f,dt);
         while(source_bleeding_tick_elapsed_>=1.0f){
             source_bleeding_tick_elapsed_-=1.0f;
+            source_bleed_flash_started_=player_.state().alive && player_.state().bleeding==1.0f;
             player_.apply_source_bleeding_tick(
                 perks_.level(minidayz::items::SourcePerk::metabolism));
+            if(contamination_contact)
+                source_survival_.contamination_tick(player_,preview_rules_,contamination_mask);
         }
         if(reload_timeline_.busy()){
             const auto weapon=reload_timeline_.quick()?equipment_.quick_pistol():
@@ -3490,11 +3499,18 @@ private:
         art(20,p.hunger<=0.0f?1u:0u,553,14,28,36,0.94f);
         art(21,p.thirst<=0.0f?1u:0u,411,13,22,34,0.94f);
         art(23,p.temperature<=0.0f?1u:0u,716,14,22,36,0.94f);
-        if(p.bleeding>0.0f) art(15,0,331,16,14,22,0.95f);
+        // Flash(0.5,0.5,1) starts hidden on each original bleed tick.
+        if(p.bleeding>0.0f && source_bleed_flash_started_ &&
+           source_bleeding_tick_elapsed_>=0.5f)art(15,0,331,16,14,22,0.95f);
         if(p.infection>0.0f || source_survival_.immune())
             (void)renderer.draw_source_sprite_fitted(440,source_survival_.immune()?1:0,0,
                 x(347),y(15),13,15,0.95f);
         if(source_survival_.cold_sick())art(1111,0,848,6,32,32,0.95f);
+        if(source_survival_.contaminated()){
+            const auto frame=minidayz::stage1::source_equipment_animation_frame(1132,"wr",
+                source_survival_.contamination_animation_elapsed());
+            art(1132,frame,824,75,32,32,0.95f);
+        }
         // Source t17 regeneration indicator is authored on GUI_controls.
         // Actual passive-healing guards determine frame1/2, not health
         // percentage alone; inactive vitamin Waits still use original frame2.
@@ -3543,6 +3559,7 @@ private:
         if(player_.state().infection>0.0f)pin(440,0);
         if(source_survival_.immune())(void)renderer.pin_source_sprite_texture(440,1,0);
         if(source_survival_.cold_sick())pin(1111,0);
+        if(source_survival_.contaminated()){pin(1132,0);pin(1132,1);}
         pin(17,0);pin(17,1);pin(17,2);
         if(source_weather_exposure_!=0.0f)pin(16,0);
         pin(196,0);
@@ -4208,6 +4225,36 @@ private:
             walker.source_animation_frame(),position.x,position.y,1.0f,1.0f,0.45f);
         renderer.reset_camera();
         draw_world_clock(renderer);
+    }
+
+    void rebuild_source_contamination_zones() {
+        source_survival_.clear_contamination();
+        source_contamination_indices_.clear();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* zone=world_.placement(i);
+            if(zone && zone->object==minidayz::world_source::kOriginalRadioactiveSprite)
+                source_contamination_indices_.push_back(i);
+        }
+    }
+
+    bool source_player_in_contamination() const noexcept {
+        const auto& player=player_.state();
+        for(const auto index:source_contamination_indices_){
+            const auto* zone=world_.placement(index);
+            if(zone && world_.source_placement_active(*zone) &&
+               minidayz::world_source::source_contamination_contact(
+                   player.x-zone->x,player.y-zone->y))return true;
+        }
+        return false;
+    }
+
+    bool source_player_has_contamination_mask() const noexcept {
+        using minidayz::items::EquipmentSlot;
+        constexpr auto head=static_cast<std::size_t>(EquipmentSlot::head);
+        return minidayz::world_source::source_contamination_mask(
+            equipment_.equipped(EquipmentSlot::head),
+            equipment_.snapshot().conditions[head]*100-
+                equipment_.fraction_snapshot().fractional_loss[head]);
     }
 
     void rebuild_source_house_roofs() {
@@ -5225,6 +5272,7 @@ private:
         source_weather_exposure_ = 0.0f;
         source_body_tick_elapsed_ = 0.0f;
         source_bleeding_tick_elapsed_=0.0f;
+        source_bleed_flash_started_=false;
         source_furniture_indices_.clear();
         source_pump_pending_={};
         source_bed_selected_uid_=0;
@@ -5573,6 +5621,7 @@ private:
     std::vector<std::uint32_t> source_roof_indices_{};
     std::vector<std::uint32_t> source_house_interior_indices_{};
     std::vector<std::uint32_t> source_house_wall_indices_{};
+    std::vector<std::size_t> source_contamination_indices_{};
     std::vector<std::uint32_t> source_house_foundation_indices_{};
     std::vector<std::uint32_t> source_overlapping_wall_indices_{};
     std::vector<std::uint8_t> source_foundation_tint_{};
@@ -5658,6 +5707,7 @@ private:
     float source_weather_exposure_{};
     float source_body_tick_elapsed_{};
     float source_bleeding_tick_elapsed_{};
+    bool source_bleed_flash_started_{};
     float last_source_warmth_{};
     std::uint8_t last_source_snowborn_level_{};
     bool last_source_day_mode_{true};

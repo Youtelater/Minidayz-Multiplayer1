@@ -1,4 +1,5 @@
 #include "minidayz/source_survival_state.hpp"
+#include "minidayz/source_radiation_zone.hpp"
 #include <cassert>
 #include <limits>
 
@@ -104,6 +105,42 @@ int main() {
         assert(actor.state().health==before);
         resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
         assert(actor.state().health==before-1);
+    }
+    {
+        using namespace minidayz::world_source;
+        assert(source_contamination_contact(800,0));
+        assert(source_contamination_contact(480,640));
+        assert(!source_contamination_contact(801,0));
+        assert(!source_contamination_contact(650,650));
+        assert(source_contamination_mask(250,10));
+        assert(source_contamination_mask(271,10000));
+        assert(!source_contamination_mask(250,9));
+        assert(!source_contamination_mask(251,10000));
+        SourceSurvivalState exposure;
+        PlayerState initial{};
+        initial.health=100;initial.hunger=25;initial.thirst=25;initial.temperature=75;
+        PlayerSystem actor(initial);
+        const auto rules=source_survival_rules(SurvivalDifficulty::regular);
+        SourcePerkSystem plain;
+        auto random=[](){return std::uint32_t{0};};
+        for(int second=0;second<5;++second)exposure.contamination_tick(actor,rules,false);
+        assert(exposure.contaminated() && actor.state().infection==0);
+        exposure.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,random);
+        assert(exposure.resistance()==98);
+        exposure.contamination_tick(actor,rules,true);
+        assert(actor.state().infection==0);
+        exposure.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,random,false,true);
+        assert(exposure.resistance()==98);
+        exposure.complete_item(46,false);
+        exposure.contamination_tick(actor,rules,false);
+        assert(actor.state().infection==0);
+        exposure.update(60);
+        exposure.contamination_tick(actor,rules,false);
+        assert(actor.state().infection==1);
+        exposure.clear_contamination();
+        actor.set_infection(0,rules.max_infection);
+        exposure.contamination_tick(actor,rules,false);
+        assert(actor.state().infection==0);
     }
     return 0;
 }
