@@ -122,3 +122,14 @@ assert any(a[:2]==[181,106] and a[5]==[[0,[0,60]],[3,0],[1,[2,"immune"]]]
 assert original[551795347022184][6][0][5]==[[10,51],[3,0]]
 assert original[5178766751615405][5][0][9]==[[7,[19,95,[[0,50]]]],[8,4],[7,[0,28]]]
 print("PASS original resistance item rows, regeneration waits and immunity timer")
+
+
+# Normal Map start body stats and Update_Stats ceiling.
+layout=next(l for l in root[5] if l[0]=="Map")
+actor=next(i for layer in layout[6] for i in layer[14]
+           if i[1]==181 and i[2]==923)
+assert actor[3][13:17]==[[75],[75],[100],[75]]
+assert original[8883486856071604][6][-1][5]==[[10,16],[7,[0,100]]]
+assert "state.temperature = 75.0f;" in game
+assert "preview_rules_.max_temperature = 100.0f;" in game
+print("PASS original Map starting needs and warmth cap")

@@ -35,6 +35,9 @@ int main() {
         std::numeric_limits<float>::quiet_NaN()));
     assert(player.state().temperature==4.0f);
     assert(player.state().health==99.75f);
+    auto warm=healthy(99.0f);
+    assert(warm.apply_source_body_temperature_tick(10.0f));
+    assert(warm.state().temperature==100.0f);
     // The original cold damage can kill, with a cold-specific reason.
     PlayerSystem terminal=healthy(0.0f,0.25f);
     assert(terminal.apply_source_body_temperature_tick(-2.0f));

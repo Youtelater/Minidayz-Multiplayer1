@@ -204,8 +204,8 @@ public:
             minidayz::stage1::kSourcePlayerBaseCollisionOffsetX;
         preview_rules_.collision_offset_y =
             minidayz::stage1::kSourcePlayerBaseCollisionOffsetY;
-        preview_rules_.min_temperature = -10.0f;
-        preview_rules_.max_temperature = 10.0f;
+        preview_rules_.min_temperature = 0.0f;
+        preview_rules_.max_temperature = 100.0f;
         // The boot menu must appear immediately, before world generation.
         // Continue reconstructs the saved world only after the player selects it.
         world_ready_ = false;
@@ -689,8 +689,8 @@ public:
                         preview_rules_.collision_half_height=minidayz::stage1::kSourcePlayerBaseHalfHeight;
                         preview_rules_.collision_offset_x=minidayz::stage1::kSourcePlayerBaseCollisionOffsetX;
                         preview_rules_.collision_offset_y=minidayz::stage1::kSourcePlayerBaseCollisionOffsetY;
-                        preview_rules_.min_temperature=-10.0f;
-                        preview_rules_.max_temperature=10.0f;
+                        preview_rules_.min_temperature=0.0f;
+                        preview_rules_.max_temperature=100.0f;
                         persist_menu_settings();
                         start_new_game();
                     }
@@ -3486,7 +3486,17 @@ private:
         art(21,p.thirst<=0.0f?1u:0u,411,13,22,34,0.94f);
         art(23,p.temperature<=0.0f?1u:0u,716,14,22,36,0.94f);
         if(p.bleeding>0.0f) art(15,0,331,16,14,22,0.95f);
-        if(p.infection>0.0f) art(440,0,347,15,26,30,0.95f);
+        if(p.infection>0.0f || source_survival_.immune())
+            (void)renderer.draw_source_sprite_fitted(440,source_survival_.immune()?1:0,0,
+                x(347),y(15),13,15,0.95f);
+        if(source_survival_.cold_sick())art(1111,0,848,6,32,32,0.95f);
+        // Source t17 regeneration indicator is authored on GUI_controls.
+        // Actual passive-healing guards determine frame1/2, not health
+        // percentage alone; inactive vitamin Waits still use original frame2.
+        const bool eligible=p.hunger>50 && p.thirst>50 && p.temperature>50 &&
+            source_survival_.resistance()>50 && p.bleeding==0 && p.infection==0 &&
+            !source_survival_.cold_sick() && source_survival_.snapshot().smoked_seconds==0;
+        art(17,eligible?(source_survival_.regenerating()?2u:1u):0u,263,13,38,34,0.95f);
         // Original temperature trend frames: 0 cooling, 1 warming.
         if(p.temperature>0.0f && source_weather_exposure_!=0.0f)
             art(16,source_weather_exposure_>0.0f?1u:0u,754,42,24,26,0.95f);
@@ -3527,6 +3537,9 @@ private:
         pin(20,0);pin(21,0);pin(23,0);
         if(player_.state().bleeding>0.0f)pin(15,0);
         if(player_.state().infection>0.0f)pin(440,0);
+        if(source_survival_.immune())(void)renderer.pin_source_sprite_texture(440,1,0);
+        if(source_survival_.cold_sick())pin(1111,0);
+        pin(17,0);pin(17,1);pin(17,2);
         if(source_weather_exposure_!=0.0f)pin(16,0);
         pin(196,0);
         if (minimap_open_) {
@@ -5316,8 +5329,11 @@ private:
         state.x = 160.0f;
         state.y = 120.0f;
         state.health = 100.0f;
-        state.hunger = 100.0f;
-        state.thirst = 100.0f;
+        // Original Map Sprite181 UID923 starting body stats. The
+        // perk_pz=1 special seed override is not ordinary New Game.
+        state.hunger = 75.0f;
+        state.thirst = 75.0f;
+        state.temperature = 75.0f;
         state.alive = true;
         return state;
     }

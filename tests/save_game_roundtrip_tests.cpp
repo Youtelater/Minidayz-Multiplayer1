@@ -1248,6 +1248,44 @@ int main() {
         assert(restored.pending_item_use.seconds_remaining==2.0f);
     }
 
+    // New survival state is an optional trailer. Keep the old body
+    // offsets, reject malformed extensions, and migrate old files.
+    {
+        SourceSurvivalState survival;
+        survival.complete_item(751,false);
+        survival.complete_item(46,false);
+        survival.complete_item(29,false);
+        survival.update(7);
+        auto snapshot=survival.snapshot();
+        snapshot.resistance=67;
+        snapshot.cold_sickness=1;
+        assert(survival.restore(snapshot));
+        InventorySystem carried;
+        EquipmentSystem worn;
+        assert(write_saved_game_to_paths(12345,player,carried,worn,ground,tents,kFile,kTemp,
+            nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,0,nullptr,
+            false,false,false,false,false,false,false,false,false,false,nullptr,
+            false,WorldVisualSlot::legacy,false,&survival));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.source_survival.resistance==67);
+        assert(restored.source_survival.immune_seconds==53);
+        assert(restored.source_survival.cold_sickness==1);
+        assert(restored.source_survival.regeneration_active==1);
+        assert(restored.source_survival.regeneration_waits[0]==53);
+        SourceSurvivalState resumed;
+        assert(resumed.restore(restored.source_survival));
+        resumed.update(53);
+        assert(!resumed.immune() && !resumed.regenerating());
+        auto* f=std::fopen(kFile,"r+b");
+        assert(f && std::fseek(f,-1,SEEK_END)==0);
+        assert(std::fputc(255,f)!=EOF && std::fclose(f)==0);
+        assert(!load_saved_game_from_path(restored,kFile));
+        assert(restored.source_survival.resistance==67);
+        assert(write_saved_game_to_paths(12345,player,carried,worn,ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.source_survival.resistance==100);
+        assert(!restored.source_survival.regeneration_active);
+    }
     std::remove(kFile);
     std::remove(kTemp);
     return 0;

@@ -471,7 +471,8 @@ bool PlayerSystem::apply_source_body_temperature_tick(
     // 471091765829229: actor variable 16 += Player_temperature / 2.
     const float next = state_.temperature + weather_exposure / 2.0f;
     if (!std::isfinite(next)) return false;
-    state_.temperature = next;
+    // Original Update_Stats 8883486856071604 caps var16 at 100.
+    state_.temperature = std::min(next,100.0f);
     if (state_.temperature < 0.0f) {
         // Original branch 8552060907536112 resets body cold to zero and
         // subtracts a quarter health via its nested source action.
