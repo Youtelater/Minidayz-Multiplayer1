@@ -1688,3 +1688,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 ### December 6 — strict compiler regression repair
 
 Build run 47684137705 failed at player_equipment_visual_tests.cpp:23 because the devkitPro host compiler treats range-loop copies as errors (-Werror=range-loop-construct). Iterate by const reference instead; existing assertions unchanged. Previous native regression and graphics audit passed, but the replacement build must pass before certification.
+
+
+### Step 4B — complete equipment GUI mapping domain audit
+
+Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nodes and 1,429 object definitions), root mp_itemtable.js (329 item mappings, all resolve), and l_eng_items.xml (405 names). The full literal Pick_player_item GUI SetFrame mapping has 166 unique item IDs, not 164. Two omitted rows were Metal Sheet 215 -> t19 frame19 and Torch 216 -> t19 frame20. Both are already supported by the native equipment slot rules. Added those two rows and strengthened the regression to compare the full source ID domain and exact object/frame pair, including omissions and duplicates. All previous 164 rows agree. Generic t6 artwork audit found a shared source crop for water filter IDs 759/760; preserved it, not a port mix-up. MP vs arbitrary layout instance matching differs for IDs 1 and 75 (layout templates t6/829 and t181), not sufficient evidence to alter MDZItemTable; direct spawn behavior remains the authority. This audit is not certification of live animation, texture loading, all item behavior, or other steps. CI pending.

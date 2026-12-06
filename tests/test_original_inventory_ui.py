@@ -235,9 +235,13 @@ for event in walk([root]):
         for id in ids:frames.setdefault(id,set()).add((obj,frame))
 art=(R/"include/minidayz/source_inventory_gui_icons.hpp").read_text()
 records=[tuple(map(int,m)) for m in re.findall(r"\{(\d+),(\d+),(\d+)\},",art)]
-assert len(records)==164
+assert len(records)==166
+# Compare the complete domain, not just the existing native rows:
+# otherwise a missing item (Metal Sheet 215 or Torch 216) passes.
+assert len({id for id,_,_ in records})==len(records)
+assert {id for id,_,_ in records}==set(frames)
 for id,obj,frame in records:
-    assert {f for o,f in frames[id] if o==obj}=={frame}, (id,obj,frame,frames[id])
+    assert frames[id]=={(obj,frame)}, (id,obj,frame,frames[id])
 # Verify the original identity chain independently of the GUI art.
 import xml.etree.ElementTree as ET
 names={int(i.findtext("id")):i.findtext("name","").strip()
