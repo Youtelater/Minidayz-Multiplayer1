@@ -1698,3 +1698,8 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### December 6 — source chemical suit equipment slot correction
 
 - Root Pick_player_item events 8363333681820220, 759086351630817, 119904092132142, 846089198087693 equip Chem/Hazmat/NBC/CBRN suit409/413/414/415 into t12 vest and var11. Corrected native slot classification; legacy saves move the suit to vest, preserving condition/fraction, and if an old vest is present preserve it as ground loot at saved player position. If the legacy loot snapshot is full, migration safely rejects without modifying the save rather than deleting equipment. Legacy localized alternate IDs lacking direct matching source events are unchanged. Added source coverage and native slot/save tests. Compiler repair 0a76bc8 passed native run 47694858594 and 3DS build 47694858724; mapping domain fix 4a45bd6 is preserved. New changes need fresh CI and emulator verification. Chemical isolation behavior and full Step 4 mechanical parity remain open.
+
+
+### December 6 — Step 4A exact resistance and illness recovery boundaries
+
+- Directly parsed root Game_events UIDs 4582345524187135, 137772881941509, 309358068626526 and 252081482521525. Resistance gain includes needs exactly 50; recovery includes needs exactly 80 and resistance exactly 50 (Construct opcode 5). Live recovery requires both cold sickness and infection in its child, while sleep directly clears both. The original parent consumes its random choice even when the live child fails. Corrected the native conditions and added host boundary/RNG and root event assertions. CI and emulator verification pending. This is a targeted correction, not Step 4 completion; specialized actions and chemical isolation remain open.

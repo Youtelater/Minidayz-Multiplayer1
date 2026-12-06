@@ -58,3 +58,27 @@ assert "speed_effects.regen_bonus=minidayz::stage1::source_player_regen_speed_bo
 assert "source_regen_perk_level > 1 ? 10.0f : 0.0f" in helper
 print(f"PASS source Game_events:{'.'.join(map(str,path))} "
       "Regen level2-only speed=+10, else=0; native condition matches")
+
+# Root States and GotoSleep have different recovery action scope.
+def event(uid):
+    found=[e for _,e,_ in records if e[4]==uid]
+    assert len(found)==1,uid
+    return found[0]
+def compare(e,var,opcode,value):
+    return any(c[:2]==[181,71] and c[9]==[[10,var],[8,opcode],[7,[0,value]]] for c in e[5])
+gain=event(4582345524187135)
+assert all(compare(gain,v,5,50) for v in (13,14,16))
+live=event(137772881941509)
+sleep=event(252081482521525)
+for e in (live,sleep):
+    assert all(compare(e,v,5,80) for v in (13,14,16))
+    assert compare(e,50,5,50) and compare(e,22,0,0)
+    assert any(c[:2]==[-1,51] and c[9]==[[7,[19,82,[[0,1],[0,2]]]],[8,0],[7,[0,1]]] for c in e[5])
+child=event(309358068626526)
+assert live[6]==[] and child in live[7]
+assert compare(child,35,0,1)
+assert any(c[:2]==[-1,46] and c[9]==[[11,"perk_shengbing"],[8,0],[7,[0,1]]] for c in child[5])
+for e in (child,sleep):
+    assert any(a[:2]==[181,88] and a[5]==[[10,35],[7,[0,0]]] for a in e[6])
+    assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_shengbing"],[7,[0,0]]] for a in e[6])
+print("PASS source inclusive resistance/recovery thresholds and distinct live/sleep cure guards")

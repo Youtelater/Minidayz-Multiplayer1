@@ -119,7 +119,10 @@ int main() {
         assert(resumed.cold_sick());
         actor.set_source_temperature(90);
         resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
-        assert(!resumed.cold_sick());
+        assert(resumed.cold_sick()); // Live source child requires both flags.
+        actor.set_infection(1,1);
+        resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(!resumed.cold_sick() && actor.state().infection==0);
         auto malformed=resumed.snapshot();
         malformed.resistance=101;
         assert(!resumed.restore(malformed));
@@ -130,6 +133,35 @@ int main() {
         assert(actor.state().health==before);
         resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
         assert(actor.state().health==before-1);
+    }
+    {
+        // Opcode 5 is >=, including exact authored thresholds.
+        SourceSurvivalState survival;
+        PlayerState initial{};
+        initial.health=100;initial.hunger=50;initial.thirst=50;initial.temperature=50;
+        PlayerSystem actor(initial);
+        const auto rules=source_survival_rules(SurvivalDifficulty::regular);
+        SourcePerkSystem plain;
+        auto low=[](){return std::uint32_t{0};};
+        auto snap=survival.snapshot();snap.resistance=50;
+        assert(survival.restore(snap));
+        survival.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(survival.resistance()==51);
+        initial.hunger=80;initial.thirst=80;initial.temperature=80;initial.infection=1;
+        PlayerSystem infected(initial);
+        snap.resistance=50;snap.cold_sickness=0;
+        assert(survival.restore(snap));
+        unsigned draws=0;
+        auto counted=[&](){++draws;return std::uint32_t{0};};
+        survival.five_second_tick(infected,rules,SurvivalDifficulty::regular,plain,counted);
+        // Resistance falls to 49 first, so no recovery draw.
+        assert(draws==0 && infected.state().infection==1);
+        snap.resistance=51;
+        assert(survival.restore(snap));
+        survival.five_second_tick(infected,rules,SurvivalDifficulty::regular,plain,counted);
+        assert(draws==1 && infected.state().infection==1);
+        survival.five_second_tick(infected,rules,SurvivalDifficulty::regular,plain,counted,true);
+        assert(draws==2 && infected.state().infection==0);
     }
     {
         using namespace minidayz::world_source;

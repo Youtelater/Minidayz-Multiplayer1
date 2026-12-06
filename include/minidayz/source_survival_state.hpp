@@ -172,7 +172,7 @@ public:
         if(!sleeping){
             // Source 4582345524187135,889181923843214,470531797163066,
             // 4099574974484127,6324513475332280,6798600554023797.
-            if(p.hunger>50 && p.thirst>50 && p.temperature>50 &&
+            if(p.hunger>=50 && p.thirst>=50 && p.temperature>=50 &&
                p.infection==0 && !cold_sick())state_.resistance+=1;
             if(p.hunger<=0)state_.resistance-=1;
             if(p.thirst<=0)state_.resistance-=1;
@@ -189,11 +189,17 @@ public:
         if(p.temperature<=0 &&
            static_cast<double>(random())/4294967296.0*50.0>28.0 &&
            (sleeping || !immune()))state_.cold_sickness=1;
-        if(p.hunger>80 && p.thirst>80 && p.temperature>80 &&
-           state_.resistance>50 && p.bleeding==0 &&
+        // The live source evaluates choose(1,2) before its child tests
+        // both sickness and infection. Sleep has unconditional cure actions
+        // in the parent event. Preserve RNG consumption even when the
+        // live child does not match (137772881941509 / 252081482521525).
+        if(p.hunger>=80 && p.thirst>=80 && p.temperature>=80 &&
+           state_.resistance>=50 && p.bleeding==0 &&
            static_cast<std::uint32_t>(random())<0x80000000u){
-            state_.cold_sickness=0;
-            player.set_infection(0,rules.max_infection);
+            if(sleeping || (cold_sick() && p.infection==1)){
+                state_.cold_sickness=0;
+                player.set_infection(0,rules.max_infection);
+            }
         }
         state_.resistance=std::clamp(state_.resistance,0.0f,100.0f);
     }
