@@ -77,7 +77,7 @@ public:
  // Release startup/menu artwork before drawing world sprites on 3DS VRAM.
  void release_menu_sheets() noexcept;
  bool draw_menu_art(std::size_t index,float x,float y,float width,float height,float depth=0.7f) noexcept;
- bool draw_item_icon(std::uint16_t item_id,float center_x,float center_y,float max_width,float max_height,float depth=0.87f,float rotation=0.0f) noexcept;
+ bool draw_item_icon(std::uint16_t item_id,float center_x,float center_y,float max_width,float max_height,float depth=0.87f,float rotation=0.0f,bool ground=false) noexcept;
  void set_camera(float x,float y) noexcept { camera_x_=x; camera_y_=y; C2D_ViewReset(); C2D_ViewTranslate(-x,-y); }
  void reset_camera() noexcept { set_camera(0.0f,0.0f); }
 private:

@@ -1176,6 +1176,15 @@ public:
                 const unsigned variable=action==0?17:action==1?18:action==2?19:action==4?20:0;
                 if(variable && equipment_.detach_to_inventory(inventory_,variable,selected_equipment_slot_==8))stage2_audio_.play_equipment_drop();
             }
+            if(action==1 && selected_inventory_slot_<0 &&
+               (selected_equipment_slot_==0 || selected_equipment_slot_==1) &&
+               !reload_timeline_.busy() && !item_use_runtime_.busy()){
+                if(equipment_.tear_equipped(inventory_,ground_loot_,
+                    gear_slot_for_card(selected_equipment_slot_),player_.state().x,player_.state().y)){
+                    selected_equipment_slot_=-1;
+                    stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::tearFabric);
+                }
+            }
             if (action != 3 && selected_inventory_slot_ >= 0) {
                 const auto selected = static_cast<std::size_t>(selected_inventory_slot_);
                 const auto* item = inventory_.slot(selected);
@@ -2293,6 +2302,12 @@ public:
                     renderer.draw_text("OFF",b.x+22.0f,b.y+7.0f,0.20f);
                 }
             }
+            if(!selected_item && (selected_equipment_slot_==0 || selected_equipment_slot_==1) &&
+               equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_))){
+                const auto b=minidayz::items::ui::action_rect(1);
+                (void)ui_art({292,0,0},b.x,b.y,b.w,b.h,0.61f);
+                renderer.draw_text("TEAR",b.x+5.0f,b.y+6.0f,0.23f);
+            }
             for (int i = 0; i < 6; ++i) {
                 if (i==3 || !selected_item || selected_item->empty() ||
                              (i==4 && selected_item->count<2) ||
@@ -2840,6 +2855,19 @@ public:
         }
 
         reserve_original_interface(renderer);
+        // Ground pages are needed even when the bottom screen is the map,
+        // and for every visible item, not merely the five nearby UI rows.
+        renderer.set_source_texture_reservation(true);
+        for(std::size_t i=0;i<ground_loot_.count();++i){
+            const auto* e=ground_loot_.entry(i);
+            if(!e || e->x<camera_x-24 || e->x>camera_x+view_w+24 ||
+               e->y<camera_y-24 || e->y>camera_y+view_h+24)continue;
+            if(!renderer.draw_item_icon(e->item.item_id,e->x,e->y,18,18,0,0,true)){
+                const auto art=minidayz::items::ui::original_gui_icon(e->item.item_id);
+                if(art.object!=65535)(void)renderer.pin_source_sprite_texture(art.object,0,art.frame);
+            }
+        }
+        renderer.set_source_texture_reservation(false);
         // Reserve the actual selected actor pages before scenery can fill
         // the 32-page GPU cache. The second call submits the same original
         // source frames at their actual layer, not before the background.
@@ -3341,7 +3369,7 @@ public:
             renderer.draw_solid_rect(loot->x-4,loot->y-2,8,4,
                                      C2D_Color32(40,34,23,205),depth-0.0001f);
             if (!renderer.draw_item_icon(loot->item.item_id,loot->x,loot->y,
-                                         18.0f,18.0f,depth)) {
+                                         18.0f,18.0f,depth,0.0f,true)) {
                 const auto icon=minidayz::items::ui::original_gui_icon(loot->item.item_id);
                 if (icon.object==65535 || !renderer.draw_source_sprite_fitted(
                         icon.object,0,icon.frame,loot->x-8,loot->y-8,16,16,depth))
@@ -3631,15 +3659,11 @@ private:
                 if(item && !item->empty())pin_item(item->item_id);}
         }
         const auto pile=nearby_loot_page(nearby_page_);
-        renderer.set_source_texture_reservation(true);
         for(std::size_t i=0;i<pile.rows;++i){
             const auto* e=ground_loot_.entry(pile.indices[i]);
             if(!e)continue;
             pin_item(e->item.item_id);
-            // Reserve world art before scenery fills the shared atlas cache.
-            (void)renderer.draw_item_icon(e->item.item_id,e->x,e->y,18,18,0.0f);
         }
-        renderer.set_source_texture_reservation(false);
         pin(628,7);pin(628,8);pin(628,9);
     }
 

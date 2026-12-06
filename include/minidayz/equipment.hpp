@@ -50,6 +50,8 @@ static_assert(sizeof(QuickPistolSnapshot)==4,
 bool source_item_protection(std::uint16_t item_id,
                             SourceItemProtection& protection) noexcept;
 
+class GroundLootSystem;
+
 class EquipmentSystem {
 public:
     EquipmentSystem() noexcept = default;
@@ -129,6 +131,9 @@ public:
     bool unequip_to_inventory(InventorySystem& inventory,
                               EquipmentSlot equipment_slot,
                               std::size_t inventory_slot) noexcept;
+    bool can_tear_equipped(EquipmentSlot slot) const noexcept;
+    bool tear_equipped(InventorySystem& inventory, GroundLootSystem& ground,
+                       EquipmentSlot slot,float x,float y) noexcept;
     void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; loaded_ammo_={}; attachments_={}; }
 
 private:

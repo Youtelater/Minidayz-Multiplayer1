@@ -300,3 +300,11 @@ wait=next(i for i,a in enumerate(medkit[6]) if a[:2]==[-1,54] and a[5]==[[0,[0,6
 heal=next(i for i,a in enumerate(medkit[6]) if a[:2]==[181,83] and a[5]==[[10,15],[7,[0,50]]])
 assert wait<heal
 print("PASS: original MRE charge and medkit wait provenance")
+
+# Ground sprites use source on_ground, independent of the inventory/map panel.
+engine=(ROOT/"source/engine.cpp").read_text(encoding="utf-8")
+assert '::strcasecmp(anim->name,"on_ground")==0' in engine
+assert '18.0f,18.0f,depth,0.0f,true' in src
+assert 'e->x,e->y,18,18,0,0,true' in src
+assert 'equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_))' in src
+assert 'equipment_.tear_equipped(inventory_,ground_loot_' in src

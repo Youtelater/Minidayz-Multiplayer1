@@ -885,7 +885,7 @@ bool Renderer::draw_source_animation(std::uint16_t object,const char* animation_
 }
 bool Renderer::draw_item_icon(std::uint16_t item_id,float center_x,float center_y,
                               float max_width,float max_height,float depth,
-                              float rotation) noexcept {
+                              float rotation,bool ground) noexcept {
  std::size_t first=0, last=items::kItemSpriteDefinitionCount;
  while(first<last) {
   const std::size_t middle=first+(last-first)/2;
@@ -901,6 +901,21 @@ bool Renderer::draw_item_icon(std::uint16_t item_id,float center_x,float center_
                                             : (stash_icon ? 4 : 6);
  const std::uint32_t wanted_frame=has_definition ? 0u
                                                 : (stash_icon ? items::kSuppliesStashIconFrame : item_id);
+ // Original Spawn_drop creates the item's own object on items_on_ground.
+ // Wearable/weapon objects have a dedicated on_ground animation; animation
+ // zero is the worn idle sprite and can be almost completely transparent.
+ if(ground && has_definition) {
+  const auto* anim=stage1::kSpriteAnimations;
+  const auto* end_anim=anim+stage1::kSpriteAnimationCount;
+  anim=std::lower_bound(anim,end_anim,object,
+      [](const auto& a,std::uint16_t o){return a.object<o;});
+  for(;anim!=end_anim && anim->object==object;++anim)
+   if(::strcasecmp(anim->name,"on_ground")==0 && anim->frame_count)
+    return draw_source_sprite(object,anim->animation,0,center_x,center_y,
+                              1.0f,1.0f,depth,rotation);
+  // Ordinary consumables use their original Default animation and hotspot.
+  return draw_source_sprite(object,0,0,center_x,center_y,1.0f,1.0f,depth,rotation);
+ }
  const auto key=std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{object,0,wanted_frame};
  const auto* begin=stage1::kSpriteFrames;
  const auto* end=begin+stage1::kSpriteFrameCount;

@@ -53,7 +53,30 @@ static void pickup_respects_solid_walls() {
     assert(gear.equipped(EquipmentSlot::outerwear) == 352 && ground.count() == 0);
 }
 
+static void tear_equipped_source_action(){
+    EquipmentSystem gear;
+    InventorySystem bag;
+    GroundLootSystem ground;
+    bag.bind_source_storage(gear.clothing_pockets());
+    assert(ground.add({352,1,50},10,10));
+    assert(ground.equip_or_pickup_at(bag,gear,0,10,10,20));
+    assert(gear.can_tear_equipped(EquipmentSlot::outerwear));
+    assert(bag.add_to_slot(0,1,1));
+    assert(bag.add_to_slot(9,2,1));
+    assert(gear.tear_equipped(bag,ground,EquipmentSlot::outerwear,10,10));
+    assert(!gear.equipped(EquipmentSlot::outerwear));
+    assert(!bag.slot_enabled(0) && bag.count(1)==0 && bag.count(2)==1);
+    assert(ground.count()==2 && ground.entry(0)->item.item_id==1 &&
+           ground.entry(1)->item.item_id==26);
+    assert(!gear.tear_equipped(bag,ground,EquipmentSlot::outerwear,10,10));
+    assert(ground.add({256,1},10,10));
+    assert(ground.equip_or_pickup_at(bag,gear,2,10,10,20));
+    assert(!gear.can_tear_equipped(EquipmentSlot::head));
+    assert(!gear.tear_equipped(bag,ground,EquipmentSlot::head,10,10));
+    assert(gear.equipped(EquipmentSlot::head)==256);
+}
 int main() {
+    tear_equipped_source_action();
     pickup_respects_solid_walls();
     EquipmentSystem equipment;
     InventorySystem inventory;
