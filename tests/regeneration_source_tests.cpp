@@ -169,6 +169,12 @@ int main() {
         assert(source_contamination_contact(480,640));
         assert(!source_contamination_contact(801,0));
         assert(!source_contamination_contact(650,650));
+        // Source overlap persists in the outer band without adding exposure.
+        assert(source_contamination_overlap(801,0));
+        assert(source_contamination_overlap(1000,1000));
+        assert(source_contamination_overlap(-1014,0));
+        assert(!source_contamination_overlap(1016,0));
+        assert(!source_contamination_overlap(0,-1016));
         assert(source_contamination_mask(250,10));
         assert(source_contamination_mask(271,10000));
         assert(!source_contamination_mask(250,9));
@@ -182,6 +188,9 @@ int main() {
         auto random=[](){return std::uint32_t{0};};
         for(int second=0;second<5;++second)exposure.contamination_tick(actor,rules,false);
         assert(exposure.contaminated() && actor.state().infection==0);
+        // Walking in the outer band does not reset the five accrued ticks.
+        if(!source_contamination_overlap(900,0))exposure.clear_contamination();
+        assert(exposure.contaminated());
         exposure.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,random);
         assert(exposure.resistance()==98);
         exposure.contamination_tick(actor,rules,true);

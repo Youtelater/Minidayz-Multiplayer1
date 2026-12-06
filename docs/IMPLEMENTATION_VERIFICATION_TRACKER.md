@@ -1703,3 +1703,9 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### December 6 — Step 4A exact resistance and illness recovery boundaries
 
 - Directly parsed root Game_events UIDs 4582345524187135, 137772881941509, 309358068626526 and 252081482521525. Resistance gain includes needs exactly 50; recovery includes needs exactly 80 and resistance exactly 50 (Construct opcode 5). Live recovery requires both cold sickness and infection in its child, while sleep directly clears both. The original parent consumes its random choice even when the live child fails. Corrected the native conditions and added host boundary/RNG and root event assertions. CI and emulator verification pending. This is a targeted correction, not Step 4 completion; specialized actions and chemical isolation remain open.
+
+
+### December 6 — Step 4A contaminated-zone exit geometry
+
+- Baseline a4fd93a5 passed [native regression](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409563), [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409528) and [graphics audit](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47696409488).
+- Root 1542390308775335 accumulates exposure only within 800 units; 1027235222418626 clears it only after Sprite181 ceases overlap with Sprite1126. Verified original centered rectangular collision frames (30x30 and 2000x2000). The live native path now separates accumulation from overlap-based reset, retaining exposure in the outer band. Added native geometry/retention assertions and root event guard. New CI and emulator testing pending; chemical isolation activation and specialized actions remain open.

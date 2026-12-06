@@ -31,6 +31,16 @@ inline bool source_contamination_contact(float dx,float dy) noexcept {
     return dx*dx+dy*dy<=800.0f*800.0f;
 }
 
+// Game_events 1027235222418626 clears exposure only when Sprite181 no
+// longer overlaps Sprite1126. Both original frames have rectangular
+// collision geometry and centered hotspots: 30x30 and 2000x2000.
+// The outer overlap band must not be confused with the 800-unit
+// accumulation radius in event 1542390308775335.
+constexpr bool source_contamination_overlap(float dx,float dy) noexcept {
+    constexpr float reach=kOriginalRadioactiveWidth*0.5f+15.0f;
+    return dx>=-reach && dx<=reach && dy>=-reach && dy<=reach;
+}
+
 // Source neiceng values 133 and 135 are the equipped mask variants
 // represented by native item IDs 250 and 271.
 constexpr bool source_contamination_mask(std::uint16_t item,

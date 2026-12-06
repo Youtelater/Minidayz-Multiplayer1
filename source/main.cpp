@@ -1673,7 +1673,8 @@ public:
         // tutorial UI, so Tutor_hint_* guards remain zero while playing.
         const bool contamination_contact=source_player_in_contamination();
         const bool contamination_mask=source_player_has_contamination_mask();
-        if(!contamination_contact)source_survival_.clear_contamination();
+        if(!contamination_contact && !source_player_in_contamination(false))
+            source_survival_.clear_contamination();
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
@@ -4406,13 +4407,16 @@ private:
         }
     }
 
-    bool source_player_in_contamination() const noexcept {
+    bool source_player_in_contamination(bool exposure_radius=true) const noexcept {
         const auto& player=player_.state();
         for(const auto index:source_contamination_indices_){
             const auto* zone=world_.placement(index);
-            if(zone && world_.source_placement_active(*zone) &&
-               minidayz::world_source::source_contamination_contact(
-                   player.x-zone->x,player.y-zone->y))return true;
+            if(!zone || !world_.source_placement_active(*zone))continue;
+            const float dx=player.x-zone->x,dy=player.y-zone->y;
+            if(exposure_radius
+               ? minidayz::world_source::source_contamination_contact(dx,dy)
+               : minidayz::world_source::source_contamination_overlap(dx,dy))
+                return true;
         }
         return false;
     }

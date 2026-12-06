@@ -82,3 +82,17 @@ for e in (child,sleep):
     assert any(a[:2]==[181,88] and a[5]==[[10,35],[7,[0,0]]] for a in e[6])
     assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_shengbing"],[7,[0,0]]] for a in e[6])
 print("PASS source inclusive resistance/recovery thresholds and distinct live/sleep cure guards")
+
+# Contamination entry and exit intentionally have different predicates.
+enter=event(1542390308775335)
+leave=event(1027235222418626)
+assert any(c[:2]==[181,108] and not c[5] and c[9]==[[4,1126]] for c in enter[5])
+assert any(c[:2]==[181,108] and c[5] and c[9]==[[4,1126]] for c in leave[5])
+assert any(c[:2]==[-1,51] and c[9][1:]==[[8,3],[7,[0,800]]] for c in enter[5])
+assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_wuran"],[7,[0,0]]] for a in leave[6])
+for obj,size in ((181,30),(1126,2000)):
+    frame=project[3][obj][7][0][7][0]
+    assert frame[4:6]==[size,size] and frame[7:9]==[0.5,0.5] and frame[10]==[]
+assert "!contamination_contact && !source_player_in_contamination(false)" in native
+assert "source_contamination_overlap(dx,dy)" in native
+print("PASS source contamination radius and independent sprite-overlap exit")
