@@ -42,11 +42,14 @@ constexpr bool source_contamination_overlap(float dx,float dy) noexcept {
     return dx>=-reach && dx<=reach && dy>=-reach && dy<=reach;
 }
 
-// Source neiceng values 133 and 135 are the equipped mask variants
-// represented by native item IDs 250 and 271.
+// Original item_activate 8215025199251442 / 6611161850005466
+// equip the underlayer IDs 133/135. MDZItemVariants links their dropped
+// objects t1081/t1090 to regular mask objects t61/t1088 (250/271).
+// Recognize both source item identities in the current native head slot;
+// the separate original inner-layer equipment slot is not yet modeled.
 constexpr bool source_contamination_mask(std::uint16_t item,
                                          int condition_hundredths) noexcept {
-    return (item==250 || item==271) && condition_hundredths>=10;
+    return (item==133 || item==135 || item==250 || item==271) && condition_hundredths>=10;
 }
 
 constexpr bool original_radioactive_site_type(std::uint16_t type) noexcept {
