@@ -118,3 +118,16 @@ sleep_needs=event(985925996128270)
 assert {a[5][0][1] for a in sleep_needs[6] if a[:2]==[181,87]}=={13,14}
 assert "if(source_survival_.ordinary_needs_drain())" in native
 print("PASS original Smoked ordinary needs guard and unconditional sleep needs")
+
+# Root item_activate mask underlayers use IDs 133/135, not only regular
+# ground IDs 250/271. MDZPlayerDropTable/MDZItemVariants links their art.
+for uid,item,obj in ((8215025199251442,133,61),(6611161850005466,135,1088)):
+    parent=event(uid)
+    assert parent[5][0][9][-1]==[7,[0,item]]
+    child=next(e for e in parent[7] if any(
+        a[:2]==[-1,41] and a[5]==[[11,"perk_neiceng1"],[7,[0,item]]]
+        for a in e[6]))
+    assert any(a[:2]==[181,73] and a[5][0]==[4,obj] for a in child[6])
+mask_header=(ROOT/"include/minidayz/source_radiation_zone.hpp").read_text(encoding="utf-8")
+assert "(item==133 || item==135 || item==250 || item==271)" in mask_header
+print("PASS original activated mask IDs 133/135 and corresponding world mask objects")
