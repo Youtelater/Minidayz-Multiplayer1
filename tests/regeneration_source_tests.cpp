@@ -1,5 +1,6 @@
 #include "minidayz/source_survival_state.hpp"
 #include "minidayz/source_radiation_zone.hpp"
+#include "minidayz/source_bleeding_decals.hpp"
 #include <cassert>
 #include <limits>
 
@@ -141,6 +142,25 @@ int main() {
         actor.set_infection(0,rules.max_infection);
         exposure.contamination_tick(actor,rules,false);
         assert(actor.state().infection==0);
+    }
+    {
+        minidayz::world_source::SourceBleedingDecals decals;
+        decals.spawn(10,20,0,0,0);
+        auto newest=decals.at_in_creation_order(decals.size()-1);
+        assert(newest.frame==1 && newest.x==10 && newest.y==37 && newest.angle==0);
+        assert(newest.opacity()==1);
+        decals.update(50.5f);
+        assert(decals.at_in_creation_order(decals.size()-1).opacity()==0.5f);
+        decals.update(0.5f);
+        assert(decals.at_in_creation_order(decals.size()-1).opacity()==0);
+        decals.spawn(1,2,0x80000000u,0x80000000u,0.25f);
+        newest=decals.at_in_creation_order(decals.size()-1);
+        assert(newest.frame==2 && newest.angle>3.14f && newest.angle<3.15f);
+        assert(newest.remaining==50.75f);
+        decals.spawn(1,2,0xffffffffu,1,0);
+        assert(decals.at_in_creation_order(decals.size()-1).frame==0);
+        decals.clear();
+        assert(decals.at_in_creation_order(decals.size()-1).opacity()==0);
     }
     return 0;
 }

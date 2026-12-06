@@ -166,3 +166,20 @@ assert any(a[:3]==[15,244,"Flash"] and
            a[5]==[[0,[1,0.5]],[0,[1,0.5]],[0,[0,1]]] for a in bleed[6])
 assert "source_bleeding_tick_elapsed_>=0.5f" in game
 print("PASS original bleeding HUD flash timing")
+
+# The original bleeding decal is created at Sprite181 image point 2,
+# shifted by 15 pixels, then uses the source frame and angle draws.
+assert any(a[:2]==[181,73] and a[5]==[[4,251],[5,[2,"items_on_ground"]],[7,[0,2]]]
+           for a in bleed[6])
+assert any(a[:2]==[251,55] and a[5]==[[0,[4,[20,251,66,False,None],[0,15]]]]
+           for a in bleed[6])
+assert any(a[:2]==[251,72] and a[5]==[[0,[19,82,[[0,1],[0,2],[0,0]]]]]
+           for a in bleed[6])
+assert any(a[:2]==[251,109] and a[5]==[[0,[19,95,[[0,360]]]]]
+           for a in bleed[6])
+assert root[3][181][7][0][7][0][9][1]==["head",0.5,0.5666666626930237]
+decal=next(i for layer in layout[6] for i in layer[14] if i[1]==251)
+assert decal[4][0]==[1,0,50,1,1]
+assert [entry[0] for entry in root[3][251][8]]==["Fade","NoSave"]
+assert "renderer.draw_source_sprite(251,0,blood.frame" in game
+print("PASS original blood decal placement, random frames, angle, and fade")

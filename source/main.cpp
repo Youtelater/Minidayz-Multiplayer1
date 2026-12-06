@@ -44,6 +44,7 @@
 #include "minidayz/source_player_layers.hpp"
 #include "minidayz/source_player_altmove.hpp"
 #include "minidayz/source_radiation_zone.hpp"
+#include "minidayz/source_bleeding_decals.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
@@ -614,6 +615,7 @@ public:
                 rebuild_source_automatic_doors();
                 rebuild_source_house_roofs();
                 rebuild_source_contamination_zones();
+                source_bleeding_decals_.clear();
                 rebuild_source_furniture();
                 rebuild_source_interior_containers();
                 npc_ready_ = npcs_.initialize(world_);
@@ -1679,10 +1681,18 @@ public:
         // below the five-second States block. The tutorial guards are
         // inactive during the native single-player world.
         if(player_.state().bleeding!=1.0f)source_bleed_flash_started_=false;
+        source_bleeding_decals_.update(dt);
         source_bleeding_tick_elapsed_+=std::max(0.0f,dt);
         while(source_bleeding_tick_elapsed_>=1.0f){
             source_bleeding_tick_elapsed_-=1.0f;
             source_bleed_flash_started_=player_.state().alive && player_.state().bleeding==1.0f;
+            if(source_bleed_flash_started_){
+                const auto frame_draw=world_.source_random()();
+                const auto angle_draw=world_.source_random()();
+                const auto& player=player_.state();
+                source_bleeding_decals_.spawn(player.x,player.y,frame_draw,angle_draw,
+                    source_bleeding_tick_elapsed_);
+            }
             player_.apply_source_bleeding_tick(
                 perks_.level(minidayz::items::SourcePerk::metabolism));
             if(contamination_contact)
@@ -3286,6 +3296,16 @@ public:
                 1.0f,1.0f,minidayz::world_source::source_dynamic_layer_depth(17,i,tents_.tent_count()));
         }
         draw_world_through(18);
+        for(std::size_t i=0;i<source_bleeding_decals_.size();++i){
+            const auto& blood=source_bleeding_decals_.at_in_creation_order(i);
+            if(blood.remaining<=0.0f || blood.x<camera_x-24.0f ||
+               blood.x>camera_x+view_w+24.0f || blood.y<camera_y-24.0f ||
+               blood.y>camera_y+view_h+24.0f)continue;
+            const float depth=minidayz::world_source::source_dynamic_layer_depth(
+                18,i,source_bleeding_decals_.size()+stashes_.count()+ground_loot_.count());
+            (void)renderer.draw_source_sprite(251,0,blood.frame,blood.x,blood.y,
+                1.0f,1.0f,depth,blood.angle,blood.opacity());
+        }
         for (std::size_t i = 0; i < stashes_.count(); ++i) {
             const auto* stash = stashes_.stash(i);
             if (!stash || stash->x < camera_x - 24.0f ||
@@ -3293,7 +3313,8 @@ public:
                 stash->y < camera_y - 24.0f ||
                 stash->y > camera_y + view_h + 24.0f) continue;
             (void)renderer.draw_source_sprite(995,0,1,stash->x,stash->y,1.0f,1.0f,
-                minidayz::world_source::source_dynamic_layer_depth(18,i,stashes_.count()+ground_loot_.count()));
+                minidayz::world_source::source_dynamic_layer_depth(18,source_bleeding_decals_.size()+i,
+                    source_bleeding_decals_.size()+stashes_.count()+ground_loot_.count()));
         }
 
         for (std::size_t i = 0; i < ground_loot_.count(); ++i) {
@@ -3303,7 +3324,8 @@ public:
                 loot->y < camera_y - 24.0f ||
                 loot->y > camera_y + view_h + 24.0f) continue;
             const float depth=minidayz::world_source::source_dynamic_layer_depth(
-                18,stashes_.count()+i,stashes_.count()+ground_loot_.count());
+                18,source_bleeding_decals_.size()+stashes_.count()+i,
+                source_bleeding_decals_.size()+stashes_.count()+ground_loot_.count());
             renderer.draw_solid_rect(loot->x-4,loot->y-2,8,4,
                                      C2D_Color32(40,34,23,205),depth-0.0001f);
             if (!renderer.draw_item_icon(loot->item.item_id,loot->x,loot->y,
@@ -5708,6 +5730,7 @@ private:
     float source_body_tick_elapsed_{};
     float source_bleeding_tick_elapsed_{};
     bool source_bleed_flash_started_{};
+    minidayz::world_source::SourceBleedingDecals source_bleeding_decals_{};
     float last_source_warmth_{};
     std::uint8_t last_source_snowborn_level_{};
     bool last_source_day_mode_{true};

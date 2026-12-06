@@ -1638,3 +1638,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Live single-player uses original Sprite1126 center distance <=800, increments exposure every second, and resets it when leaving. Source 1908476774148344 subtracts two resistance each live five-second tick while exposed and unprotected. Source 1610582154600209 sets infection at six seconds without a functioning mask or tetracycline immunity. The original t1132 indicator is shown during exposure. Exposure is tracked per visit while resistance and infection use the existing save records.
 - The bleeding icon now follows original Flash(0.5,0.5,1): the one-second bleeding event starts it hidden, then it appears for the second half. The targeted native regression and root event audit passed locally. The separate map_fs radiation mode, isolation/medication interactions, damage/wire movement slowdown, wound creation and expiration, and blood decals remain open.
+
+### 2026-12-06 — Step 4A bleeding decals
+
+- Live bleed ticks now create original Sprite251 on the world item layer, with the head image point and +15 Y offset, original random frame/rotation draws, 50-second hold and one-second fade. Decals expire and use the original NoSave behavior. Native lifecycle tests and the root Construct audit passed locally.
+- Wound creation and expiration, damage and wire slowdown, and the separate radiation and isolation paths remain open. Emulator testing remains deferred.
