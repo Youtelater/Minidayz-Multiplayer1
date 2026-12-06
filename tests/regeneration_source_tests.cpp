@@ -188,6 +188,11 @@ int main() {
         assert(!source_contamination_overlap(1016,0));
         assert(!source_contamination_overlap(0,-1016));
         assert(source_contamination_mask(250,10));
+        assert(source_contamination_mask(133,10));
+        assert(source_contamination_mask(135,10000));
+        assert(!source_contamination_mask(133,9));
+        assert(!source_contamination_mask(134,10000));
+        assert(!source_contamination_mask(136,10000));
         assert(source_contamination_mask(271,10000));
         assert(!source_contamination_mask(250,9));
         assert(!source_contamination_mask(251,10000));
