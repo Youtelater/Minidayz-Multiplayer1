@@ -1,4 +1,4 @@
-#include "minidayz/regeneration_source.hpp"
+#include "minidayz/source_survival_state.hpp"
 #include <cassert>
 #include <limits>
 
@@ -30,10 +30,10 @@ int main() {
     assert(apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
     assert(player.state().health == 48.75f);
     assert(apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
-    assert(player.state().health == 52.25f);
-    // Original bonus branch is disabled at health >= 50.
+    assert(player.state().health == 50.5f);
+    // Base healing crossed 50 before evaluating the original child.
     assert(apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
-    assert(player.state().health == 54.0f);
+    assert(player.state().health == 52.25f);
     const float unchanged = player.state().health;
     guards.original_five_second_event = false;
     assert(!apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
@@ -52,5 +52,56 @@ int main() {
     guards.source_status52_inactive = true;
     guards.source_perk_shengbing_inactive = false;
     assert(!source_regeneration_conditions_met(guards));
+    {
+        SourceSurvivalState survival;
+        PlayerState healthy{};
+        healthy.health=40;healthy.hunger=90;healthy.thirst=90;healthy.temperature=90;
+        PlayerSystem actor(healthy);
+        auto rules=source_survival_rules(SurvivalDifficulty::regular);
+        SourcePerkSystem plain;
+        auto low=[](){return std::uint32_t{0};};
+        auto high=[](){return std::uint32_t{0xffffffffu};};
+        survival.complete_item(29,false);
+        assert(survival.regenerating());
+        survival.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(actor.state().health==43.5f);
+        survival.update(50);
+        survival.complete_item(73,false);
+        survival.update(10);
+        // The first independent Wait clears var33 even while the
+        // later Wait is still pending, as in Construct.
+        assert(!survival.regenerating());
+        survival.complete_item(751,false);
+        assert(survival.resistance()==90);
+        actor.set_source_temperature(0);
+        survival.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
+        assert(survival.cold_sick());
+        survival.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
+        assert(actor.state().hunger==89 && actor.state().thirst==89);
+        assert(survival.resistance()==89);
+        survival.complete_item(46,false);
+        assert(survival.immune() && !survival.cold_sick());
+        survival.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
+        assert(!survival.cold_sick());
+        SourceSurvivalState resumed;
+        assert(resumed.restore(survival.snapshot()));
+        resumed.update(60);
+        assert(!resumed.immune());
+        resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
+        assert(resumed.cold_sick());
+        actor.set_source_temperature(90);
+        resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(!resumed.cold_sick());
+        auto malformed=resumed.snapshot();
+        malformed.resistance=101;
+        assert(!resumed.restore(malformed));
+        // Live infection damages, but the sleep repeat has no such action.
+        actor.set_infection(1,1);
+        const auto before=actor.state().health;
+        resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high,true);
+        assert(actor.state().health==before);
+        resumed.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,high);
+        assert(actor.state().health==before-1);
+    }
     return 0;
 }

@@ -94,7 +94,31 @@ assert infect[5][0][9]==[[10,35],[8,0],[7,[0,1]]]
 assert infect[6][0][:2]==[181,87] and infect[6][0][5]==[[10,15],[7,[0,1]]]
 assert infect in original[2665582317889917][7]
 assert infect not in list(nodes(original[985925996128270][7]))
-assert "player_.apply_source_infection_tick();" in game
+assert "source_survival_.five_second_tick(player_,preview_rules_," in game
+assert "player.apply_source_infection_tick();" in (R/"include/minidayz/source_survival_state.hpp").read_text()
 assert "while(source_bleeding_tick_elapsed_>=1.0f)" in game
 assert "player_.apply_source_bleeding_tick(" in game
 print("PASS original one-second bleeding and five-second live infection damage")
+
+
+# The original resistance and temporary regeneration rows are independently
+# checked directly against the root event nodes, including activation mode.
+survival_header=(R/"include/minidayz/source_survival_state.hpp").read_text()
+rows=re.findall(r"\{(\d+),(true|false),(-?\d+),(\d+)ULL\}",survival_header)
+assert len(rows)==15
+for item,secondary,delta,uid in rows:
+    e=original[int(uid)]
+    n=int(delta)
+    assert any(a[:2]==[181,83 if n>0 else 87] and
+               a[5]==[[10,50],[7,[0,abs(n)]]] for a in e[6])
+for item,duration,uid in re.findall(r"\{(\d+),(\d+),(\d+)ULL\}",survival_header):
+    e=original[int(uid)]
+    assert any(a[:2]==[181,88] and a[5]==[[10,33],[7,[0,1]]] for a in e[6])
+    assert any(a[:2]==[181,88] and a[5]==[[10,33],[7,[0,0]]] for a in e[6])
+    assert sum(a[5][0][1][1] for a in e[6]
+               if a[:2]==[-1,54] and a[5][0][1][0]==0)==int(duration)+(2 if int(item) in (29,62,73,724) else 4 if int(item)==725 else 3)
+assert any(a[:2]==[181,106] and a[5]==[[0,[0,60]],[3,0],[1,[2,"immune"]]]
+           for a in original[2685722908167941][6])
+assert original[551795347022184][6][0][5]==[[10,51],[3,0]]
+assert original[5178766751615405][5][0][9]==[[7,[19,95,[[0,50]]]],[8,4],[7,[0,28]]]
+print("PASS original resistance item rows, regeneration waits and immunity timer")

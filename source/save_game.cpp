@@ -379,6 +379,25 @@ constexpr int kWorldVisualSlotPrefix=0x56;
 constexpr int kBagConditionPrefix=0x42;
 constexpr int kReloadAmmoPrefix=0x52;
 constexpr int kWeaponStatePrefix=0x57;
+constexpr int kSurvivalStatePrefix=0x53;
+bool read_survival_state(std::FILE* f,items::SourceSurvivalSnapshot& s) noexcept {
+    if(std::fread(&s.resistance,sizeof(float),1,f)!=1 ||
+       std::fread(&s.immune_seconds,sizeof(float),1,f)!=1 ||
+       std::fread(&s.smoked_seconds,sizeof(float),1,f)!=1 ||
+       std::fread(s.regeneration_waits.data(),sizeof(float),s.regeneration_waits.size(),f)!=s.regeneration_waits.size())return false;
+    const int sick=std::fgetc(f),active=std::fgetc(f);
+    if(sick==EOF || active==EOF)return false;
+    s.cold_sickness=static_cast<std::uint8_t>(sick);
+    s.regeneration_active=static_cast<std::uint8_t>(active);
+    return items::SourceSurvivalState::valid(s);
+}
+bool write_survival_state(std::FILE* f,const items::SourceSurvivalSnapshot& s) noexcept {
+    return std::fwrite(&s.resistance,sizeof(float),1,f)==1 &&
+       std::fwrite(&s.immune_seconds,sizeof(float),1,f)==1 &&
+       std::fwrite(&s.smoked_seconds,sizeof(float),1,f)==1 &&
+       std::fwrite(s.regeneration_waits.data(),sizeof(float),s.regeneration_waits.size(),f)==s.regeneration_waits.size() &&
+       std::fputc(s.cold_sickness,f)!=EOF && std::fputc(s.regeneration_active,f)!=EOF;
+}
 template<class Save,class F>
 bool visit_weapon_states(Save& s,F f) noexcept {
     for(auto& item:s.inventory.slots)if(!f(item.weapon))return false;
@@ -804,6 +823,11 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         const auto& b=i?candidate.loaded_ammo.quick:candidate.loaded_ammo.primary;
         if(a.ammo!=b.ammo || a.count!=b.count)body_ok=false;
     }
+    candidate.source_survival={}; // older saves did not expose these fields
+    if(body_ok && candidate.version>=22 && next==kSurvivalStatePrefix){
+        body_ok=read_survival_state(file,candidate.source_survival);
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -904,7 +928,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       bool legacy_exact_crash_selection,
                       bool legacy_active_location_events,const BridgePosition* bridge,
                       bool legacy_service_quotas, WorldVisualSlot visual_slot,
-                      bool legacy_service_locations) noexcept {
+                      bool legacy_service_locations,const items::SourceSurvivalState* survival) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -917,6 +941,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.seed = seed;
     save.world_level = world_level;
     save.source_energy_seconds=source_energy?source_energy->remaining():0.0f;
+    save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
     save.satchel = inventory.satchel_snapshot();
@@ -939,7 +964,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.perks = perks ? perks->snapshot() : minidayz::items::SourcePerkSnapshot{};
     // Reject an invalid or corrupt in-memory snapshot before touching the
     // temporary file. The existing valid save must remain intact.
-    if (!minidayz::stage1::SourceEnergyDrinkBoost::valid(
+    if (!items::SourceSurvivalState::valid(save.source_survival) ||
+        !minidayz::stage1::SourceEnergyDrinkBoost::valid(
             save.source_energy_seconds) ||
         !std::isfinite(save.player.x) || !std::isfinite(save.player.y) ||
         save.player.x < 0.0f || save.player.y < 0.0f ||
@@ -1014,6 +1040,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                              std::fwrite(&save.loaded_ammo,sizeof(save.loaded_ammo),1,file)==1)) &&
                          (!has_weapon || (std::fputc(kWeaponStatePrefix,file)!=EOF &&
                              visit_weapon_states(save,[&](const auto& w){return write_weapon_state(file,w); }))) &&
+                         (!survival || (std::fputc(kSurvivalStatePrefix,file)!=EOF &&
+                            write_survival_state(file,save.source_survival))) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1061,13 +1089,13 @@ bool write_saved_game(std::uint32_t seed,
                       bool legacy_exact_crash_selection,
                       bool legacy_active_location_events,const BridgePosition* bridge,
                       bool legacy_service_quotas, WorldVisualSlot visual_slot,
-                      bool legacy_service_locations) noexcept {
+                      bool legacy_service_locations,const items::SourceSurvivalState* survival) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival);
 }
 
 } // namespace minidayz::persistence

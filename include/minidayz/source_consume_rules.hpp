@@ -26,6 +26,7 @@ inline constexpr SourceConsumeRule kSourceConsumeRules[]{
     {25,false,SourceConsumeSound::whiskey,2.0f,823287800501128ULL},
     {28,false,SourceConsumeSound::silent,6.0f,284692480162693ULL},
     {27,false,SourceConsumeSound::soft,2.0f,668869836644454ULL},
+    {29,false,SourceConsumeSound::vitamins,2.0f,2168555140666765ULL},
     {30,false,SourceConsumeSound::drink,2.0f,513278454363525ULL},
     {31,false,SourceConsumeSound::soft,2.0f,664292209374328ULL},
     {32,false,SourceConsumeSound::soft,2.0f,924310929639521ULL},

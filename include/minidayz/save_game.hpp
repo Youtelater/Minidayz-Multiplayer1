@@ -12,6 +12,7 @@
 #include "minidayz/source_loot_timer.hpp"
 #include "minidayz/item_use_runtime.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
+#include "minidayz/source_survival_state.hpp"
 #include "minidayz/perks.hpp"
 #include <cstdint>
 
@@ -68,6 +69,7 @@ struct BasicSavedGame {
     // Optional trailer; do not alter the legacy serialized body.
     alignas(4) minidayz::items::LoadedAmmoSnapshot loaded_ammo{};
     std::array<items::WeaponItemState,2> equipped_weapon_state{};
+    items::SourceSurvivalSnapshot source_survival{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -95,6 +97,7 @@ struct BasicSavedGame {
         source_energy_seconds=b.source_energy_seconds;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
+        source_survival=b.source_survival;
         return *this;
     }
 };
@@ -135,7 +138,8 @@ bool write_saved_game(std::uint32_t seed,
                       bool legacy_active_location_events = false, const BridgePosition* bridge=nullptr,
                       bool legacy_service_quotas = false,
                       WorldVisualSlot visual_slot = WorldVisualSlot::legacy,
-                      bool legacy_service_locations = false) noexcept;
+                      bool legacy_service_locations = false,
+                      const items::SourceSurvivalState* survival = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -167,5 +171,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       bool legacy_active_location_events = false, const BridgePosition* bridge=nullptr,
                       bool legacy_service_quotas = false,
                       WorldVisualSlot visual_slot = WorldVisualSlot::legacy,
-                      bool legacy_service_locations = false) noexcept;
+                      bool legacy_service_locations = false,
+                      const items::SourceSurvivalState* survival = nullptr) noexcept;
 } // namespace minidayz::persistence

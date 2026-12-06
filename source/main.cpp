@@ -183,6 +183,7 @@ public:
             item_use_runtime_.clear();
         if (restored && !source_energy_drink_.restore(restored->source_energy_seconds))
             source_energy_drink_.clear();
+        if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
         // Preview-only movement tuning. Source-equivalent values still need
         // to be supplied by the gameplay rules port.
@@ -265,7 +266,8 @@ public:
         if(!rain_timer_.restore(restored->source_rain))return false;
         if(!loot_timer_.restore(restored->source_loot))return false;
         if(!item_use_runtime_.restore(restored->pending_item_use))return false;
-        if(!source_energy_drink_.restore(restored->source_energy_seconds))return false;
+        if(!source_energy_drink_.restore(restored->source_energy_seconds) ||
+           !source_survival_.restore(restored->source_survival))return false;
         if(!perks_.restore(restored->perks))return false;
         pending_craft_recipe_=restored->pending_craft.recipe_index;
         pending_craft_seconds_=restored->pending_craft.seconds_remaining;
@@ -398,6 +400,7 @@ public:
                scene->player_,scene->preview_rules_,scene->perks_.item_use_flags()))
             return false;
         (void)scene->source_energy_drink_.on_successful_item_use(id,secondary,true);
+        scene->source_survival_.complete_item(id,secondary);
         return true;
     }
 
@@ -434,7 +437,7 @@ public:
             return false;
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -1604,6 +1607,7 @@ public:
         // Root PlayerBase variable 4 is +15 only while the original
         // 60-second Edrink timer is active (source UID435941792839578).
         source_energy_drink_.update(dt);
+        source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
         speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
         const float source_speed=
@@ -1658,7 +1662,8 @@ public:
                 perks_.level(minidayz::items::SourcePerk::hamster)>0);
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
-            player_.apply_source_infection_tick();
+            source_survival_.five_second_tick(player_,preview_rules_,
+                selected_difficulty_,perks_,world_.source_random());
         }
         // Original independent Every(1) event 682069609915818 is
         // below the five-second States block. The tutorial guards are
@@ -1677,9 +1682,12 @@ public:
             else reload_timeline_.update(dt,
                 [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
         }
+        const auto pending_medical=item_use_runtime_.snapshot().pending_medical_item_id;
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
             &WorldPreviewScene::complete_source_consumption,this);
+        if(pending_medical==46 && !item_use_runtime_.busy() && player_.state().alive)
+            source_survival_.complete_item(46,false);
         if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
                                      &WorldPreviewScene::blocked, this);
         // The old 2-second synchronous world journal + survivor write
@@ -4906,6 +4914,8 @@ private:
                 perks_.source_sweethome_needs_gain());
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
+            source_survival_.five_second_tick(player_,preview_rules_,
+                selected_difficulty_,perks_,world_.source_random(),true);
         }
         // Root 717349066493382: floor(sleep_seconds/1.5) time ticks.
         (void)day_night_.update(static_cast<float>(minutes)*1.5f);
@@ -5192,6 +5202,7 @@ private:
         item_use_runtime_.clear();
         source_dead_animation_elapsed_=0.0f;
         source_energy_drink_.clear();
+        source_survival_.clear();
         perks_.clear();
         source_temperature_initialized_ = false;
         source_weather_exposure_ = 0.0f;
@@ -5618,6 +5629,7 @@ private:
     minidayz::items::SourceLootTimer loot_timer_{};
     minidayz::items::ItemUseRuntime item_use_runtime_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
+    minidayz::items::SourceSurvivalState source_survival_{};
     float source_dead_animation_elapsed_{};
     minidayz::items::SourcePerkSystem perks_{};
     minidayz::Stage2Audio stage2_audio_{};

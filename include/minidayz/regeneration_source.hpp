@@ -55,16 +55,17 @@ inline bool apply_source_regeneration_event(
     minidayz::PlayerSystem& player,
     const SourceRegenerationConditions& conditions,
     minidayz::SurvivalDifficulty difficulty,
-    const SourcePerkSystem& perks) noexcept {
+    const SourcePerkSystem& perks,bool temporary_regeneration=false) noexcept {
     if (!player.state().alive ||
         !source_regeneration_conditions_met(conditions)) return false;
     const float base = source_regeneration_per_original_tick(difficulty);
     if (base <= 0.0f) return false;
-    // Original event 3074676324153042 adds one extra
-    // Regeneration_current when perk_regen > 0 and health stat 15 < 50.
-    const bool regen_bonus = perks.level(SourcePerk::regen) > 0 &&
-                              player.state().health < 50.0f;
-    player.heal(base * (regen_bonus ? 2.0f : 1.0f), 100.0f);
+    // Original parent adds the base first, var33 child adds another,
+    // then UID3074676324153042 tests the UPDATED health against 50.
+    player.heal(base,100.0f);
+    if(temporary_regeneration)player.heal(base,100.0f);
+    if(perks.level(SourcePerk::regen)>0 && player.state().health<50.0f)
+        player.heal(base,100.0f);
     return true;
 }
 

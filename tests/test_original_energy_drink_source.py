@@ -104,7 +104,7 @@ print(f"PASS: source item63 at Game_events:{'.'.join(map(str,path))} "
 import re
 header=(ROOT/"include/minidayz/source_consume_rules.hpp").read_text()
 rows=re.findall(r"\{(\d+),(true|false),SourceConsumeSound::(\w+),(\d+)\.0f,(\d+)ULL\}",header)
-assert len(rows)==50
+assert len(rows)==51
 events={e[4]:(e,ancestors) for _,e,ancestors in records}
 sounds={"soft":"EatingSoft_0","crunchy":"EatingCrunchy_0","drink":"DrinkSoda_0","whiskey":"Whiskey","vitamins":"vitamins"}
 for id,secondary,sound,seconds,uid in rows:
@@ -128,4 +128,4 @@ animation,parents=events[9116540799440794]
 assert any(c[:2]==[181,71] and [10,21] in c[9] and [7,[0,1]] in c[9] for c in animation[5])
 assert any(a[:2]==[193,240] for a in animation[6])
 assert any(text_present(child[6],"using_item") for child in animation[7] if isinstance(child,list) and len(child)>6)
-print("PASS: 50 source consume timing/sound records and Animation_using guard")
+print("PASS: 51 source consume timing/sound records and Animation_using guard")

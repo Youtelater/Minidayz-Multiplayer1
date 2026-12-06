@@ -107,6 +107,9 @@ bool source_item_use_effect(std::uint16_t item_id, bool secondary,
     // A failed lookup must never leak the previous item's effect through an
     // output parameter. Callers can safely reuse one effect object per frame.
     effect = {};
+    // Vitamins have no direct hunger/thirst/health/temp delta; their
+    // source variable50 and regeneration Wait are dispatched separately.
+    if(item_id==29 && !secondary)return true;
     std::size_t first = 0;
     std::size_t last = kItemUseEffectDefinitionCount;
     while (first < last) {
