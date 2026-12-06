@@ -242,6 +242,13 @@ assert len({id for id,_,_ in records})==len(records)
 assert {id for id,_,_ in records}==set(frames)
 for id,obj,frame in records:
     assert frames[id]=={(obj,frame)}, (id,obj,frame,frames[id])
+# Verify the source vest card AND the distinct player vest state.
+for id,uid,frame in ((409,8363333681820220,10),(413,759086351630817,14),
+                     (414,119904092132142,15),(415,846089198087693,16)):
+    event=next(e for e in events if e[4]==uid)
+    assert any(a[:2]==[12,72] and a[5]==[[0,[0,frame]]] for a in event[6])
+    assert any(a[:2]==[181,88] and a[5][0]==[10,11] for a in event[6])
+    assert (id,12,frame) in records
 # Verify the original identity chain independently of the GUI art.
 import xml.etree.ElementTree as ET
 names={int(i.findtext("id")):i.findtext("name","").strip()

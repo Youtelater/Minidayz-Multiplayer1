@@ -24,12 +24,14 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
         return true;
     }
     if ((id >= 350 && id <= 368) || id == 702 || id == 703 ||
-        id == 409 || (id >= 413 && id <= 415) || id == 711 || id == 713) {
+        id == 711 || id == 713) {
         slot = EquipmentSlot::outerwear;
         return true;
     }
-    if ((id >= 400 && id <= 408) ||
-        (id >= 410 && id <= 412)) {
+    // Original Pick_player_item events 8363333681820220, 759086351630817,
+    // 119904092132142, 846089198087693 write the vest actor/card (t12)
+    // and player vest state var11, including the four chemical suits.
+    if (id >= 400 && id <= 415) {
         slot = EquipmentSlot::vest;
         return true;
     }

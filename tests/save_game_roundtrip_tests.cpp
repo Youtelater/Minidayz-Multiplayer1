@@ -791,6 +791,31 @@ int main() {
     assert(restored.version==12u && restored.seed==97);
     assert(restored.stashes.count==0);
 
+    // Old native builds placed actual chemical suits in the coat card.
+    // Keep both equipment identities and exact condition on migration.
+    {
+        auto old_suit=old12;
+        constexpr auto outer=static_cast<std::size_t>(EquipmentSlot::outerwear);
+        constexpr auto vest=static_cast<std::size_t>(EquipmentSlot::vest);
+        old_suit.equipment.item_ids[outer]=409;
+        old_suit.equipment.conditions[outer]=76;
+        old_suit.equipment_fraction.fractional_loss[outer]=23;
+        old_suit.equipment.item_ids[vest]=402;
+        old_suit.equipment.conditions[vest]=61;
+        old_suit.equipment_fraction.fractional_loss[vest]=42;
+        auto* f=std::fopen(kFile,"wb");
+        assert(f && std::fwrite(&old_suit,sizeof(old_suit),1,f)==1);
+        assert(std::fclose(f)==0);
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.equipment.item_ids[outer]==0);
+        assert(restored.equipment.item_ids[vest]==409);
+        assert(restored.equipment.conditions[vest]==76);
+        assert(restored.equipment_fraction.fractional_loss[vest]==23);
+        assert(restored.ground_loot.count==old_suit.ground_loot.count+1);
+        const auto& dropped=restored.ground_loot.entries[restored.ground_loot.count-1].item;
+        assert(dropped.item_id==402 && dropped.condition==61 && dropped.fractional_loss==42);
+    }
+
     // v13 stored preview weather EXPOSURE, not original actor body warmth.
     // The old field must reset on migration, without losing other stats.
     PreviousSaveV14 old13{};

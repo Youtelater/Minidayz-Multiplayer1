@@ -871,6 +871,34 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
                 item.fractional_loss = 0;
     }
 
+    // Migrate the former port's incorrect chemical-suit outerwear slot.
+    // This is native save compatibility, not an original gameplay action.
+    // If both obsolete outerwear and vest are occupied, keep the suit
+    // equipped in its source vest slot and preserve the old vest as loot.
+    {
+        using namespace minidayz::items;
+        constexpr auto outer=static_cast<std::size_t>(EquipmentSlot::outerwear);
+        constexpr auto vest=static_cast<std::size_t>(EquipmentSlot::vest);
+        auto& gear=candidate.equipment;
+        auto& wear=candidate.equipment_fraction.fractional_loss;
+        const auto id=gear.item_ids[outer];
+        if(id==409 || (id>=413 && id<=415)){
+            if(gear.item_ids[vest]){
+                auto& loot=candidate.ground_loot;
+                if(loot.count>=loot.entries.size())return false;
+                loot.entries[loot.count++]=GroundLootEntry{
+                    GroundItem{gear.item_ids[vest],1,gear.conditions[vest],wear[vest]},
+                    candidate.player.x,candidate.player.y};
+            }
+            gear.item_ids[vest]=id;
+            gear.conditions[vest]=gear.conditions[outer];
+            wear[vest]=wear[outer];
+            gear.item_ids[outer]=0;
+            gear.conditions[outer]=100;
+            wear[outer]=0;
+        }
+    }
+
     // Validate every persisted subsystem before offering Continue. Previously
     // malformed inventory/equipment/loot could pass the file check and then be
     // silently cleared by the scene constructor, producing a partial restore.

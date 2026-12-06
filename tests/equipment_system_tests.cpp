@@ -174,8 +174,11 @@ int main() {
     assert(protection.vest == 10.0f);
     assert(source_item_protection(411, protection));
     assert(protection.vest == 20.0f);
-    assert(EquipmentSystem::source_slot_for_item(409, source_slot));
-    assert(source_slot == EquipmentSlot::outerwear);
+    for(const auto id : {409u,413u,414u,415u}){
+        assert(EquipmentSystem::source_slot_for_item(static_cast<std::uint16_t>(id),source_slot));
+        assert(source_slot==EquipmentSlot::vest);
+        assert(!EquipmentSystem::item_fits_slot(static_cast<std::uint16_t>(id),EquipmentSlot::outerwear));
+    }
     InventorySystem cbrn_inventory;
     EquipmentSystem cbrn_equipment;
     assert(cbrn_inventory.add(410, 1));
