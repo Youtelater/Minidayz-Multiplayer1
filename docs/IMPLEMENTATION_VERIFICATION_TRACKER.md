@@ -1659,3 +1659,10 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Root item708 completion 113118391751308 starts named LP Timer(120), sets perk_lanpian and shows t1185. Root 818620925002184 clears it on expiry. Added the successful-use timer, original HUD art and optional backward-compatible save trailer. Root event 1111579851506865 subtracts 0.1 mask condition every 0.6 seconds while exposed and not isolated; native live equipment wear uses the existing fractional-condition path, and the cadence follows the original C2 Every backlog rule. Added host and original-source regression assertions.
 - The dedicated map_fs bunker mode, radiation damage/bleeding consumer, full chemical clothing/isolation UI and combat integration remain open. No invented world-mode trigger was added. New CI and emulator verification pending.
+
+
+### Step 4A/B — original reading animation and movement lock
+
+- Baseline ffd88302 passed [native regression](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47678798149), [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47678798123), and [graphics audit](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47678798070).
+- Root item_activate events 422420671955084 (newspaper49) and 853523169384096 (handbook116) set Sprite181.var21 for the full five/ten-second Wait. Include both in the existing Animation_using render and movement-lock dispatch and compute elapsed animation time from their authored duration, including restored pending actions. Added regression assertions for both saved reading actions. No new assets or behavior guessed.
+- Shirt audit: original Pick_player_item 8298362772404521 equips t48; its green shirt artwork is already mapped to ID352 by MDZItemTable. ID351 is a separate localized but unmapped ID; no distinct source art or Spawn_drop branch established. Do not fabricate a new shirt or assign ID352 art to ID351 without evidence. New CI and emulator verification pending. Remaining specialized player/item events and combat dispatch are still open.

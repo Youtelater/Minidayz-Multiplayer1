@@ -429,6 +429,14 @@ int main() {
     assert(use_item_from_inventory(papers, 0, player, rules, false, {}, &reading));
     assert(reading.busy() && papers.count(49) == 1);
     assert(reading.remaining() == 5.0f);
+    assert(reading.using_item_animation() && reading.consume_elapsed()==0.0f);
+    ItemUseRuntime reading_pose;
+    assert(reading_pose.restore({49,3.0f}));
+    assert(reading_pose.using_item_animation() && reading_pose.consume_elapsed()==2.0f);
+    assert(reading_pose.restore({116,4.0f}));
+    assert(reading_pose.using_item_animation() && reading_pose.consume_elapsed()==6.0f);
+    reading_pose.clear();
+    assert(!reading_pose.using_item_animation() && reading_pose.consume_elapsed()==0.0f);
     assert(!use_item_from_inventory(papers, 0, player, rules, false, {}, &reading));
     auto pending_read = reading.snapshot();
     ItemUseRuntime resumed_read{};

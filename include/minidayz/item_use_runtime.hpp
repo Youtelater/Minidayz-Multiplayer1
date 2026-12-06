@@ -47,7 +47,12 @@ public:
         return true;
     }
     bool using_item_animation() const noexcept {
-        return pending_.pending_medical_item_id==kOriginalMedkitItemId ||
+        // Root item_activate 422420671955084 / 853523169384096 set
+        // Sprite181.var21 for the full reading Wait; Animation_using
+        // 9116540799440794 stops AltMove and selects using_item.
+        return pending_.pending_medical_item_id==kOriginalNewspaperItemId ||
+            pending_.pending_medical_item_id==kOriginalScoutHandbookItemId ||
+            pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
@@ -55,7 +60,12 @@ public:
     float consume_elapsed() const noexcept {
         const auto* row=consuming();
         const auto* medical=medical_rule(pending_.pending_medical_item_id);
-        const float duration=row?row->seconds:medical?static_cast<float>(medical->cooldown_seconds):
+        float reading_seconds=0.0f;
+        std::uint32_t reading_experience=0;
+        const bool reading=source_reading_rule(pending_.pending_medical_item_id,
+                                              reading_seconds,reading_experience);
+        const float duration=reading?reading_seconds:row?row->seconds:
+            medical?static_cast<float>(medical->cooldown_seconds):
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
