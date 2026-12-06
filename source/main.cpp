@@ -3498,9 +3498,8 @@ private:
         // Source t17 regeneration indicator is authored on GUI_controls.
         // Actual passive-healing guards determine frame1/2, not health
         // percentage alone; inactive vitamin Waits still use original frame2.
-        const bool eligible=p.hunger>50 && p.thirst>50 && p.temperature>50 &&
-            source_survival_.resistance()>50 && p.bleeding==0 && p.infection==0 &&
-            !source_survival_.cold_sick() && source_survival_.snapshot().smoked_seconds==0;
+        const bool eligible=minidayz::items::source_regeneration_conditions_met(
+            source_survival_.regeneration_conditions(p));
         art(17,eligible?(source_survival_.regenerating()?2u:1u):0u,263,13,38,34,0.95f);
         // Original temperature trend frames: 0 cooling, 1 warming.
         if(p.temperature>0.0f && source_weather_exposure_!=0.0f)

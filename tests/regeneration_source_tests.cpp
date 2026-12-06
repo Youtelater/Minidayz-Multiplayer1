@@ -39,7 +39,9 @@ int main() {
     assert(!apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
     assert(player.state().health == unchanged);
     guards.original_five_second_event = true;
-    guards.stat16 = 50.0f;
+    guards.stat14 = guards.stat13 = guards.stat16 = guards.stat50 = 50.0f;
+    assert(source_regeneration_conditions_met(guards));
+    guards.stat16 = 49.99f;
     assert(!apply_source_regeneration_event(player, guards, SurvivalDifficulty::regular, perks));
     guards.stat16 = std::numeric_limits<float>::quiet_NaN();
     assert(!source_regeneration_conditions_met(guards));

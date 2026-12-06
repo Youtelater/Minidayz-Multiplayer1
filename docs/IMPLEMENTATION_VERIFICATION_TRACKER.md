@@ -1629,3 +1629,7 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Root item activation 184273689853649 now consumes one item, uses the original two-second use animation, restores thirst, plays the original `nuko.wav` at completion, awards 200 XP and starts the existing 60-second regeneration continuation. Native item regression and independent root timing/sound audit passed locally.
 - The prior [native regression run](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47673811122) passed after the save fixture correction. Nuka-Cola achievement bookkeeping and the original log message remain open, along with the other Step 4 gaps above. Emulator verification remains deferred.
+
+### 2026-12-06 — Step 4A regeneration threshold correction
+
+- Construct comparison opcode 5 includes the value 50 in live event 7874329434067746 and sleep event 242298570390211. Native regeneration and the HUD share the corrected conditions. The native threshold regression and the root event/runtime audit passed locally.

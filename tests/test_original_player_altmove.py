@@ -133,3 +133,15 @@ assert original[8883486856071604][6][-1][5]==[[10,16],[7,[0,100]]]
 assert "state.temperature = 75.0f;" in game
 assert "preview_rules_.max_temperature = 100.0f;" in game
 print("PASS original Map starting needs and warmth cap")
+
+# Construct comparison opcode 5 includes the threshold, for both live
+# and sleep regeneration. The HUD uses the same native conditions.
+assert re.search(r"case 4:return (\w+)>(\w+);case 5:return \1>=\2;",
+                 (R/"c2runtime.js").read_text(encoding="utf-8-sig"))
+for uid in (7874329434067746,242298570390211):
+    comparisons={tuple(c[9][0]):c[9][1:] for c in original[uid][5]
+                 if c[:2]==[181,71]}
+    for stat in (13,14,16,50):
+        assert comparisons[(10,stat)]==[[8,5],[7,[0,50]]]
+assert "source_survival_.regeneration_conditions(p)" in game
+print("PASS original live and sleep regeneration includes 50")

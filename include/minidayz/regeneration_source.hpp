@@ -42,10 +42,10 @@ struct SourceRegenerationConditions {
 inline bool source_regeneration_conditions_met(
     const SourceRegenerationConditions& c) noexcept {
     return c.original_five_second_event &&
-        std::isfinite(c.stat14) && c.stat14 > 50.0f &&
-        std::isfinite(c.stat13) && c.stat13 > 50.0f &&
-        std::isfinite(c.stat16) && c.stat16 > 50.0f &&
-        std::isfinite(c.stat50) && c.stat50 > 50.0f &&
+        std::isfinite(c.stat14) && c.stat14 >= 50.0f &&
+        std::isfinite(c.stat13) && c.stat13 >= 50.0f &&
+        std::isfinite(c.stat16) && c.stat16 >= 50.0f &&
+        std::isfinite(c.stat50) && c.stat50 >= 50.0f &&
         std::isfinite(c.stat22) && c.stat22 == 0.0f &&
         std::isfinite(c.stat35) && c.stat35 == 0.0f &&
         c.source_status52_inactive && c.source_perk_shengbing_inactive;

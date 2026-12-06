@@ -87,6 +87,12 @@ public:
     bool regenerating() const noexcept {return state_.regeneration_active!=0;}
     float resistance() const noexcept {return state_.resistance;}
 
+    SourceRegenerationConditions regeneration_conditions(
+        const PlayerState& p,bool sleeping=false) const noexcept {
+        return {p.thirst,p.hunger,p.temperature,state_.resistance,p.bleeding,p.infection,
+            sleeping || state_.smoked_seconds==0,!cold_sick(),true};
+    }
+
     // Normal single-player source States and GotoSleep repeat. The
     // radioactive/chemical zone and special equipment modifiers are
     // separate original event paths and are not approximated here.
@@ -96,13 +102,8 @@ public:
         Random& random,bool sleeping=false) noexcept {
         if(!player.state().alive)return;
         const auto& p=player.state();
-        SourceRegenerationConditions c{};
-        c.stat14=p.thirst;c.stat13=p.hunger;c.stat16=p.temperature;
-        c.stat50=state_.resistance;c.stat22=p.bleeding;c.stat35=p.infection;
-        c.source_status52_inactive=sleeping || state_.smoked_seconds==0;
-        c.source_perk_shengbing_inactive=!cold_sick();
-        c.original_five_second_event=true;
-        apply_source_regeneration_event(player,c,difficulty,perks,regenerating());
+        apply_source_regeneration_event(player,regeneration_conditions(p,sleeping),
+            difficulty,perks,regenerating());
 
         // Sickness extra hunger/thirst loss occurs after the original
         // negative-needs checks and before the normal resistance events.
