@@ -10,6 +10,32 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    {
+        ItemUseRuntime action;
+        assert(!action.begin_charcoal(-1) && !action.begin_charcoal(10000));
+        assert(action.begin_charcoal(4990));
+        assert(action.using_item_animation() && action.remaining()==2.0f);
+        assert(action.snapshot().pending_medical_item_id==ItemUseRuntime::kCharcoalAddHalf);
+        ItemUseRuntime resumed;
+        assert(resumed.restore(action.snapshot()));
+        PlayerSystem player;
+        int charge=4970;
+        auto complete=[](void* user,std::uint16_t id,bool secondary) noexcept {
+            assert(!secondary);
+            auto* value=static_cast<int*>(user);
+            *value=ItemUseRuntime::charcoal_result(id,*value);
+            return true;
+        };
+        resumed.update(1.0f,player,nullptr,nullptr,complete,&charge);
+        assert(resumed.busy() && charge==4970 && resumed.consume_elapsed()==1.0f);
+        resumed.update(1.0f,player,nullptr,nullptr,complete,&charge);
+        assert(!resumed.busy() && charge==9970);
+        assert(resumed.begin_charcoal(5000));
+        assert(resumed.snapshot().pending_medical_item_id==ItemUseRuntime::kCharcoalSetFull);
+        charge=4980;
+        resumed.update(2.0f,player,nullptr,nullptr,complete,&charge);
+        assert(!resumed.busy() && charge==10000);
+    }
     // Exact c2runtime round(random()) and ceil(random()) endpoints.
     static_assert(source_spawn_round(0,15,25)==15);
     static_assert(source_spawn_round(0xffffffffu,15,25)==25);

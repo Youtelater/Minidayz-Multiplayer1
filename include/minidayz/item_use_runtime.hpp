@@ -46,6 +46,26 @@ public:
         pending_={kOriginalMedkitItemId,kOriginalMedkitSeconds};
         return true;
     }
+    // Item143 charcoal: original 484317761333424 sets charge to 100,
+    // 464658495689433 adds 50. Preserve the chosen branch across the Wait.
+    static constexpr std::uint16_t kCharcoalSetFull=143;
+    static constexpr std::uint16_t kCharcoalAddHalf=0xfffc;
+    static constexpr bool charcoal_action(std::uint16_t id) noexcept {
+        return id==kCharcoalSetFull || id==kCharcoalAddHalf;
+    }
+    static constexpr bool can_use_charcoal(int charge) noexcept {
+        return charge>=0 && charge<10000;
+    }
+    bool begin_charcoal(int charge) noexcept {
+        if(busy() || !can_use_charcoal(charge))return false;
+        pending_={charge<5000?kCharcoalAddHalf:kCharcoalSetFull,2.0f};
+        return true;
+    }
+    static constexpr int charcoal_result(std::uint16_t id,int charge) noexcept {
+        if(id==kCharcoalSetFull)return 10000;
+        if(id==kCharcoalAddHalf)return std::min(10000,charge+5000);
+        return charge;
+    }
     bool using_item_animation() const noexcept {
         // Root item_activate 422420671955084 / 853523169384096 set
         // Sprite181.var21 for the full reading Wait; Animation_using
@@ -55,6 +75,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
+            charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
     float consume_elapsed() const noexcept {
@@ -164,6 +185,7 @@ public:
         }
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
+            charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||
                 !complete_consume(consume_context,pending_.pending_medical_item_id,false)) {
@@ -214,7 +236,8 @@ public:
                             ? source_consume_rule(saved.pending_medical_item_id)->seconds
                             : source_water_charge_per_unit(saved.pending_medical_item_id) ||
                               saved.pending_medical_item_id == kWaterCooldownOnly ||
-                              saved.pending_medical_item_id == kWaterFilterCollect
+                              saved.pending_medical_item_id == kWaterFilterCollect ||
+                              charcoal_action(saved.pending_medical_item_id)
                                 ? kWaterUseSeconds : 0.0f;
             if (max_seconds == 0.0f || saved.seconds_remaining <= 0.0f ||
                 saved.seconds_remaining > max_seconds)

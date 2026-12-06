@@ -8,6 +8,29 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    {
+        EquipmentSystem mask;
+        assert(mask.source_mask_filter_charge()==-1);
+        assert(!mask.set_source_mask_filter_charge(100));
+        EquipmentSnapshot snap{};
+        snap.item_ids[0]=133;snap.conditions[0]=1;
+        assert(mask.restore(snap));
+        assert(mask.set_source_mask_filter_charge(10));
+        assert(mask.source_mask_filter_charge()==10);
+        assert(mask.set_source_mask_filter_charge(0));
+        assert(mask.equipped(EquipmentSlot::head)==133);
+        assert(mask.source_mask_filter_charge()==0);
+        EquipmentSystem restored;
+        assert(restored.restore_with_fraction(mask.snapshot(),mask.fraction_snapshot()));
+        assert(restored.equipped(EquipmentSlot::head)==133);
+        assert(restored.source_mask_filter_charge()==0);
+        assert(restored.set_source_mask_filter_charge(5037));
+        assert(restored.source_mask_filter_charge()==5037);
+        assert(!restored.set_source_mask_filter_charge(10001));
+        snap.item_ids[0]=256;
+        assert(mask.restore(snap));
+        assert(mask.source_mask_filter_charge()==-1);
+    }
     // Exact original source Game_events difficulty weather values.
     const auto& novice_cold = source_weather_cold(SurvivalDifficulty::novice);
     const auto& regular_cold = source_weather_cold(SurvivalDifficulty::regular);

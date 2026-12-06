@@ -114,6 +114,10 @@ public:
     // with the ground entry and preserving both items' exact condition.
     bool equip_from_ground(InventorySystem& inventory, GroundItem& item,
                            EquipmentSlot slot) noexcept;
+    // Source inner-mask filter charge is independent of ordinary armor wear.
+    // The current port represents it in the head card, including zero charge.
+    int source_mask_filter_charge() const noexcept;
+    bool set_source_mask_filter_charge(int hundredths) noexcept;
     bool damage_condition(EquipmentSlot slot, std::uint8_t loss) noexcept;
     bool damage_condition_hundredths(
         EquipmentSlot slot, std::uint16_t loss_hundredths) noexcept;

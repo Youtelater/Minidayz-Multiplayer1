@@ -2,6 +2,7 @@
 #include "minidayz/generated/item_equipment_catalog.hpp"
 #include "minidayz/item_repair.hpp"
 #include "minidayz/source_wear.hpp"
+#include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 
 #include <cmath>
@@ -298,6 +299,22 @@ bool EquipmentSystem::equip_from_ground(
         fractions_.fractional_loss[index],slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}} : GroundItem{};
     inventory = next_inventory;
     *this = next_equipment;
+    return true;
+}
+
+int EquipmentSystem::source_mask_filter_charge() const noexcept {
+    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::head);
+    // All four IDs are aliases in the existing native head-card model.
+    if(!world_source::source_contamination_mask(state_.item_ids[i],10))return -1;
+    return state_.conditions[i]*100-fractions_.fractional_loss[i];
+}
+
+bool EquipmentSystem::set_source_mask_filter_charge(int hundredths) noexcept {
+    if(source_mask_filter_charge()<0 || hundredths<0 || hundredths>10000)return false;
+    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::head);
+    state_.conditions[i]=static_cast<std::uint8_t>((hundredths+99)/100);
+    fractions_.fractional_loss[i]=static_cast<std::uint8_t>(state_.conditions[i]*100-hundredths);
+    // Root 5232847584826923 disables protection, not the equipped mask.
     return true;
 }
 

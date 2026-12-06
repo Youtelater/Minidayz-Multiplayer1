@@ -349,6 +349,16 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(!secondary && item_id==143){
+            if(!player_.state().alive)return false;
+            auto next_use=item_use_runtime_;
+            auto next_inventory=inventory_;
+            if(!next_use.begin_charcoal(equipment_.source_mask_filter_charge()) ||
+               !next_inventory.remove(slot,1))return false;
+            item_use_runtime_=next_use;
+            inventory_=next_inventory;
+            return true;
+        }
         if(secondary && minidayz::items::source_water_charge_per_unit(item_id))
             return refill_water_container(slot,*item);
         if(!secondary){
@@ -393,6 +403,12 @@ public:
         auto* scene=static_cast<WorldPreviewScene*>(context);
         if(!scene)return false;
         if(!scene->player_.state().alive)return true;
+        if(minidayz::items::ItemUseRuntime::charcoal_action(id)){
+            const int charge=scene->equipment_.source_mask_filter_charge();
+            if(charge>=0)(void)scene->equipment_.set_source_mask_filter_charge(
+                minidayz::items::ItemUseRuntime::charcoal_result(id,charge));
+            return true;
+        }
         if(id==minidayz::items::ItemUseRuntime::kWaterFilterCollect){
             // Complete the original Check_space_inventory(-1,760,100)
             // after the Wait. If storage changed, retain the pending
@@ -1689,7 +1705,8 @@ public:
         // event and after the five-second States event. Preserve the
         // existing frame's protection flag until the next update.
         if(source_survival_.consume_contamination_mask_wear(contamination_mask))
-            (void)equipment_.damage_condition_hundredths(minidayz::items::EquipmentSlot::head,10);
+            (void)equipment_.set_source_mask_filter_charge(
+                std::max(0,equipment_.source_mask_filter_charge()-10));
         // Player stats 1027235222418626 and 708791611740826/683836144144955
         // reset exposure after States and filter wear, before Every(1).
         // Both leaving the sprite and remaining inside it but beyond 800
@@ -4015,6 +4032,7 @@ private:
                     if(id==19)label="Blood transfusion";
                     if(id==28)label="Saline transfusion";
                     if(id==49 || id==116)label="Use";
+                    if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(is_ammo_box(id))label="Use";
                     if(source_reload_rule(weapon,id))label=active_quick_pistol_?"Load secondary":"Load primary";
                 }else{

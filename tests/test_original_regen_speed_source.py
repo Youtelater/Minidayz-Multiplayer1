@@ -131,3 +131,19 @@ for uid,item,obj in ((8215025199251442,133,61),(6611161850005466,135,1088)):
 mask_header=(ROOT/"include/minidayz/source_radiation_zone.hpp").read_text(encoding="utf-8")
 assert "(item==133 || item==135 || item==250 || item==271)" in mask_header
 print("PASS original activated mask IDs 133/135 and corresponding world mask objects")
+
+# Root item143 recharge uses a two-second Wait and chooses its branch before it.
+charcoal=event(918679625520215)
+assert charcoal[5][0][9][-1]==[7,[0,143]]
+full=event(484317761333424)
+half=event(464658495689433)
+assert [c[9] for c in full[5]]==[[[11,"perk_neiceng2"],[8,5],[7,[0,50]]],[[11,"perk_neiceng2"],[8,2],[7,[0,100]]]]
+assert half[5][0][9]==[[11,"perk_neiceng2"],[8,2],[7,[0,50]]]
+for node in (full,half):
+    assert any(a[:2]==[-1,54] and a[5]==[[0,[0,2]]] for a in node[6])
+    assert node[6][0][:2]==[189,272] and node[6][0][5]==[[7,[5,[20,189,93,False,None,[[0,1]]],[0,1]]]]
+assert full[6][-1][:2]==[-1,41] and full[6][-1][5]==[[11,"perk_neiceng2"],[7,[0,100]]]
+assert half[6][-1][:2]==[-1,122] and half[6][-1][5]==[[11,"perk_neiceng2"],[7,[0,50]]]
+assert "begin_charcoal(equipment_.source_mask_filter_charge())" in native
+assert "set_source_mask_filter_charge(" in native
+print("PASS original charcoal spend, threshold, Wait and recharge branches")
