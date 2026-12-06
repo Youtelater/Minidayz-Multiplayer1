@@ -1,6 +1,7 @@
 #include "minidayz/player_equipment_visual.hpp"
 #include <cassert>
 #include <cstddef>
+#include <utility>
 
 int main(){
     using namespace minidayz::stage1;
@@ -17,6 +18,12 @@ int main(){
         if(row.animations & 1u)assert(clothing);
         if(row.animations & 2u)assert(movement);
         if(row.animations & ~3u)assert(weapon);
+    }
+    // The worn overlay is independent of the GUI frame/state index.
+    for(const auto pair : {std::pair<unsigned,unsigned>{250,61},{256,72},
+                          {353,66},{356,49},{357,63}}){
+        const auto* visual=original_equipment_visual(pair.first);
+        assert(visual && visual->object==pair.second);
     }
     assert(original_equipment_visual(65535u)==nullptr);
     assert(original_equipment_pose(nullptr,false,false)==nullptr);

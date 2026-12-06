@@ -214,7 +214,9 @@ for lay in project[5]:
                 byobj.setdefault(inst[1],set()).add(id)
                 if isinstance(v[10],list) and v[10] and isinstance(v[10][0],str):
                     byname.setdefault(v[10][0].lower(),set()).add(id)
-mapping={7:5,9:4,11:12,17:9,19:13,4:19,44:24,2:1}
+# GUI sprite SetFrame actions, not the separate player state variables.
+# The latter can point to another item's artwork (e.g. gas mask vs cap).
+gui_objects={5,4,12,9,13,19,24,1}
 frames={}
 for event in walk([root]):
     ids=set()
@@ -223,22 +225,43 @@ for event in walk([root]):
             ids |= byname.get(c[-1][2][1][1].lower(),set())
         if c[1]==92 and c[0] in byobj:ids |= byobj[c[0]]
     for a in event[6]:
-        if a[:2]==[181,88] and len(a[5])==2:
-            var=a[5][0][1]; val=a[5][1][1]
-            if var not in mapping or val[0]!=0 or not isinstance(val[1],int) or val[1]<=0:continue
-            obj=mapping[var]; frame=val[1]
-        elif a[:2]==[1,72]:
-            val=a[5][0][1]
-            if val[0]!=0 or not isinstance(val[1],int) or val[1]<0:continue
-            obj=1;frame=val[1]
-        else:continue
+        if a[0] not in gui_objects or a[1]!=72:
+            continue
+        val=a[5][0][1]
+        if val[0]!=0 or not isinstance(val[1],int) or val[1]<0:
+            continue
+        obj,frame=a[0],val[1]
         if frame>=len(project[3][obj][7][0][7]):continue
         for id in ids:frames.setdefault(id,set()).add((obj,frame))
 art=(R/"include/minidayz/source_inventory_gui_icons.hpp").read_text()
 records=[tuple(map(int,m)) for m in re.findall(r"\{(\d+),(\d+),(\d+)\},",art)]
 assert len(records)==164
 for id,obj,frame in records:
-    assert (obj,frame) in frames[id], (id,obj,frame)
+    assert {f for o,f in frames[id] if o==obj}=={frame}, (id,obj,frame,frames[id])
+# Verify the original identity chain independently of the GUI art.
+import xml.etree.ElementTree as ET
+names={int(i.findtext("id")):i.findtext("name","").strip()
+       for i in ET.parse(R/"l_eng_items.xml").getroot().findall("item")}
+catalog=(R/"include/minidayz/generated/item_catalog.hpp").read_text(encoding="utf-8")
+for id,name in names.items():
+    assert f"{{{id}, {json.dumps(name,ensure_ascii=False)}}}," in catalog, (id,name)
+table=re.sub(r"\\u([0-9a-fA-F]{4})",lambda m:chr(int(m[1],16)),
+             (R/"mp_itemtable.js").read_text(encoding="utf-8-sig"))
+table=table.split("MDZItemTable",1)[1].split("}",1)[0]
+objects_by_id={int(id):name for id,name in re.findall(r'(\d+)\s*:\s*"([^"]+)"',table)}
+for id,name,obj,gui_obj,gui_frame,sheet in (
+    (250,"Gas Mask",61,5,4,"gasmask-sheet0.png"),
+    (256,"Cap",72,5,7,"baseball_cap-sheet0.png"),
+    (353,"Raincoat",66,9,6,"raincoat_blue-sheet0.png"),
+    (356,"Hoodie",49,9,1,"hoodie_gray-sheet0.png"),
+    (357,"Hoodie",63,9,4,"hoodie_red-sheet0.png"),
+):
+    assert names[id]==name
+    assert objects_by_id[id]==project[3][obj][0]
+    assert id in byobj[obj]
+    idle=next(a for a in project[3][obj][7] if a[0]=="idle_down")
+    assert idle[7][0][0].endswith("/"+sheet)
+    assert (id,gui_obj,gui_frame) in records
 print("PASS: original equipment GUI frames and live nearby geometry")
 
 
