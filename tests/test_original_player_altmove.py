@@ -80,3 +80,21 @@ assert [a[5] for a in original[376072841791098][6]]==[
 assert game.count("player_.apply_source_needs_tick(preview_rules_,")==2
 assert "player_.update_survival(5.0f,preview_rules_)" not in game
 print("PASS original live/sleep needs drain, perk refunds and negative-only damage")
+
+
+# Independent live bleeding and infection cadences from Player stats.
+bleed=original[682069609915818]
+assert bleed[5][0][9]==[[10,22],[8,0],[7,[0,1]]]
+assert bleed[5][1][:2]==[-1,77] and bleed[5][1][9]==[[0,[0,1]]]
+assert any(a[:2]==[181,87] and a[5]==[
+    [10,15],[7,[18,[17,[23,"perk_metabolism"],[0,1]],[1,0.25],[1,0.5]]]]
+    for a in bleed[6])
+infect=original[4922311396419063]
+assert infect[5][0][9]==[[10,35],[8,0],[7,[0,1]]]
+assert infect[6][0][:2]==[181,87] and infect[6][0][5]==[[10,15],[7,[0,1]]]
+assert infect in original[2665582317889917][7]
+assert infect not in list(nodes(original[985925996128270][7]))
+assert "player_.apply_source_infection_tick();" in game
+assert "while(source_bleeding_tick_elapsed_>=1.0f)" in game
+assert "player_.apply_source_bleeding_tick(" in game
+print("PASS original one-second bleeding and five-second live infection damage")

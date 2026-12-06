@@ -1658,6 +1658,16 @@ public:
                 perks_.level(minidayz::items::SourcePerk::hamster)>0);
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
+            player_.apply_source_infection_tick();
+        }
+        // Original independent Every(1) event 682069609915818 is
+        // below the five-second States block. The tutorial guards are
+        // inactive during the native single-player world.
+        source_bleeding_tick_elapsed_+=std::max(0.0f,dt);
+        while(source_bleeding_tick_elapsed_>=1.0f){
+            source_bleeding_tick_elapsed_-=1.0f;
+            player_.apply_source_bleeding_tick(
+                perks_.level(minidayz::items::SourcePerk::metabolism));
         }
         if(reload_timeline_.busy()){
             const auto weapon=reload_timeline_.quick()?equipment_.quick_pistol():
@@ -5186,6 +5196,7 @@ private:
         source_temperature_initialized_ = false;
         source_weather_exposure_ = 0.0f;
         source_body_tick_elapsed_ = 0.0f;
+        source_bleeding_tick_elapsed_=0.0f;
         source_furniture_indices_.clear();
         source_pump_pending_={};
         source_bed_selected_uid_=0;
@@ -5614,6 +5625,7 @@ private:
     bool source_temperature_initialized_{};
     float source_weather_exposure_{};
     float source_body_tick_elapsed_{};
+    float source_bleeding_tick_elapsed_{};
     float last_source_warmth_{};
     std::uint8_t last_source_snowborn_level_{};
     bool last_source_day_mode_{true};

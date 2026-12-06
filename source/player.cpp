@@ -52,6 +52,8 @@ PlayerRules source_survival_rules(SurvivalDifficulty difficulty) noexcept {
     rules.max_health = 100.0f;
     rules.max_hunger = 100.0f;
     rules.max_thirst = 100.0f;
+    rules.max_bleeding = 1.0f; // original Player var22 binary flag
+    rules.max_infection = 1.0f; // original Player var35 binary flag
     float source_rate_per_five_seconds = 0.75f;
     switch (difficulty) {
     case SurvivalDifficulty::novice: source_rate_per_five_seconds = 0.5f; break;
@@ -320,6 +322,15 @@ void PlayerSystem::apply_source_needs_tick(const PlayerRules& rules,
     }
     if (rules.max_hunger>0.0f) state_.hunger=std::min(state_.hunger,rules.max_hunger);
     if (rules.max_thirst>0.0f) state_.thirst=std::min(state_.thirst,rules.max_thirst);
+}
+
+void PlayerSystem::apply_source_bleeding_tick(std::uint8_t metabolism_level) noexcept {
+    if(state_.alive && state_.bleeding==1.0f)
+        apply_damage(metabolism_level>=1?0.25f:0.5f);
+}
+
+void PlayerSystem::apply_source_infection_tick() noexcept {
+    if(state_.alive && state_.infection==1.0f)apply_damage(1.0f);
 }
 
 PlayerSurvivalResult PlayerSystem::update_survival(

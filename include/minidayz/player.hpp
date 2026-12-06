@@ -122,6 +122,13 @@ public:
     void apply_source_needs_tick(const PlayerRules& rules, bool camel,
                                  bool hamster, float sleep_gain=0.0f) noexcept;
 
+    // Original States UID 682069609915818: one-second active bleeding
+    // damage, with Metabolism >=1 reducing 0.5 to 0.25.
+    void apply_source_bleeding_tick(std::uint8_t metabolism_level) noexcept;
+    // Original States UID 4922311396419063: var35 == 1 loses one
+    // health at the normal five-second live event (not the sleep repeat).
+    void apply_source_infection_tick() noexcept;
+
     // Maps the state/facing to the original player object's animation order:
     // idle_* = 0..3 and run_* = 4..7 for the default skin.
     // Source-derived skin object controls frame count/timing. A character

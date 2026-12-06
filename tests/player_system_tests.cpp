@@ -193,6 +193,41 @@ int main() {
     assert(minidayz::stage1::source_player_altmove_max_speed(v)==45.0f);
     v.damage_slowdown=200.0f;
     assert(minidayz::stage1::source_player_altmove_max_speed(v)==0.0f);
+    {
+        PlayerState wounded{};
+        wounded.health=10.0f;
+        wounded.bleeding=1.0f;
+        wounded.infection=1.0f;
+        PlayerSystem normal(wounded),metabolism(wounded),upgraded(wounded);
+        normal.apply_source_bleeding_tick(0);
+        metabolism.apply_source_bleeding_tick(1);
+        upgraded.apply_source_bleeding_tick(2);
+        assert(normal.state().health==9.5f);
+        assert(metabolism.state().health==9.75f);
+        assert(upgraded.state().health==9.75f);
+        normal.apply_source_infection_tick();
+        assert(normal.state().health==8.5f);
+        normal.set_bleeding(0.0f,1.0f);
+        normal.set_infection(0.0f,1.0f);
+        normal.apply_source_bleeding_tick(0);
+        normal.apply_source_infection_tick();
+        assert(normal.state().health==8.5f);
+        wounded.health=0.25f;
+        PlayerSystem fatal_bleeding(wounded);
+        fatal_bleeding.apply_source_bleeding_tick(1);
+        assert(!fatal_bleeding.state().alive);
+        // These are original boolean/equality guards, not arbitrary
+        // fractional severities from the generic preview update API.
+        wounded.health=10.0f;
+        wounded.bleeding=0.5f;
+        wounded.infection=0.5f;
+        PlayerSystem other(wounded);
+        other.apply_source_bleeding_tick(0);
+        other.apply_source_infection_tick();
+        assert(other.state().health==10.0f);
+        auto source_rules=source_survival_rules(SurvivalDifficulty::regular);
+        assert(source_rules.max_bleeding==1.0f && source_rules.max_infection==1.0f);
+    }
     const auto novice_rules = source_survival_rules(SurvivalDifficulty::novice);
     const auto regular_rules = source_survival_rules(SurvivalDifficulty::regular);
     const auto veteran_rules = source_survival_rules(SurvivalDifficulty::veteran);
