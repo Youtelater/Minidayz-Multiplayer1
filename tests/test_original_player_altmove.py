@@ -183,3 +183,12 @@ assert decal[4][0]==[1,0,50,1,1]
 assert [entry[0] for entry in root[3][251][8]]==["Fade","NoSave"]
 assert "renderer.draw_source_sprite(251,0,blood.frame" in game
 print("PASS original blood decal placement, random frames, angle, and fade")
+
+wire=original[9428524688494565]
+assert wire[5][0][:2]==[193,178] and wire[5][0][9]==[[4,572]]
+assert wire[6][0][5]==[[0,[1,1]],[3,0],[1,[2,"Barbwire"]]]
+assert wire[6][1][5]==[[10,6],[7,[0,45]]]
+assert original[728599270258201][6][0][5]==[[10,6],[7,[0,0]]]
+assert all(frame[10]==[] for frame in root[3][572][7][0][7])
+assert "speed_effects.damage_slowdown=wire_slowdown_.penalty()" in game
+print("PASS original deployed wire collision and named slowdown timer")

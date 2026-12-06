@@ -1643,3 +1643,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 
 - Live bleed ticks now create original Sprite251 on the world item layer, with the head image point and +15 Y offset, original random frame/rotation draws, 50-second hold and one-second fade. Decals expire and use the original NoSave behavior. Native lifecycle tests and the root Construct audit passed locally.
 - Wound creation and expiration, damage and wire slowdown, and the separate radiation and isolation paths remain open. Emulator testing remains deferred.
+
+### Step 4A — PlayerBase contact with deployed wire
+
+- Native movement now processes Sprite193 collision entry against each live Sprite572 placement using the PlayerBase polygon and the active wire frame rectangle. The original one-second Barbwire timer sets a 45-point speed penalty, expires during sustained overlap and restarts on a new collision. The player regressions and root event audit passed locally. Newly appended placements are indexed incrementally.
+- Inventory deployment through Ghost573 frames 2/3 remains a separate missing entry point. Tank-hit slowdown, wound creation/expiry and the map_fs radiation/isolation events remain open.

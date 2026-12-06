@@ -615,6 +615,9 @@ public:
                 rebuild_source_automatic_doors();
                 rebuild_source_house_roofs();
                 rebuild_source_contamination_zones();
+                wire_placements_.clear();
+                wire_scanned_count_=0;
+                wire_slowdown_={};
                 source_bleeding_decals_.clear();
                 rebuild_source_furniture();
                 rebuild_source_interior_containers();
@@ -1618,6 +1621,8 @@ public:
         source_energy_drink_.update(dt);
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
+        update_wire_contacts(old_x,old_y,dt);
+        speed_effects.damage_slowdown=wire_slowdown_.penalty();
         speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
         const float source_speed=
             minidayz::stage1::source_player_altmove_max_speed(speed_effects);
@@ -4249,6 +4254,25 @@ private:
         draw_world_clock(renderer);
     }
 
+    void update_wire_contacts(float x,float y,float dt) {
+        wire_slowdown_.update(dt);
+        const auto count=world_.placement_count();
+        for(;wire_scanned_count_<count;++wire_scanned_count_){
+            const auto* placement=world_.placement(wire_scanned_count_);
+            if(placement && placement->object==572)
+                wire_placements_.push_back({wire_scanned_count_,false});
+        }
+        for(auto& wire:wire_placements_){
+            const auto* placement=world_.placement(wire.index);
+            // Both wire frames use their full authored rectangle, just
+            // like a wall zone tested against the PlayerBase polygon.
+            const bool touching=placement && placement->object==572 &&
+                world_.source_placement_active(*placement) &&
+                minidayz::world_source::source_player_base_overlaps_wall(*placement,{x,y});
+            wire_slowdown_.contact(touching,wire.touching);
+        }
+    }
+
     void rebuild_source_contamination_zones() {
         source_survival_.clear_contamination();
         source_contamination_indices_.clear();
@@ -5643,6 +5667,10 @@ private:
     std::vector<std::uint32_t> source_roof_indices_{};
     std::vector<std::uint32_t> source_house_interior_indices_{};
     std::vector<std::uint32_t> source_house_wall_indices_{};
+    struct WirePlacement {std::size_t index;bool touching;};
+    std::vector<WirePlacement> wire_placements_{};
+    std::size_t wire_scanned_count_{};
+    minidayz::stage1::SourceWireSlowdown wire_slowdown_{};
     std::vector<std::size_t> source_contamination_indices_{};
     std::vector<std::uint32_t> source_house_foundation_indices_{};
     std::vector<std::uint32_t> source_overlapping_wall_indices_{};

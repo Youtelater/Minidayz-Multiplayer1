@@ -55,6 +55,25 @@ static void test_bridge_crossing() {
 
 int main() {
     using minidayz::stage1::source_player_terrain_slowdown;
+    {
+        minidayz::stage1::SourceWireSlowdown wire;
+        bool first=false,second=false;
+        wire.contact(true,first);
+        assert(wire.penalty()==45);
+        wire.update(0.75f);
+        wire.contact(true,first);
+        wire.update(0.25f);
+        assert(wire.penalty()==0);
+        wire.contact(true,second);
+        assert(wire.penalty()==45);
+        wire.contact(false,first);
+        wire.update(0.75f);
+        wire.contact(true,first);
+        wire.update(0.5f);
+        assert(wire.penalty()==45);
+        wire.update(0.5f);
+        assert(wire.penalty()==0);
+    }
     static_assert(source_player_terrain_slowdown(13,false,false)==45.0f);
     static_assert(source_player_terrain_slowdown(14,false,false)==45.0f);
     static_assert(source_player_terrain_slowdown(6,false,false)==0.0f);

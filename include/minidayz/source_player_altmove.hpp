@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <cmath>
 
 namespace minidayz::stage1 {
 // Root Game_events -> Animations, Set AltMove MaxSpeed action
@@ -18,6 +19,23 @@ struct SourcePlayerAltMoveModifiers {
     float regen_bonus{};      // PlayerBase var5: source perk_regen +10
     float equipment_bonus{};  // PlayerBase var8: source equipment events
 };
+// Game_events 9428524688494565 starts the named Barbwire timer on
+// collision entry. Continuing overlap does not restart it.
+class SourceWireSlowdown {
+public:
+    void update(float dt) noexcept {
+        if(std::isfinite(dt) && dt>0.0f)
+            remaining_=std::max(0.0f,remaining_-dt);
+    }
+    void contact(bool touching,bool& previously_touching) noexcept {
+        if(touching && !previously_touching)remaining_=1.0f;
+        previously_touching=touching;
+    }
+    float penalty() const noexcept {return remaining_>0.0f?45.0f:0.0f;}
+private:
+    float remaining_{};
+};
+
 // Root Game_events / Player stats UID 189013257553857:
  // System Compare perk_regen > 1 (Construct comparator 4) sets
  // PlayerBase193 instance variable5 to +10. At level 1 this speed
