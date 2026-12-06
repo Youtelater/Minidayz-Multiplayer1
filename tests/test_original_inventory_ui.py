@@ -302,9 +302,15 @@ assert wait<heal
 print("PASS: original MRE charge and medkit wait provenance")
 
 # Ground sprites use source on_ground, independent of the inventory/map panel.
-engine=(ROOT/"source/engine.cpp").read_text(encoding="utf-8")
+engine=(R/"source/engine.cpp").read_text(encoding="utf-8")
 assert '::strcasecmp(anim->name,"on_ground")==0' in engine
 assert '18.0f,18.0f,depth,0.0f,true' in src
 assert 'e->x,e->y,18,18,0,0,true' in src
 assert 'equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_))' in src
 assert 'equipment_.tear_equipped(inventory_,ground_loot_' in src
+
+# Original submenu restrictions and exact one-rag result.
+outer_tear=source_by_uid[4137902571418443]
+assert {c[9][1][1][1] for c in outer_tear[5]}=={1,2,3,4,11,15}
+for uid in (1712694223552946,2208237799005683):
+    assert any(a[:2]==[189,69] and a[5]==[[1,[2,"Check_space_inventory"]],[13,[7,[0,-1]],[7,[0,26]],[7,[0,1]]]] for a in source_by_uid[uid][6])

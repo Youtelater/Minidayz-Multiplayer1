@@ -2855,19 +2855,6 @@ public:
         }
 
         reserve_original_interface(renderer);
-        // Ground pages are needed even when the bottom screen is the map,
-        // and for every visible item, not merely the five nearby UI rows.
-        renderer.set_source_texture_reservation(true);
-        for(std::size_t i=0;i<ground_loot_.count();++i){
-            const auto* e=ground_loot_.entry(i);
-            if(!e || e->x<camera_x-24 || e->x>camera_x+view_w+24 ||
-               e->y<camera_y-24 || e->y>camera_y+view_h+24)continue;
-            if(!renderer.draw_item_icon(e->item.item_id,e->x,e->y,18,18,0,0,true)){
-                const auto art=minidayz::items::ui::original_gui_icon(e->item.item_id);
-                if(art.object!=65535)(void)renderer.pin_source_sprite_texture(art.object,0,art.frame);
-            }
-        }
-        renderer.set_source_texture_reservation(false);
         // Reserve the actual selected actor pages before scenery can fill
         // the 32-page GPU cache. The second call submits the same original
         // source frames at their actual layer, not before the background.
@@ -3120,6 +3107,20 @@ public:
                 minidayz::stage1::kOriginalNightOverlayArt.animation,
                 minidayz::stage1::kOriginalNightOverlayArt.frame);
         }
+
+        // Ground pages are needed even when the bottom screen is the map,
+        // and for every visible item, not merely the five nearby UI rows.
+        renderer.set_source_texture_reservation(true);
+        for(std::size_t i=0;i<ground_loot_.count();++i){
+            const auto* e=ground_loot_.entry(i);
+            if(!e || e->x<camera_x-24 || e->x>camera_x+view_w+24 ||
+               e->y<camera_y-24 || e->y>camera_y+view_h+24)continue;
+            if(!renderer.draw_item_icon(e->item.item_id,e->x,e->y,18,18,0,0,true)){
+                const auto art=minidayz::items::ui::original_gui_icon(e->item.item_id);
+                if(art.object!=65535)(void)renderer.pin_source_sprite_texture(art.object,0,art.frame);
+            }
+        }
+        renderer.set_source_texture_reservation(false);
 
         if (world_ready_) {
             // WorldGrid codes 12/13/14 are the original procedural road
