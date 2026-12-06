@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data.deobfuscated.js"
 OUTPUT = ROOT / "include/minidayz/generated/source_solid_tile_polygons.hpp"
 ORIGINAL_SOLID_TILEMAPS = (208, 211)
+ORIGINAL_OVERLAP_TILEMAPS = (208, 211, 418)
 
 
 def cpp_float(value: float) -> str:
@@ -33,12 +34,12 @@ def render() -> str:
     objects = project[3]
     rows = []
     coords = []
-    for object_id in ORIGINAL_SOLID_TILEMAPS:
+    for object_id in ORIGINAL_OVERLAP_TILEMAPS:
         obj = objects[object_id]
-        if obj[1] != 16 or not any(
-                isinstance(b, list) and b[:2] == ["Solid", 28]
-                for b in obj[8]):
-            raise SystemExit(f"Original tilemap {object_id} lost its Solid behavior")
+        solid = any(isinstance(b, list) and b[:2] == ["Solid", 28]
+                    for b in obj[8])
+        if obj[1] != 16 or solid != (object_id in ORIGINAL_SOLID_TILEMAPS):
+            raise SystemExit(f"Original tilemap {object_id} behavior changed")
         polygons = obj[13]
         if not isinstance(polygons, list) or not polygons:
             raise SystemExit(f"Original tilemap {object_id} lacks source polygons")
@@ -83,7 +84,7 @@ def main() -> None:
     if opt.check:
         if not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf-8") != text:
             raise SystemExit("Root original Tilemap Solid polygon header out of sync")
-        print("PASS original Tilemap 208/211 Solid polygon mapping")
+        print("PASS original Tilemap 208/211 Solid and 418 sand overlap polygon mapping")
     else:
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_text(text, encoding="utf-8")

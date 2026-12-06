@@ -74,7 +74,7 @@ inline bool source_solid_tile_contains(
 // Original water interaction overlaps Sprite181 (30x30), rather than its
 // independent 2x2 movement base. The original water polygons are triangles
 // or whole tiles; SAT tests rectangle/polygon overlap including the edges.
-inline bool source_water_tile_overlaps_rect(std::uint32_t descriptor,
+inline bool source_interaction_tile_overlaps_rect(std::uint16_t object,std::uint32_t descriptor,
     float left,float top,float right,float bottom) noexcept {
     if(descriptor==kTileEmpty || left>right || top>bottom ||
        right<0 || bottom<0 || left>1 || top>1)return false;
@@ -82,11 +82,11 @@ inline bool source_water_tile_overlaps_rect(std::uint32_t descriptor,
     const auto* last=first+kOriginalSolidTilePolygonCount;
     const auto id=source_tile_frame(descriptor);
     const auto* poly=std::lower_bound(first,last,
-        std::pair<std::uint16_t,std::uint32_t>{208,id},
+        std::pair<std::uint16_t,std::uint32_t>{object,id},
         [](const OriginalSolidTilePolygon& a,const auto& b){
             return std::pair<std::uint16_t,std::uint32_t>{a.object,a.tile}<b;
         });
-    if(poly==last || poly->object!=208 || poly->tile!=id || poly->count<3)return true;
+    if(poly==last || poly->object!=object || poly->tile!=id || poly->count<3)return true;
     // Undo UV flips on the axis-aligned rectangle; anti-diagonal reflection
     // also preserves axis alignment.
     if(descriptor & kTileFlipH){const float old=left;left=1-right;right=1-old;}
@@ -114,4 +114,8 @@ inline bool source_water_tile_overlaps_rect(std::uint32_t descriptor,
     return true;
 }
 
+inline bool source_water_tile_overlaps_rect(std::uint32_t descriptor,
+    float left,float top,float right,float bottom) noexcept {
+    return source_interaction_tile_overlaps_rect(208,descriptor,left,top,right,bottom);
+}
 } // namespace minidayz::terrain

@@ -30,3 +30,22 @@ assert "speed_effects.runner_bonus" in game
 assert "speed_effects.regen_bonus" in game
 assert "source_player_altmove_max_speed(speed_effects)" in game
 print("PASS: exact original AltMove SetMaxSpeed formula and verified runner/regen bonuses")
+
+
+# Every original level-4, level>4 and Else movement branch has the same
+# slowdown assignment, under negated sand/house and frame!=6 predicates.
+all_events={e[4]:e for e in nodes(events)}
+for uid in (107245267580010,879119688475516,7986168693619669):
+    branch=all_events[uid]
+    assert branch[2] is True
+    assert [c[9][-1] for c in branch[5]]==[[0,[0,13]],[0,[0,14]]]
+    assert all(c[:2]==[1066,205] for c in branch[5])
+    assert any(a[:2]==[193,88] and a[5]==[[10,7],[7,[0,45]]] for a in branch[6])
+for uid in (499147659597020,268975212184951,1209005968126552):
+    branch=all_events[uid]
+    assert [(c[0],c[1],c[5],c[9]) for c in branch[5]]==[
+        (181,108,True,[[4,418]]),(193,108,True,[[4,346]])]
+assert "speed_effects.terrain_slowdown=source_terrain_movement_penalty" in game
+assert "terrain_collision_.sand_overlaps(x,y,15.0f)" in game
+assert "source_player_base_overlaps_wall(*zone,{x,y})" in game
+print("PASS original ground tile 13/14 slowdown and source sand/house exclusions")

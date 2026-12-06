@@ -1596,3 +1596,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - New CI/emulator verification pending. Specialized item action coverage, extra source timers and movement parity still open; no claim of full Step 4 completion.
 
 - Prepared food IDs 724/725/726 call Check_space_inventory(-1,132,selected value) rather than destroying the item. Native activation now replaces the selected cell with original item132 before the Wait; the generator asserts the actual original replacement expression. Moved the new regression block after its player/rule declarations.
+
+
+### 2026-12-06 — Step 4A terrain movement
+- Baseline 6461d2ae passed [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47000316417), [native regressions](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47000316036) and [graphics audit](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47000316112), confirming the nested item and prepared food corrections.
+- Original Animations ground-family tile13/14 events 107245267580010, 879119688475516 and 7986168693619669 assign PlayerBase var7=45, except when Sprite181 overlaps sand Tilemap418 or PlayerBase overlaps wall-zone346. Native movement now uses the existing source ground cell query, original sand collision polygons (interaction only, never Solid), and source house-zone overlap. Added exact source event tests and native polygon/flip and speed assertions. The 3DS samples this modifier before the movement sweep. Damage slowdown, specialty perk/raid effects and other source player-state actions remain separate work. Current CI and emulator verification pending.

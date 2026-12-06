@@ -83,12 +83,19 @@ int main() {
     assert(!map.blocks(120.0f,30.0f));
     assert(!map.blocks(-1.0f,30.0f));
 
-    // Every source polygon is a bounded, source-generated 208/211
+    // Sand tile0 has a bottom-right authored triangle. It participates
+    // in overlap conditions but is NEVER a solid movement blocker.
+    assert(!source_interaction_tile_overlaps_rect(418,water,0.0f,0.0f,0.2f,0.2f));
+    assert(source_interaction_tile_overlaps_rect(418,water,0.8f,0.8f,1.0f,1.0f));
+    assert(source_interaction_tile_overlaps_rect(418,
+        pack_source_tile(kTileFlipH,0,0),0.0f,0.8f,0.2f,1.0f));
+    assert(!source_solid_tile_contains(418,water,0.9f,0.9f));
+    // Every source polygon is a bounded, source-generated 208/211/418
     // collision shape with no guessed object or duplicate tile IDs.
     std::uint16_t prior_object=0,prior_tile=0;
     for(std::size_t i=0;i<kOriginalSolidTilePolygonCount;++i){
         const auto& p=kOriginalSolidTilePolygons[i];
-        assert(p.object==208 || p.object==211);
+        assert(p.object==208 || p.object==211 || p.object==418);
         assert(!i || p.object>prior_object ||
                (p.object==prior_object && p.tile>prior_tile));
         assert(p.first+p.count<=kOriginalSolidTileVertexCount);

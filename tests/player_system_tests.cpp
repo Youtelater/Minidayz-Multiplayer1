@@ -1,3 +1,4 @@
+#include "minidayz/source_player_altmove.hpp"
 #include "minidayz/player.hpp"
 #include "minidayz/bridge_crossing.hpp"
 #include "minidayz/source_player_layers.hpp"
@@ -53,6 +54,15 @@ static void test_bridge_crossing() {
 }
 
 int main() {
+    using minidayz::stage1::source_player_terrain_slowdown;
+    static_assert(source_player_terrain_slowdown(13,false,false)==45.0f);
+    static_assert(source_player_terrain_slowdown(14,false,false)==45.0f);
+    static_assert(source_player_terrain_slowdown(6,false,false)==0.0f);
+    static_assert(source_player_terrain_slowdown(15,false,false)==0.0f);
+    static_assert(source_player_terrain_slowdown(-1,false,false)==0.0f);
+    static_assert(source_player_terrain_slowdown(13,true,false)==0.0f);
+    static_assert(source_player_terrain_slowdown(14,false,true)==0.0f);
+    static_assert(source_player_terrain_slowdown(13,false,false,true)==0.0f);
     test_bridge_crossing();
     // Preserve exact original layer relationships among player/equipment
     // (32..39), building backgrounds (31) and building roofs/walls (41).

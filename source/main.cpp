@@ -1605,6 +1605,7 @@ public:
         // 60-second Edrink timer is active (source UID435941792839578).
         source_energy_drink_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
+        speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
         const float source_speed=
             minidayz::stage1::source_player_altmove_max_speed(speed_effects);
         preview_rules_.walk_speed=source_speed;
@@ -5307,6 +5308,22 @@ private:
         return state;
     }
 
+    float source_terrain_movement_penalty(float x,float y) const noexcept {
+        const int frame=world_.source_ground_frame_at(x,y);
+        if(frame!=13 && frame!=14)return 0.0f;
+        bool indoors=false;
+        for(const auto index:source_house_wall_indices_){
+            const auto* zone=world_.placement(index);
+            if(zone && world_.source_placement_active(*zone) &&
+               minidayz::world_source::source_player_base_overlaps_wall(*zone,{x,y})){
+                indoors=true;break;
+            }
+        }
+        // Source 181 is the 30x30 interaction sprite, not the independent
+        // 2x2 PlayerBase used by the original house-zone overlap condition.
+        return minidayz::stage1::source_player_terrain_slowdown(frame,
+            terrain_collision_.sand_overlaps(x,y,15.0f),indoors);
+    }
     void play_source_footsteps(float x,float y) noexcept {
         using minidayz::terrain::FootstepSurface;
         bool indoors=false, wood=false, concrete=false;
