@@ -378,6 +378,7 @@ public:
                     case SourceConsumeSound::soft:stage2_audio_.play_original_world_sound(Sound::eatingSoft0);break;
                     case SourceConsumeSound::whiskey:stage2_audio_.play_original_world_sound(Sound::whiskeyUse);break;
                     case SourceConsumeSound::vitamins:stage2_audio_.play_original_world_sound(Sound::vitaminsUse);break;
+                    case SourceConsumeSound::nuko: // Audio plays after the use animation.
                     case SourceConsumeSound::silent:break;
                 }
             }
@@ -401,6 +402,10 @@ public:
             return false;
         (void)scene->source_energy_drink_.on_successful_item_use(id,secondary,true);
         scene->source_survival_.complete_item(id,secondary);
+        if(id==62 && !secondary){
+            scene->stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::nuko);
+            (void)scene->perks_.award_experience(200);
+        }
         return true;
     }
 

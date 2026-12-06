@@ -4,7 +4,7 @@ namespace minidayz::items {
 // Extracted from the root Construct Game_events item_activate/item_activate2
 // audio actions, PlayerCollision181.var21=1 and first Wait before var21=0.
 // All three recordings play at -10 dB. Do not classify by guessed food type.
-enum class SourceConsumeSound : std::uint8_t { soft, crunchy, drink, silent, whiskey, vitamins };
+enum class SourceConsumeSound : std::uint8_t { soft, crunchy, drink, silent, whiskey, vitamins, nuko };
 struct SourceConsumeRule {
     std::uint16_t item_id;
     bool secondary;
@@ -35,6 +35,7 @@ inline constexpr SourceConsumeRule kSourceConsumeRules[]{
     {708,false,SourceConsumeSound::vitamins,2.0f,113118391751308ULL},
     {60,true,SourceConsumeSound::soft,3.0f,4545757416560946ULL},
     {61,false,SourceConsumeSound::soft,3.0f,6894560624278819ULL},
+    {62,false,SourceConsumeSound::nuko,2.0f,184273689853649ULL},
     {63,false,SourceConsumeSound::drink,2.0f,435941792839578ULL},
     {71,true,SourceConsumeSound::soft,3.0f,8590054865603365ULL},
     {72,false,SourceConsumeSound::soft,3.0f,28572429057468ULL},

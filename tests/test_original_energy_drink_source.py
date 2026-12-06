@@ -104,7 +104,7 @@ print(f"PASS: source item63 at Game_events:{'.'.join(map(str,path))} "
 import re
 header=(ROOT/"include/minidayz/source_consume_rules.hpp").read_text()
 rows=re.findall(r"\{(\d+),(true|false),SourceConsumeSound::(\w+),(\d+)\.0f,(\d+)ULL\}",header)
-assert len(rows)==51
+assert len(rows)==52
 events={e[4]:(e,ancestors) for _,e,ancestors in records}
 sounds={"soft":"EatingSoft_0","crunchy":"EatingCrunchy_0","drink":"DrinkSoda_0","whiskey":"Whiskey","vitamins":"vitamins"}
 for id,secondary,sound,seconds,uid in rows:
@@ -115,6 +115,14 @@ for id,secondary,sound,seconds,uid in rows:
                for parent in ancestors)
     if sound=="silent":
         assert not any(a[:2] in ([187,111],[187,81]) for a in e[6])
+    elif sound=="nuko":
+        wait_index=next(i for i,a in enumerate(e[6]) if a[:2]==[-1,54])
+        assert any(a[:2]==[187,81] and [1,[2,"nuko"]] in a[5]
+                   and [0,[0,0]] in a[5] for a in e[6][wait_index+1:])
+        assert any(a[:2]==[181,83] and a[5]==[[10,14],[7,[0,100]]]
+                   for a in e[6][wait_index+1:])
+        assert any(a[:2]==[-1,122] and a[5]==[[11,"expierence_points"],[7,[0,200]]]
+                   for a in e[6][wait_index+1:])
     else:
         assert any(a[:2]==[187,111] and text_present(a[5],sounds[sound])
                    and [0,[0,-10]] in a[5] for a in e[6])
@@ -122,10 +130,10 @@ for id,secondary,sound,seconds,uid in rows:
     assert wait[5]==[[0,[0,int(seconds)]]]
     assert any(a[:2]==[181,88] and [10,21] in a[5] and [7,[0,1]] in a[5] for a in e[6])
     assert any(a[:2]==[181,88] and [10,21] in a[5] and [7,[0,0]] in a[5] for a in e[6])
-for filename in ("eatingsoft_0.wav","eatingcrunchy_0.wav","drinksoda_0.wav","whiskey.wav","vitamins.wav"):
+for filename in ("eatingsoft_0.wav","eatingcrunchy_0.wav","drinksoda_0.wav","whiskey.wav","vitamins.wav","nuko.wav"):
     assert (ROOT/"romfs/wav"/filename).is_file()
 animation,parents=events[9116540799440794]
 assert any(c[:2]==[181,71] and [10,21] in c[9] and [7,[0,1]] in c[9] for c in animation[5])
 assert any(a[:2]==[193,240] for a in animation[6])
 assert any(text_present(child[6],"using_item") for child in animation[7] if isinstance(child,list) and len(child)>6)
-print("PASS: 51 source consume timing/sound records and Animation_using guard")
+print("PASS: 52 source consume timing/sound records and Animation_using guard")

@@ -138,7 +138,7 @@ int main() {
     // Source child events: all eleven previously omitted consumables.
     {
         constexpr struct {unsigned id;float food,water,blood;} rows[]{
-            {61,50,10,15},{63,0,20,0},{72,35,10,30},
+            {61,50,10,15},{62,0,100,0},{63,0,20,0},{72,35,10,30},
             {95,20,10,5},{96,30,10,10},{97,0,0,0},
             {718,10,10,0},{720,35,10,20},{724,20,5,5},
             {725,60,15,30},{726,35,20,10}
@@ -163,7 +163,13 @@ int main() {
                 auto& c=*static_cast<Context*>(context);
                 return apply_source_item_use_effect(id,secondary,*c.actor,*c.rules,{});
             };
-            pending.update(10,actor,nullptr,nullptr,complete,&ctx);
+            if(row.id==62){
+                pending.update(1,actor,nullptr,nullptr,complete,&ctx);
+                assert(pending.busy() && actor.state().thirst==0);
+                pending.update(1,actor,nullptr,nullptr,complete,&ctx);
+            }else{
+                pending.update(10,actor,nullptr,nullptr,complete,&ctx);
+            }
             assert(!pending.busy());
             assert(actor.state().hunger==row.food && actor.state().thirst==row.water &&
                    actor.state().health==10+row.blood);

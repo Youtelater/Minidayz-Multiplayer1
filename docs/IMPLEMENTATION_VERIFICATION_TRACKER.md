@@ -1624,3 +1624,8 @@ Original Construct Sprite body objects `600, 206, 582, 583, 586, 587` each defin
 - Follow-up: original Map Sprite181 UID923 has initial var13/14/15/16 = 75/75/100/75; normal New Game now uses those values rather than the preview's 100/100/100/0. The original perk_pz special override remains separate. Body warmth caps at 100 via Update_Stats 8883486856071604; warm-item application uses 0..100 rather than the obsolete -10..10 exposure range. Connected original t17, t440 immune animation and t1111 sickness icons, with automated source and save trailer regression coverage. Emulator visual and timing checks remain pending.
 
 - Fixed the Step 4 save trailer regression fixture in `a8fbbb7`. The call omitted a world flag and failed to compile in [native CI](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47673358198). The fixture now matches the save writer signature. Step 4 remains open pending CI and the remaining gameplay work.
+
+### 2026-12-06 — Step 4B Nuka-Cola activation
+
+- Root item activation 184273689853649 now consumes one item, uses the original two-second use animation, restores thirst, plays the original `nuko.wav` at completion, awards 200 XP and starts the existing 60-second regeneration continuation. Native item regression and independent root timing/sound audit passed locally.
+- The prior [native regression run](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47673811122) passed after the save fixture correction. Nuka-Cola achievement bookkeeping and the original log message remain open, along with the other Step 4 gaps above. Emulator verification remains deferred.

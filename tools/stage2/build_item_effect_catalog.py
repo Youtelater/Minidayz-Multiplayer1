@@ -100,7 +100,7 @@ def conditional_perk_effects(event):
 # condition-free immediate child of the item-ID selector. Do not flatten
 # arbitrary conditional recipes, weapon activations or sibling branches.
 NESTED_EFFECT_UIDS = {
-    61: 6894560624278819, 63: 435941792839578,
+    61: 6894560624278819, 62: 184273689853649, 63: 435941792839578,
     72: 28572429057468, 95: 752991817793409,
     96: 271171644921169, 718: 104959339701032,
     720: 565909940566240, 724: 238711856603528,
@@ -161,8 +161,8 @@ def main():
             rows.append((item_id, secondary, effect, bonuses))
 
     rows.sort(key=lambda row: (row[0], row[1]))
-    if len(rows) != 51:
-        raise SystemExit(f"Expected 51 source item-use effect rows, found {len(rows)}")
+    if len(rows) != 52:
+        raise SystemExit(f"Expected 52 source item-use effect rows, found {len(rows)}")
 
     lines = [
         "#pragma once", "#include <cstddef>", "#include <cstdint>",

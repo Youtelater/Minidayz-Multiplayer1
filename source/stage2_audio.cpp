@@ -333,7 +333,8 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/md_canteen_fill.wav",
         "romfs:/wav/bandage.wav", // original bandage and rags, -5 dB
         "romfs:/wav/whiskey.wav", // item25 uses -10 dB, unlike bottle sips
-        "romfs:/wav/vitamins.wav"
+        "romfs:/wav/vitamins.wav",
+        "romfs:/wav/nuko.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;
