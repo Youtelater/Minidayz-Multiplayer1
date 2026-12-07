@@ -44,8 +44,10 @@ assert "nearby_open_=true" not in src
 reach = (R/"include/minidayz/source_loot_reach.hpp").read_text()
 assert "kSourceLootReach = 20.0f" in reach
 assert "kNearbyLootRadius=minidayz::items::kSourceLootReach" in src
-assert "kNearbyLootRadius, ground_loot_access()" in src
-assert "kNearbyLootRadius,ground_loot_access()" in src
+assert "kNearbyLootRadius, ground_loot_pickup_access()" in src
+assert "kNearbyLootRadius,ground_loot_pickup_access()" in src
+assert "!(source==0 && item_use_runtime_.recharging_mask())" in src
+assert "if(!changed && !mask_locked" in src and "if (!changed && !mask_locked)" in src
 assert "if(!e || !access.allows(*e))continue;" in src
 assert "return blocked_at(scene,x,y,nullptr);" in src
 assert "bind_source_storage(" in src
@@ -343,7 +345,6 @@ engine=(R/"source/engine.cpp").read_text(encoding="utf-8")
 assert '::strcasecmp(anim->name,"on_ground")==0' in engine
 assert '18.0f,18.0f,depth,0.0f,true' in src
 assert 'e->x,e->y,18,18,0,0,true' in src
-assert 'equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_))' in src
 assert 'equipment_.tear_equipped(inventory_,ground_loot_' in src
 
 # Original submenu restrictions and exact one-rag result.
@@ -355,6 +356,10 @@ for uid in (1712694223552946,2208237799005683):
 # Source-localized action and proximity label regression.
 assert 'case SourceConsumeSound::soft:case SourceConsumeSound::crunchy:label="Eat"' in src
 assert 'menu.add(1,"Tear into rags")' in src
+equipment_popup=src.split('ItemPopup selected_item_popup()',1)[1].split('void render_selected_item_popup',1)[0]
+assert 'equipment_.equipped(gear)' in equipment_popup
+assert 'if(card<2 && equipment_.can_tear_equipped(gear))' in equipment_popup
+assert 'if(menu.id)menu.rect=item_popup(anchor,menu.count);' in equipment_popup
 assert 'render_nearby_item_label(renderer,camera_x,camera_y);' in top
 label=src.split('void render_nearby_item_label',1)[1].split('struct ItemPopup',1)[0]
 assert 'access.allows(*e)' in label and 'source_item_name(nearest->item.item_id)' in label

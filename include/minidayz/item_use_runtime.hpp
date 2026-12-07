@@ -53,6 +53,9 @@ public:
     static constexpr bool charcoal_action(std::uint16_t id) noexcept {
         return id==kCharcoalSetFull || id==kCharcoalAddHalf;
     }
+    bool recharging_mask() const noexcept {
+        return charcoal_action(pending_.pending_medical_item_id);
+    }
     static constexpr bool can_use_charcoal(int charge) noexcept {
         return charge>=0 && charge<10000;
     }

@@ -12,13 +12,15 @@ using namespace minidayz::items;
 int main() {
     {
         ItemUseRuntime action;
+        assert(!action.recharging_mask());
         assert(!action.begin_charcoal(-1) && !action.begin_charcoal(10000));
         assert(action.begin_charcoal(4990));
         assert(action.using_item_animation() && action.remaining()==2.0f);
         assert(action.snapshot().pending_medical_item_id==ItemUseRuntime::kCharcoalAddHalf);
         ItemUseRuntime resumed;
         assert(resumed.restore(action.snapshot()));
-        PlayerSystem player;
+        assert(resumed.recharging_mask());
+        PlayerSystem player(PlayerState{});
         int charge=4970;
         auto complete=[](void* user,std::uint16_t id,bool secondary) noexcept {
             assert(!secondary);
@@ -30,6 +32,7 @@ int main() {
         assert(resumed.busy() && charge==4970 && resumed.consume_elapsed()==1.0f);
         resumed.update(1.0f,player,nullptr,nullptr,complete,&charge);
         assert(!resumed.busy() && charge==9970);
+        assert(!resumed.recharging_mask());
         assert(resumed.begin_charcoal(5000));
         assert(resumed.snapshot().pending_medical_item_id==ItemUseRuntime::kCharcoalSetFull);
         charge=4980;

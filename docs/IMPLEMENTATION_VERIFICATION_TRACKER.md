@@ -1729,3 +1729,16 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### December 6 — Step 4A/B source charcoal filter recharge
 
 - Original item_activate 918679625520215 branches 484317761333424/464658495689433 spend one charcoal tablet143, set using-item var21 and wait two seconds. Below 50 filter charge it adds 50; from 50 inclusive to below 100 it sets 100. Native now exposes the action on the touch inventory, preserves the selected branch in the existing pending-use save field, and retains fractional charge. Root 5232847584826923 disables protection at depletion rather than deleting the mask; native contamination wear now preserves the exhausted mask. Added original event and native equipment/runtime regressions. This uses the existing native head-card representation (including its ordinary-mask aliases); independent original underlayer and ordinary helmet slots, gear changes during Wait, original rejection log messages and chemical isolation remain open. CI and emulator verification pending.
+
+### December 6 — Step 4 regression repair
+
+- The charcoal test now constructs `PlayerSystem` with its required initial state. The mask wear check follows the live filter-charge update and checks the 0.1 decrement and zero floor. Native build and item-test artifacts were uploaded in run [47705073999](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47705073999) even though the host item regression failed. Emulator acceptance remains open for the equipped mask appearance, clothing labels, nearby loot rendering and inventory touch actions.
+- Local item-use, equipment, loot pickup, touch layout, player movement, and survival checks passed with the test fixes. A new GitHub Actions run and end-to-end emulator verification are pending.
+
+### December 6 — Step 4B equipped item names
+
+- Tapping an equipped mask, raincoat, or other wearable now shows its localized item name in the touch inventory. The info row appears even when the item has no contextual action. The tear row is still gated by equipment eligibility. The firearm cards retain their attachment controls. Azahar verification is pending.
+
+### Step 4B — keep charcoal recharge on the equipped mask
+
+- While charcoal recharge is pending, the 3DS inventory prevents headgear swaps, unequipping and repairs, including automatic headgear equip from ground pickup. Nearby headgear stays visible. The lock follows the saved action and clears on completion. This fixes the native race where the tablet could recharge a replacement mask or finish with the equipment slot empty. Local coverage checks the recharge lifecycle and input paths. A 3DS build and emulator verification are pending.

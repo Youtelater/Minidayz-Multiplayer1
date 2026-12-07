@@ -1024,7 +1024,7 @@ public:
         }
         if (!nearby_open_ && (input.pressed & KEY_R) &&
             ground_loot_.equip_or_pickup_nearest(
-                inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius, ground_loot_access()))
+                inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius, ground_loot_pickup_access()))
             stage2_audio_.play_item_pickup();
         auto movement=read_player_movement(input);
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
@@ -1361,7 +1361,8 @@ public:
                     moved=equipment_.unequip_quick_pistol_to_inventory(
                         inventory_,destination);
                     if(moved)active_quick_pistol_=false;
-                }else if((source>=0 && (source<5 || source==7)) && destination<inventory_.capacity()){
+                }else if((source>=0 && (source<5 || source==7)) && destination<inventory_.capacity() &&
+                         !(source==0 && item_use_runtime_.recharging_mask())){
                     moved=equipment_.unequip_to_inventory(
                         inventory_,gear_slot_for_card(source),
                         destination);
@@ -1403,13 +1404,15 @@ public:
             } else if (drag_source_slot_ >= 0 && drag_target_equipment_slot_ >= 0) {
                 const auto source_slot = static_cast<std::size_t>(drag_source_slot_);
                 const auto target = gear_slot_for_card(drag_target_equipment_slot_);
+                const bool mask_locked = target==minidayz::items::EquipmentSlot::head &&
+                    item_use_runtime_.recharging_mask();
                 bool changed = target==minidayz::items::EquipmentSlot::weapon &&
                     (try_attach_from_inventory(source_slot,false) || try_reload_from_inventory(source_slot,false));
-                if(!changed && !(reload_timeline_.busy() &&
+                if(!changed && !mask_locked && !(reload_timeline_.busy() &&
                                 target==minidayz::items::EquipmentSlot::weapon))
                     changed=equipment_.equip_from_inventory(
                         inventory_,source_slot,target);
-                if (!changed) {
+                if (!changed && !mask_locked) {
                     minidayz::items::SourceRepairTarget repair_target{};
                     bool repairable = true;
                     switch (target) {
@@ -3957,6 +3960,17 @@ private:
                 });
         }};
     }
+    minidayz::items::GroundLootAccess ground_loot_pickup_access() const noexcept {
+        if(!item_use_runtime_.recharging_mask())return ground_loot_access();
+        return {this, [](const void* context, const minidayz::items::GroundLootEntry& loot) noexcept {
+            using namespace minidayz::items;
+            EquipmentSlot slot{};
+            if(EquipmentSystem::source_slot_for_item(loot.item.item_id,slot) &&
+               slot==EquipmentSlot::head)return false;
+            const auto* scene=static_cast<const WorldPreviewScene*>(context);
+            return scene->ground_loot_access().allows(loot);
+        }};
+    }
     // Use the very same original 20-unit checkpile reach and solid-path
     // filter as pickup and the live left-hand inventory list.
     void render_nearby_item_label(minidayz::Renderer& renderer,float camera_x,float camera_y) noexcept {
@@ -4046,12 +4060,14 @@ private:
             if(id==759)menu.add(5,"Collect");
             // Native drop remains on L, while drag-and-drop equipment and
             // attachment operations remain unchanged.
-        }else if(selected_equipment_slot_==0 || selected_equipment_slot_==1){
-            const auto gear=gear_slot_for_card(selected_equipment_slot_);
-            if(!equipment_.can_tear_equipped(gear_slot_for_card(selected_equipment_slot_)))return menu;
-            menu.id=equipment_.equipped(gear);
-            anchor=kEquipment[static_cast<std::size_t>(selected_equipment_slot_)];
-            menu.add(1,"Tear into rags");
+        }else if(selected_equipment_slot_>=0 && selected_equipment_slot_<7){
+            const int card=selected_equipment_slot_;
+            const auto gear=gear_slot_for_card(card);
+            menu.id=card==5?inventory_.equipped_backpack():
+                card==6?inventory_.equipped_satchel():equipment_.equipped(gear);
+            anchor=kEquipment[static_cast<std::size_t>(card)];
+            if(card<2 && equipment_.can_tear_equipped(gear))
+                menu.add(1,"Tear into rags");
         }
         if(menu.id)menu.rect=item_popup(anchor,menu.count);
         return menu;
@@ -4110,7 +4126,7 @@ private:
             if(!live_nearby_row(static_cast<int>(row)).contains(x,y))continue;
             const auto& p=player_.state();
             nearby_pickup_failed_=!ground_loot_.equip_or_pickup_at(
-                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius,ground_loot_access());
+                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius,ground_loot_pickup_access());
             if(!nearby_pickup_failed_)stage2_audio_.play_item_pickup();
             return true;
         }

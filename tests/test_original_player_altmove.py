@@ -220,6 +220,7 @@ assert wear[5][1][9]==[[11,"perk_geli"],[8,1],[7,[0,1]]]
 assert wear[5][2][9]==[[0,[0,0.6]]]
 assert wear[6][0][5]==[[11,"perk_neiceng2"],[7,[0,-0.1]]]
 assert "consume_contamination_mask_wear(contamination_mask)" in game
-assert "EquipmentSlot::head,10)" in game
+assert "set_source_mask_filter_charge(" in game
+assert "std::max(0,equipment_.source_mask_filter_charge()-10)" in game
 assert "art(1185,0,361,31,26,30" in game
 print("PASS original LP timer/icon and mask filter wear")
