@@ -41,6 +41,12 @@ public:
     }
     static constexpr std::uint16_t kOriginalMedkitItemId=19;
     static constexpr float kOriginalMedkitSeconds=6.0f;
+    static constexpr std::uint16_t kCigarettes = 120;
+    bool begin_smoking() noexcept {
+        if (busy()) return false;
+        pending_ = {kCigarettes, 2.0f};
+        return true;
+    }
     bool begin_medkit() noexcept {
         if(busy())return false;
         pending_={kOriginalMedkitItemId,kOriginalMedkitSeconds};
@@ -78,6 +84,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
+            pending_.pending_medical_item_id==kCigarettes ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
@@ -188,6 +195,7 @@ public:
         }
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
+            pending_.pending_medical_item_id == kCigarettes ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||
@@ -240,6 +248,7 @@ public:
                             : source_water_charge_per_unit(saved.pending_medical_item_id) ||
                               saved.pending_medical_item_id == kWaterCooldownOnly ||
                               saved.pending_medical_item_id == kWaterFilterCollect ||
+                              saved.pending_medical_item_id == kCigarettes ||
                               charcoal_action(saved.pending_medical_item_id)
                                 ? kWaterUseSeconds : 0.0f;
             if (max_seconds == 0.0f || saved.seconds_remaining <= 0.0f ||

@@ -11,7 +11,9 @@ int main() {
     {
         SourceSurvivalState survival;
         assert(survival.ordinary_needs_drain());
-        auto snapshot=survival.snapshot();snapshot.smoked_seconds=60.0f;
+        survival.complete_item(120,false);
+        auto snapshot=survival.snapshot();
+        assert(snapshot.smoked_seconds==60.0f);
         assert(survival.restore(snapshot));
         assert(!survival.ordinary_needs_drain());
         assert(survival.ordinary_needs_drain(true)); // Sleep source has no Smoked guard.

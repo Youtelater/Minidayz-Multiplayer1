@@ -147,3 +147,18 @@ assert half[6][-1][:2]==[-1,122] and half[6][-1][5]==[[11,"perk_neiceng2"],[7,[0
 assert "begin_charcoal(equipment_.source_mask_filter_charge())" in native
 assert "set_source_mask_filter_charge(" in native
 print("PASS original charcoal spend, threshold, Wait and recharge branches")
+
+cigarette=event(739632086173443)
+assert cigarette[5][0][9][-1]==[7,[0,120]]
+assert cigarette[6][0][5][0]==[1,[2,"Check_fire_cigarets"]]
+fire_check=event(291301015010422)
+assert [node[4] for node in fire_check[7]]==[
+    833334440923038,251916902456122,746848947974089,469815765152973]
+assert event(833334440923038)[5][1][9]==[[4,284]]
+for uid,item in ((748709804813257,24),(487723610744143,125)):
+    assert event(uid)[5][0][9]==[[7,[0,item]]]
+actions=event(357053444522883)[6]
+assert any(a[:2]==[-1,54] and a[5]==[[0,[0,2]]] for a in actions)
+assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[0,60]],[3,0],[1,[2,"Smoked"]]] for a in actions)
+assert event(485012554906311)[6][-1][5]==[[10,52],[3,0]]
+print("PASS original cigarette ignition order, delay and status expiry")

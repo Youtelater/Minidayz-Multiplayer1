@@ -99,6 +99,7 @@ public:
             state_.resistance=std::clamp(state_.resistance+r.delta,0.0f,100.0f);break;
         }
         if(secondary)return;
+        if(id==120)state_.smoked_seconds=60.0f;
         if(id==46){state_.cold_sickness=0;state_.immune_seconds=60;}
         // Root item708 completion: start named Timer LP for 120 seconds.
         if(id==708)state_.radiation_medication_seconds=120.0f;

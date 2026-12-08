@@ -12,6 +12,24 @@ using namespace minidayz::items;
 int main() {
     {
         ItemUseRuntime action;
+        assert(action.begin_smoking());
+        assert(action.using_item_animation() && !action.begin_smoking());
+        PlayerSystem player(PlayerState{});
+        action.update(1.0f,player);
+        ItemUseRuntime restored;
+        assert(restored.restore(action.snapshot()));
+        assert(restored.remaining()==1.0f);
+        bool finished=false;
+        restored.update(1.0f,player,nullptr,nullptr,
+            [](void* context,std::uint16_t id,bool secondary) noexcept {
+                assert(id==120 && !secondary);
+                *static_cast<bool*>(context)=true;
+                return true;
+            }, &finished);
+        assert(finished && !restored.busy());
+    }
+    {
+        ItemUseRuntime action;
         assert(!action.recharging_mask());
         assert(!action.begin_charcoal(-1) && !action.begin_charcoal(10000));
         assert(action.begin_charcoal(4990));

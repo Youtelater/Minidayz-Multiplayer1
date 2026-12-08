@@ -344,11 +344,44 @@ public:
         return true;
     }
 
+    bool use_cigarettes(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        using Sound = minidayz::OriginalWorldSound;
+        if (!player_.state().alive || item_use_runtime_.busy()) return false;
+        const auto& player = player_.state();
+        bool near_fire = false;
+        for (std::size_t i=0; i<world_.placement_count(); ++i) {
+            const auto* fire = world_.placement(i);
+            if (fire && fire->object==284 && world_.source_placement_active(*fire) &&
+                minidayz::world_source::source_player_overlaps_world_rect(
+                    *fire,{player.x,player.y},0.5f,0.5f)) {
+                near_fire = true;
+                break;
+            }
+        }
+        auto next = inventory_;
+        if (!next.remove(slot,1)) return false;
+        if (!near_fire) {
+            const std::uint16_t ignition = next.count(24) ? 24 : 125;
+            std::size_t i=0;
+            for (; i<next.capacity(); ++i) {
+                const auto* item=next.slot(i);
+                if (item && item->item_id==ignition && next.remove(i,1)) break;
+            }
+            if (i==next.capacity()) return false;
+            stage2_audio_.play_original_world_sound(ignition==24 ? Sound::matchStrike : Sound::lighter);
+        }
+        if (!item_use_runtime_.begin_smoking()) return false;
+        inventory_=next;
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(!secondary && item_id==120)return use_cigarettes(slot);
         if(!secondary && item_id==143){
             if(!player_.state().alive)return false;
             auto next_use=item_use_runtime_;
@@ -403,6 +436,13 @@ public:
         auto* scene=static_cast<WorldPreviewScene*>(context);
         if(!scene)return false;
         if(!scene->player_.state().alive)return true;
+        if(id==minidayz::items::ItemUseRuntime::kCigarettes){
+            scene->source_survival_.complete_item(id,false);
+            using Sound=minidayz::OriginalWorldSound;
+            scene->stage2_audio_.play_original_world_sound(
+                scene->world_.source_random()()<0x80000000u ? Sound::smoking1 : Sound::smoking2);
+            return true;
+        }
         if(minidayz::items::ItemUseRuntime::charcoal_action(id)){
             const int charge=scene->equipment_.source_mask_filter_charge();
             if(charge>=0)(void)scene->equipment_.set_source_mask_filter_charge(
@@ -3960,15 +4000,19 @@ private:
                 });
         }};
     }
+    bool headgear_pickup_locked(std::uint16_t item_id) const noexcept {
+        using namespace minidayz::items;
+        EquipmentSlot slot{};
+        return item_use_runtime_.recharging_mask() &&
+               EquipmentSystem::source_slot_for_item(item_id,slot) &&
+               slot==EquipmentSlot::head;
+    }
     minidayz::items::GroundLootAccess ground_loot_pickup_access() const noexcept {
         if(!item_use_runtime_.recharging_mask())return ground_loot_access();
         return {this, [](const void* context, const minidayz::items::GroundLootEntry& loot) noexcept {
-            using namespace minidayz::items;
-            EquipmentSlot slot{};
-            if(EquipmentSystem::source_slot_for_item(loot.item.item_id,slot) &&
-               slot==EquipmentSlot::head)return false;
             const auto* scene=static_cast<const WorldPreviewScene*>(context);
-            return scene->ground_loot_access().allows(loot);
+            return !scene->headgear_pickup_locked(loot.item.item_id) &&
+                   scene->ground_loot_access().allows(loot);
         }};
     }
     // Use the very same original 20-unit checkpile reach and solid-path
@@ -4045,6 +4089,7 @@ private:
                     if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26?"Apply bandage":"Use";
                     if(id==19)label="Blood transfusion";
                     if(id==28)label="Saline transfusion";
+                    if(id==120)label="Use";
                     if(id==49 || id==116)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(is_ammo_box(id))label="Use";
@@ -4113,21 +4158,32 @@ private:
             nearby_page_=page.total?(page.total-1)/page.indices.size():0;
             page=nearby_loot_page(nearby_page_);
         }
+        if(page.rows==0 || (nearby_pickup_feedback_==NearbyPickupFeedback::mask_recharging &&
+                           !item_use_runtime_.recharging_mask()))
+            nearby_pickup_feedback_=NearbyPickupFeedback::none;
         if(!input.touching || touch_down_)return false;
         const int x=input.touch.px,y=input.touch.py;
+        nearby_pickup_feedback_=NearbyPickupFeedback::none;
         if(kLiveNearbyPrevious.contains(x,y) && nearby_page_>0){
-            --nearby_page_;nearby_pickup_failed_=false;return true;
+            --nearby_page_;return true;
         }
         if(kLiveNearbyNext.contains(x,y) &&
            (nearby_page_+1)*page.indices.size()<page.total){
-            ++nearby_page_;nearby_pickup_failed_=false;return true;
+            ++nearby_page_;return true;
         }
         for(std::size_t row=0;row<page.rows;++row){
             if(!live_nearby_row(static_cast<int>(row)).contains(x,y))continue;
+            const auto index=page.indices[row];
+            const auto* entry=ground_loot_.entry(index);
+            if(entry && headgear_pickup_locked(entry->item.item_id)){
+                nearby_pickup_feedback_=NearbyPickupFeedback::mask_recharging;
+                return true;
+            }
             const auto& p=player_.state();
-            nearby_pickup_failed_=!ground_loot_.equip_or_pickup_at(
-                inventory_, equipment_,page.indices[row],p.x,p.y,kNearbyLootRadius,ground_loot_pickup_access());
-            if(!nearby_pickup_failed_)stage2_audio_.play_item_pickup();
+            if(ground_loot_.equip_or_pickup_at(
+                inventory_,equipment_,index,p.x,p.y,kNearbyLootRadius,ground_loot_pickup_access()))
+                stage2_audio_.play_item_pickup();
+            else nearby_pickup_feedback_=NearbyPickupFeedback::no_room;
             return true;
         }
         return false;
@@ -4168,7 +4224,11 @@ private:
         if(nearby_page_>0)renderer.draw_text("<",kLiveNearbyPrevious.x+10,kLiveNearbyPrevious.y,0.18f);
         if((nearby_page_+1)*page.indices.size()<page.total)
             renderer.draw_text(">",kLiveNearbyNext.x+10,kLiveNearbyNext.y,0.18f);
-        if(nearby_pickup_failed_ && page.total)renderer.draw_text("NO ROOM",11,217,0.15f);
+        if(page.total && nearby_pickup_feedback_==NearbyPickupFeedback::no_room)
+            renderer.draw_text("NO ROOM",11,217,0.15f);
+        if(page.total && nearby_pickup_feedback_==NearbyPickupFeedback::mask_recharging &&
+           item_use_runtime_.recharging_mask())
+            renderer.draw_text("MASK RECHARGING",11,217,0.15f);
     }
 
     const minidayz::WorldPlacement* near_bunker_entrance() const noexcept {
@@ -5954,7 +6014,8 @@ private:
     bool touch_down_{};
     bool minimap_open_{};
     bool nearby_open_{};
-    bool nearby_pickup_failed_{};
+    enum class NearbyPickupFeedback { none, no_room, mask_recharging };
+    NearbyPickupFeedback nearby_pickup_feedback_{NearbyPickupFeedback::none};
     std::size_t nearby_page_{};
     bool tap_was_selected_{};
     bool crafting_open_{};

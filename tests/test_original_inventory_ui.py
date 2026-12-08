@@ -48,6 +48,9 @@ assert "kNearbyLootRadius, ground_loot_pickup_access()" in src
 assert "kNearbyLootRadius,ground_loot_pickup_access()" in src
 assert "!(source==0 && item_use_runtime_.recharging_mask())" in src
 assert "if(!changed && !mask_locked" in src and "if (!changed && !mask_locked)" in src
+assert "!scene->headgear_pickup_locked(loot.item.item_id)" in src
+assert "if(entry && headgear_pickup_locked(entry->item.item_id))" in src
+assert 'renderer.draw_text("MASK RECHARGING"' in src
 assert "if(!e || !access.allows(*e))continue;" in src
 assert "return blocked_at(scene,x,y,nullptr);" in src
 assert "bind_source_storage(" in src

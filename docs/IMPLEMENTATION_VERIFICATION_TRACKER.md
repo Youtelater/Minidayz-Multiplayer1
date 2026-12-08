@@ -1742,3 +1742,9 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### Step 4B — keep charcoal recharge on the equipped mask
 
 - While charcoal recharge is pending, the 3DS inventory prevents headgear swaps, unequipping and repairs, including automatic headgear equip from ground pickup. Nearby headgear stays visible. The lock follows the saved action and clears on completion. This fixes the native race where the tablet could recharge a replacement mask or finish with the equipment slot empty. Local coverage checks the recharge lifecycle and input paths. A 3DS build and emulator verification are pending.
+- [3DS build](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47741427073), [native regressions](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47741427054), and [graphics audit](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/47741427062) passed for `1558a50`.
+- The nearby touch list now displays its own recharge feedback for the temporary headgear lock. The inventory capacity warning remains available for ordinary pickup failures. The recharge message clears at completion and the next pickup can proceed normally. This follow-up needs 3DS build and emulator verification.
+
+### Step 4A/B — cigarette activation
+
+Traced root item_activate event 739632086173443, Check_fire_cigarets 291301015010422, completion 357053444522883 and expiry 485012554906311. The inventory action checks an active fire warmth placement before spending a match or lighter, stages inventory debits together, and starts a saved two-second action. Completion chooses a smoking cue and starts the existing 60-second survival timer. The three smoke particles, HUD sprites and missing-fire log still need native presentation and emulator verification.
