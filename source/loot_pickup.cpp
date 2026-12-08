@@ -73,7 +73,7 @@ bool GroundLootSystem::equip_or_pickup_at(
     // Shirt 351 has no world object and can only occur in test or older data.
     if (is_backpack_item(item.item_id))
         picked = inventory.equip_bag_from_ground(item);
-    else if (item.item_id != kSourceUnspawnableItem &&
+    else if (item.item_id != kSourceUnspawnableItem && !source_inner_headgear(item.item_id) &&
              EquipmentSystem::source_slot_for_item(item.item_id, slot))
         picked = equipment.equip_from_ground(inventory, item, slot);
     else

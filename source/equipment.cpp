@@ -19,7 +19,11 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
     // The source Inventory GUI has DIFFERENT cards for held melee tools
     // and ranged firearms. Preserve the original two simultaneous slots;
     // earlier native code incorrectly collapsed every gun into Hands.
-    if ((id >= 133 && id <= 136) || (id >= 250 && id <= 277) ||
+    if (source_inner_headgear(id)) {
+        slot=EquipmentSlot::underlayer;
+        return true;
+    }
+    if ((id >= 250 && id <= 277) ||
         id == 748 || id == 786 || id == 787) {
         slot = EquipmentSlot::head;
         return true;
@@ -93,13 +97,20 @@ bool EquipmentSystem::restore(const EquipmentSnapshot& saved) noexcept {
     const auto weapon = static_cast<std::size_t>(EquipmentSlot::weapon);
     const auto outerwear = static_cast<std::size_t>(EquipmentSlot::outerwear);
     const auto hands = static_cast<std::size_t>(EquipmentSlot::hands);
-    if (normalized.item_ids[feet] != 0) {
+    if (normalized.item_ids[feet] && !source_inner_headgear(normalized.item_ids[feet])) {
         if (normalized.item_ids[outerwear] != 0) return false;
         normalized.item_ids[outerwear] = normalized.item_ids[feet];
         normalized.conditions[outerwear] = normalized.conditions[feet];
         normalized.item_ids[feet] = 0;
         normalized.conditions[feet] = 100;
     }
+    constexpr auto head=static_cast<std::size_t>(EquipmentSlot::head);
+    if(source_inner_headgear(normalized.item_ids[head])){
+        if(normalized.item_ids[feet])return false;
+        std::swap(normalized.item_ids[head],normalized.item_ids[feet]);
+        std::swap(normalized.conditions[head],normalized.conditions[feet]);
+    }
+    if(!source_headgear_compatible(normalized.item_ids[head],normalized.item_ids[feet]))return false;
     // Older 3DS v19 saves incorrectly held firearms in Hands, because
     // their native GUI had no separate source weapon slot. Detect the
     // actual source item category and migrate without deleting durability.
@@ -155,11 +166,14 @@ bool EquipmentSystem::restore_with_fraction(
     const auto feet = static_cast<std::size_t>(EquipmentSlot::feet);
     const auto weapon = static_cast<std::size_t>(EquipmentSlot::weapon);
     const auto hands = static_cast<std::size_t>(EquipmentSlot::hands);
-    if (saved.item_ids[feet] != 0) {
+    if (saved.item_ids[feet] && !source_inner_headgear(saved.item_ids[feet])) {
         normalized.fractional_loss[static_cast<std::size_t>(EquipmentSlot::outerwear)] =
             normalized.fractional_loss[feet];
         normalized.fractional_loss[feet] = 0;
     }
+    constexpr auto head=static_cast<std::size_t>(EquipmentSlot::head);
+    if(source_inner_headgear(saved.item_ids[head]))
+        std::swap(normalized.fractional_loss[head],normalized.fractional_loss[feet]);
     EquipmentSlot weapon_type{},hands_type{};
     const bool weapon_is_melee=saved.item_ids[weapon]!=0 &&
         source_slot_for_item(saved.item_ids[weapon],weapon_type) &&
@@ -258,6 +272,8 @@ bool EquipmentSystem::equip_from_inventory(
 
     auto next_inventory=inventory;
     auto next_equipment=*this;
+    if(equipment_slot==EquipmentSlot::underlayer &&
+       !source_headgear_compatible(equipped(EquipmentSlot::head),incoming->item_id))return false;
     next_equipment.state_.item_ids[slot_index]=incoming->item_id;
     next_equipment.state_.conditions[slot_index]=incoming->condition;
     next_equipment.fractions_.fractional_loss[slot_index]=incoming->fractional_loss;
@@ -268,6 +284,9 @@ bool EquipmentSystem::equip_from_inventory(
             state_.conditions[slot_index],fractions_.fractional_loss[slot_index],
             equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{})))
         return false;
+    if(equipment_slot==EquipmentSlot::head &&
+       !source_headgear_compatible(incoming->item_id,equipped(EquipmentSlot::underlayer)) &&
+       !next_equipment.stow_underlayer(next_inventory))return false;
     if(equipment_slot==EquipmentSlot::weapon &&
        !next_equipment.restore_weapon_state(incoming->weapon,false))return false;
     inventory=next_inventory;
@@ -287,11 +306,16 @@ bool EquipmentSystem::equip_from_ground(
     const auto index = static_cast<std::size_t>(slot);
     auto next_inventory = inventory;
     auto next_equipment = *this;
+    if(slot==EquipmentSlot::underlayer &&
+       !source_headgear_compatible(equipped(EquipmentSlot::head),item.item_id))return false;
     next_equipment.state_.item_ids[index] = item.item_id;
     next_equipment.state_.conditions[index] = condition;
     next_equipment.fractions_.fractional_loss[index] = item.fractional_loss;
     if (!next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()))
         return false;
+    if(slot==EquipmentSlot::head &&
+       !source_headgear_compatible(item.item_id,equipped(EquipmentSlot::underlayer)) &&
+       !next_equipment.stow_underlayer(next_inventory))return false;
     if(slot==EquipmentSlot::weapon &&
        !next_equipment.restore_weapon_state(item.weapon,false))return false;
 
@@ -302,16 +326,26 @@ bool EquipmentSystem::equip_from_ground(
     return true;
 }
 
+bool EquipmentSystem::stow_underlayer(InventorySystem& inventory) noexcept {
+    const auto id=equipped(EquipmentSlot::underlayer);
+    if(!id)return false;
+    constexpr auto index=static_cast<std::size_t>(EquipmentSlot::underlayer);
+    if(!inventory.add(id,1,0,state_.conditions[index],fractions_.fractional_loss[index]))return false;
+    state_.item_ids[index]=0;
+    state_.conditions[index]=100;
+    fractions_.fractional_loss[index]=0;
+    return true;
+}
+
 int EquipmentSystem::source_mask_filter_charge() const noexcept {
-    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::head);
-    // All four IDs are aliases in the existing native head-card model.
+    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::underlayer);
     if(!world_source::source_contamination_mask(state_.item_ids[i],10))return -1;
     return state_.conditions[i]*100-fractions_.fractional_loss[i];
 }
 
 bool EquipmentSystem::set_source_mask_filter_charge(int hundredths) noexcept {
     if(source_mask_filter_charge()<0 || hundredths<0 || hundredths>10000)return false;
-    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::head);
+    constexpr auto i=static_cast<std::size_t>(EquipmentSlot::underlayer);
     state_.conditions[i]=static_cast<std::uint8_t>((hundredths+99)/100);
     fractions_.fractional_loss[i]=static_cast<std::uint8_t>(state_.conditions[i]*100-hundredths);
     // Root 5232847584826923 disables protection, not the equipped mask.

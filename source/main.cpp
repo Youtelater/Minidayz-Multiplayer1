@@ -344,6 +344,7 @@ public:
         return true;
     }
 
+    static constexpr char kIncompatibleLinerMessage[]="I can't wear it over the liner.";
     static constexpr char kMissingIgnitionMessage[]="I need fire to light it.";
 
     bool use_cigarettes(std::size_t slot) noexcept {
@@ -387,6 +388,16 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(!secondary && minidayz::items::source_inner_headgear(item_id)){
+            if(!player_.state().alive || item_use_runtime_.busy())return false;
+            if(!minidayz::items::source_headgear_compatible(equipment_.equipped(
+                   minidayz::items::EquipmentSlot::head),item_id)){
+                source_furniture_feedback_=kIncompatibleLinerMessage;
+                source_furniture_feedback_seconds_=3.0f;
+                return false;
+            }
+            return equipment_.equip_from_inventory(inventory_,slot,minidayz::items::EquipmentSlot::underlayer);
+        }
         if(!secondary && item_id==120)return use_cigarettes(slot);
         if(!secondary && item_id==143){
             if(!player_.state().alive)return false;
@@ -1267,11 +1278,16 @@ public:
                 const unsigned variable=action==0?17:action==1?18:action==2?19:action==4?20:0;
                 if(variable && equipment_.detach_to_inventory(inventory_,variable,selected_equipment_slot_==8))stage2_audio_.play_equipment_drop();
             }
+            if(action==5 && selected_inventory_slot_<0 && selected_equipment_slot_==0 &&
+               !item_use_runtime_.busy() && equipment_.stow_underlayer(inventory_)){
+                selected_equipment_slot_=-1;
+                stage2_audio_.play_equipment_drop();
+            }
             if(action==1 && selected_inventory_slot_<0 &&
                (selected_equipment_slot_==0 || selected_equipment_slot_==1) &&
                !reload_timeline_.busy() && !item_use_runtime_.busy()){
                 if(equipment_.tear_equipped(inventory_,ground_loot_,
-                    gear_slot_for_card(selected_equipment_slot_),player_.state().x,player_.state().y)){
+                    displayed_gear_for_card(selected_equipment_slot_),player_.state().x,player_.state().y)){
                     selected_equipment_slot_=-1;
                     stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::tearFabric);
                 }
@@ -1336,7 +1352,7 @@ public:
                         : equipment_target==8
                             ? equipment_.quick_pistol()
                             : equipment_.equipped(
-                                gear_slot_for_card(equipment_target));
+                                displayed_gear_for_card(equipment_target));
                 if(item_id!=0){
                     drag_equipped_source_slot_=equipment_target;
                     drag_target_equipment_slot_=equipment_target;
@@ -1347,7 +1363,7 @@ public:
                     if(equipment_target==8)active_quick_pistol_=true;
                     else if(equipment_target==4 || equipment_target==7){
                         active_quick_pistol_=false;
-                        active_held_slot_=gear_slot_for_card(equipment_target);
+                        active_held_slot_=displayed_gear_for_card(equipment_target);
                     }
                     details_scroll_=0;
                 }else selected_equipment_slot_=-1;
@@ -1429,9 +1445,10 @@ public:
                         inventory_,destination);
                     if(moved)active_quick_pistol_=false;
                 }else if((source>=0 && (source<5 || source==7)) && destination<inventory_.capacity() &&
-                         !(source==0 && item_use_runtime_.recharging_mask())){
+                         !(source==0 && displayed_gear_for_card(source)==minidayz::items::EquipmentSlot::underlayer &&
+                           item_use_runtime_.recharging_mask())){
                     moved=equipment_.unequip_to_inventory(
-                        inventory_,gear_slot_for_card(source),
+                        inventory_,displayed_gear_for_card(source),
                         destination);
                 }
                 if(moved){
@@ -1471,8 +1488,9 @@ public:
             } else if (drag_source_slot_ >= 0 && drag_target_equipment_slot_ >= 0) {
                 const auto source_slot = static_cast<std::size_t>(drag_source_slot_);
                 const auto target = gear_slot_for_card(drag_target_equipment_slot_);
+                const auto* incoming=inventory_.slot(source_slot);
                 const bool mask_locked = target==minidayz::items::EquipmentSlot::head &&
-                    item_use_runtime_.recharging_mask();
+                    incoming && headgear_pickup_locked(incoming->item_id);
                 bool changed = target==minidayz::items::EquipmentSlot::weapon &&
                     (try_attach_from_inventory(source_slot,false) || try_reload_from_inventory(source_slot,false));
                 if(!changed && !mask_locked && !(reload_timeline_.busy() &&
@@ -2232,7 +2250,7 @@ public:
                     : slot==6 ? inventory_.equipped_satchel()
                     : slot==8 ? equipment_.quick_pistol()
                     : equipment_.equipped(
-                        gear_slot_for_card(slot));
+                        displayed_gear_for_card(slot));
             }
             if(selected_id!=0){
                 if(const char* name=minidayz::items::source_item_name(selected_id)){
@@ -2262,7 +2280,7 @@ public:
                 const auto card=minidayz::items::ui::kClothingCards[n];
                 const int gear_index=gear_indices[n];
                 const auto equipped=gear_index==5?inventory_.equipped_backpack()
-                    :equipment_.equipped(gear_slot_for_card(gear_index));
+                    :equipment_.equipped(displayed_gear_for_card(gear_index));
                 unsigned slots=0;
                 if(n==3)slots=static_cast<unsigned>(bag.count);
                 else for(int j=0;j<3;++j)
@@ -2296,7 +2314,7 @@ public:
                     drag_target_equipment_slot_==static_cast<int>(i) ||
                     selected_equipment_slot_==static_cast<int>(i);
                 using namespace minidayz::items;
-                const auto gear_slot = gear_slot_for_card(static_cast<int>(i));
+                const auto gear_slot = displayed_gear_for_card(static_cast<int>(i));
                 const bool matched_slot = equip_item != 0 &&
                     (i == 5 ? is_backpack_item(equip_item) && !is_source_satchel(equip_item)
                      : i == 6 ? is_source_satchel(equip_item)
@@ -2313,7 +2331,7 @@ public:
                 const auto item_id=i==5 ? inventory_.equipped_backpack()
                     : i==6 ? inventory_.equipped_satchel()
                     : i==8 ? equipment_.quick_pistol()
-                    : equipment_.equipped(gear_slot_for_card(static_cast<int>(i)));
+                    : equipment_.equipped(displayed_gear_for_card(static_cast<int>(i)));
                 if (!item_id) {
                     // The source garment cover was drawn at its own geometry
                     // above. The original helmet and melee objects have their
@@ -2626,7 +2644,7 @@ public:
                     :slot==6 ? inventory_.equipped_satchel()
                     :slot==8 ? equipment_.quick_pistol()
                     :equipment_.equipped(
-                        gear_slot_for_card(slot));
+                        displayed_gear_for_card(slot));
                 const auto condition=slot==5
                     ?inventory_.equipped_backpack_condition()
                     :slot==6 ? inventory_.equipped_satchel_condition()
@@ -2784,7 +2802,7 @@ public:
                 moving_id=ui_slot==5?inventory_.equipped_backpack()
                     :ui_slot==6?inventory_.equipped_satchel()
                     :ui_slot==8?equipment_.quick_pistol()
-                    :equipment_.equipped(gear_slot_for_card(ui_slot));
+                    :equipment_.equipped(displayed_gear_for_card(ui_slot));
             }
             if(moving_id!=0)
                 draw_inventory_item(renderer,moving_id,
@@ -3118,6 +3136,12 @@ public:
             draw_equipped_layer(equipment_.equipped(
                 minidayz::items::EquipmentSlot::vest),false,minidayz::stage1::source_player_layer_depth(
                     minidayz::stage1::kSourcePlayerVestLayer));
+            const auto inner=equipment_.equipped(minidayz::items::EquipmentSlot::underlayer);
+            // item_activate pins the corresponding ordinary wearable artwork.
+            constexpr std::uint16_t inner_art[]{250,257,271,272};
+            if(minidayz::items::source_inner_headgear(inner))
+                draw_equipped_layer(inner_art[inner-133],false,minidayz::stage1::source_player_layer_depth(
+                    minidayz::stage1::kSourcePlayerHelmetLayer));
             draw_equipped_layer(equipment_.equipped(
                 minidayz::items::EquipmentSlot::head),false,minidayz::stage1::source_player_layer_depth(
                     minidayz::stage1::kSourcePlayerHelmetLayer));
@@ -3684,8 +3708,9 @@ private:
                 static_cast<double>(item_use_runtime_.remaining()));
             renderer.draw_text(treatment,8.0f,29.0f,0.22f);
         } else if(source_furniture_feedback_seconds_>0.0f &&
-                  source_furniture_feedback_==kMissingIgnitionMessage)
-            renderer.draw_text(kMissingIgnitionMessage,8,29,0.22f,C2D_Color32(255,0,0,255));
+                  (source_furniture_feedback_==kMissingIgnitionMessage ||
+                   source_furniture_feedback_==kIncompatibleLinerMessage))
+            renderer.draw_text(source_furniture_feedback_,8,29,0.22f,C2D_Color32(255,0,0,255));
         else if(near_bunker_entrance()) renderer.draw_text("A: ENTER BUNKER",8,29,0.22f);
         else if(near_bridge_platform()) renderer.draw_text("A: ENTER BRIDGE",8,29,0.22f);
         else if(source_furniture_feedback_seconds_>0.0f && source_furniture_feedback_)
@@ -3738,7 +3763,7 @@ private:
         for(int i=0;i<9;++i)
             pin_item(i==5?inventory_.equipped_backpack():
                 i==6?inventory_.equipped_satchel():i==8?equipment_.quick_pistol():
-                equipment_.equipped(gear_slot_for_card(i)));
+                equipment_.equipped(displayed_gear_for_card(i)));
         for(int i=0;i<16;++i){
             const int index=visible_inventory_index(i,inventory_page_);
             if(index>=0){const auto* item=inventory_.slot(static_cast<std::size_t>(index));
@@ -3924,8 +3949,14 @@ private:
         return ui==7 ? minidayz::items::EquipmentSlot::weapon
                      : static_cast<minidayz::items::EquipmentSlot>(ui);
     }
-    static constexpr std::size_t gear_index_for_card(int ui) noexcept {
-        return static_cast<std::size_t>(gear_slot_for_card(ui));
+    minidayz::items::EquipmentSlot displayed_gear_for_card(int ui) const noexcept {
+        using minidayz::items::EquipmentSlot;
+        if(ui==0 && !equipment_.equipped(EquipmentSlot::head) && equipment_.equipped(EquipmentSlot::underlayer))
+            return EquipmentSlot::underlayer;
+        return gear_slot_for_card(ui);
+    }
+    std::size_t gear_index_for_card(int ui) const noexcept {
+        return static_cast<std::size_t>(displayed_gear_for_card(ui));
     }
 
     std::size_t first_available_inventory_slot(std::uint16_t item_id,
@@ -4050,10 +4081,8 @@ private:
     }
     bool headgear_pickup_locked(std::uint16_t item_id) const noexcept {
         using namespace minidayz::items;
-        EquipmentSlot slot{};
         return item_use_runtime_.recharging_mask() &&
-               EquipmentSystem::source_slot_for_item(item_id,slot) &&
-               slot==EquipmentSlot::head;
+               !source_headgear_compatible(item_id,equipment_.equipped(EquipmentSlot::underlayer));
     }
     minidayz::items::GroundLootAccess ground_loot_pickup_access() const noexcept {
         if(!item_use_runtime_.recharging_mask())return ground_loot_access();
@@ -4137,6 +4166,7 @@ private:
                     if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26?"Apply bandage":"Use";
                     if(id==19)label="Blood transfusion";
                     if(id==28)label="Saline transfusion";
+                    if(source_inner_headgear(id))label="Equip";
                     if(id==120)label="Use";
                     if(id==49 || id==116)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
@@ -4155,10 +4185,12 @@ private:
             // attachment operations remain unchanged.
         }else if(selected_equipment_slot_>=0 && selected_equipment_slot_<7){
             const int card=selected_equipment_slot_;
-            const auto gear=gear_slot_for_card(card);
+            const auto gear=displayed_gear_for_card(card);
             menu.id=card==5?inventory_.equipped_backpack():
                 card==6?inventory_.equipped_satchel():equipment_.equipped(gear);
             anchor=kEquipment[static_cast<std::size_t>(card)];
+            if(card==0 && equipment_.equipped(EquipmentSlot::underlayer))
+                menu.add(5,equipment_.source_mask_filter_charge()>=0 ? "Remove mask" : "Remove liner");
             if(card<2 && equipment_.can_tear_equipped(gear))
                 menu.add(1,"Tear into rags");
         }
@@ -4180,6 +4212,13 @@ private:
         for(int i=0;i<menu.count;++i){
             const auto row=item_popup_row(box,i+1);
             (void)renderer.draw_source_sprite_fitted(292,0,0,row.x+1,row.y+1,row.w-2,row.h-2,0.89f);
+            if(selected_equipment_slot_==0 && selected_inventory_slot_<0 &&
+               menu.actions[i]==5 && equipment_.source_mask_filter_charge()>=0){
+                char label[32]{};
+                std::snprintf(label,sizeof(label),"Remove mask (%d%%)",equipment_.source_mask_filter_charge()/100);
+                renderer.draw_text(label,row.x+5,row.y+4,0.25f,C2D_Color32(255,255,255,255));
+                continue;
+            }
             renderer.draw_text(menu.labels[i],row.x+5,row.y+4,0.25f,C2D_Color32(255,255,255,255));
         }
     }
@@ -4568,12 +4607,7 @@ private:
     }
 
     bool source_player_has_contamination_mask() const noexcept {
-        using minidayz::items::EquipmentSlot;
-        constexpr auto head=static_cast<std::size_t>(EquipmentSlot::head);
-        return minidayz::world_source::source_contamination_mask(
-            equipment_.equipped(EquipmentSlot::head),
-            equipment_.snapshot().conditions[head]*100-
-                equipment_.fraction_snapshot().fractional_loss[head]);
+        return equipment_.source_mask_filter_charge()>=10;
     }
 
     void rebuild_source_house_roofs() {

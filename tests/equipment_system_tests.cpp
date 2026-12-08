@@ -18,11 +18,11 @@ int main() {
         assert(mask.set_source_mask_filter_charge(10));
         assert(mask.source_mask_filter_charge()==10);
         assert(mask.set_source_mask_filter_charge(0));
-        assert(mask.equipped(EquipmentSlot::head)==133);
+        assert(mask.equipped(EquipmentSlot::underlayer)==133);
         assert(mask.source_mask_filter_charge()==0);
         EquipmentSystem restored;
         assert(restored.restore_with_fraction(mask.snapshot(),mask.fraction_snapshot()));
-        assert(restored.equipped(EquipmentSlot::head)==133);
+        assert(restored.equipped(EquipmentSlot::underlayer)==133);
         assert(restored.source_mask_filter_charge()==0);
         assert(restored.set_source_mask_filter_charge(5037));
         assert(restored.source_mask_filter_charge()==5037);
@@ -30,6 +30,33 @@ int main() {
         snap.item_ids[0]=256;
         assert(mask.restore(snap));
         assert(mask.source_mask_filter_charge()==-1);
+    }
+    {
+        EquipmentSystem gear;
+        InventorySystem bag;
+        auto inner=EquipmentSlot::underlayer;
+        auto head=EquipmentSlot::head;
+        GroundItem helmet{256,1,84};
+        assert(gear.equip_from_ground(bag,helmet,head));
+        assert(bag.add(135,1,0,52,63));
+        std::size_t slot=0;
+        while(slot<bag.capacity() && bag.slot(slot)->item_id!=135)++slot;
+        assert(gear.equip_from_inventory(bag,slot,inner));
+        assert(gear.equipped(head)==256 && gear.source_mask_filter_charge()==5137);
+        assert(gear.set_source_mask_filter_charge(3509));
+        EquipmentSystem loaded;
+        assert(loaded.restore_with_fraction(gear.snapshot(),gear.fraction_snapshot()));
+        assert(loaded.equipped(head)==256 && loaded.equipped(inner)==135);
+        GroundItem incompatible{252,1,67};
+        assert(loaded.equip_from_ground(bag,incompatible,head));
+        assert(incompatible.item_id==256 && incompatible.condition==84);
+        assert(loaded.equipped(head)==252 && loaded.equipped(inner)==0);
+        slot=0;
+        while(slot<bag.capacity() && bag.slot(slot)->item_id!=135)++slot;
+        assert(slot<bag.capacity());
+        assert(bag.slot(slot)->condition==36 && bag.slot(slot)->fractional_loss==91);
+        assert(!loaded.equip_from_inventory(bag,slot,inner));
+        assert(bag.count(135)==1);
     }
     // Exact original source Game_events difficulty weather values.
     const auto& novice_cold = source_weather_cold(SurvivalDifficulty::novice);

@@ -128,8 +128,10 @@ for uid,item,obj in ((8215025199251442,133,61),(6611161850005466,135,1088)):
         a[:2]==[-1,41] and a[5]==[[11,"perk_neiceng1"],[7,[0,item]]]
         for a in e[6]))
     assert any(a[:2]==[181,73] and a[5][0]==[4,obj] for a in child[6])
+    assert [c[9] for c in child[5]]==[[[10,7],[8,1],[7,[0,k]]] for k in (19,14,1)]
+    assert any(a[:2]==[obj,137] and a[5]==[[5,[2,"player_helmets"]]] for a in child[6])
 mask_header=(ROOT/"include/minidayz/source_radiation_zone.hpp").read_text(encoding="utf-8")
-assert "(item==133 || item==135 || item==250 || item==271)" in mask_header
+assert "(item==133 || item==135)" in mask_header
 print("PASS original activated mask IDs 133/135 and corresponding world mask objects")
 
 # Root item143 recharge uses a two-second Wait and chooses its branch before it.

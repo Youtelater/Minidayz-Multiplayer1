@@ -1752,3 +1752,7 @@ Traced root item_activate event 739632086173443, Check_fire_cigarets 29130101501
 ### Step 4 — smoking feedback
 
 The native action now shows English string 650 in red when ignition fails. Completion emits three instances of the original breath sprite 579 from the player's completion position. Their speed and fade use source instance 281. Both original status sprites (2934 and 2935) appear on the food and water panels while the saved Smoked timer is active. Source and inventory HUD checks passed locally. 3DS visual acceptance remains open.
+
+### Step 4B — independent gas mask and helmet
+
+Root item_activate events 8215025199251442 and 6611161850005466 assign the separate inner item and filter condition and pin wearable objects 61 and 1088 on player_helmets. Native inventory now carries these pickups until Equip is selected. The mask draws beneath a compatible helmet and its filter wears and recharges independently. The head card allows mask removal while keeping the helmet. Original player.var7 types 1, 14 and 19 exclude these masks. Picking up those helmets returns the inner item with its exact condition, and the transfer fails atomically if storage is full. Existing native saves migrate inner item IDs out of the helmet slot with their fractional wear. Local equipment, survival and original-event checks passed. Visual verification in Azahar is pending.

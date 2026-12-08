@@ -13,11 +13,11 @@
 namespace minidayz::items {
 
 // The original inventory has distinct helmet, coat, vest, pants,
-// held melee tool and ranged firearm cards. Feet is a reserved legacy
+// held melee tool and ranged firearm cards. The underlayer reuses the legacy feet
 // index; weapon is now the independent ranged-firearm slot in native saves.
 // Backpacks and satchels remain InventorySystem-owned.
 enum class EquipmentSlot : std::uint8_t {
-    head, outerwear, vest, pants, hands, feet, weapon, count
+    head, outerwear, vest, pants, hands, underlayer, feet=underlayer, weapon, count
 };
 
 inline constexpr std::size_t kEquipmentSlotCount =
@@ -49,6 +49,15 @@ static_assert(sizeof(QuickPistolSnapshot)==4,
 
 bool source_item_protection(std::uint16_t item_id,
                             SourceItemProtection& protection) noexcept;
+
+constexpr bool source_inner_headgear(std::uint16_t id) noexcept {
+    return id >= 133 && id <= 136;
+}
+
+// Player.var7 types 1, 14 and 19 remove the restricted inner layers.
+constexpr bool source_headgear_compatible(std::uint16_t helmet,std::uint16_t inner) noexcept {
+    return !inner || inner==134 || (helmet!=252 && helmet!=253 && helmet!=262 && helmet!=267);
+}
 
 class GroundLootSystem;
 
@@ -116,6 +125,7 @@ public:
                            EquipmentSlot slot) noexcept;
     // Source inner-mask filter charge is independent of ordinary armor wear.
     // The current port represents it in the head card, including zero charge.
+    bool stow_underlayer(InventorySystem& inventory) noexcept;
     int source_mask_filter_charge() const noexcept;
     bool set_source_mask_filter_charge(int hundredths) noexcept;
     bool damage_condition(EquipmentSlot slot, std::uint8_t loss) noexcept;
