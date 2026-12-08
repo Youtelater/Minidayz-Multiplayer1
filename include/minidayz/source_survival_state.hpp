@@ -10,6 +10,15 @@ namespace minidayz::items {
 // Source player variable50 (resistance), variable51 (immune), variable33
 // (temporary regeneration), variable52 (Smoked), and perk_shengbing.
 // Save independently of the historical PlayerState disk layout.
+struct SourceAccessory {
+    std::uint16_t item{};
+    std::uint8_t condition{100},fraction{};
+};
+constexpr int source_accessory_slot(std::uint16_t item) noexcept {
+    if(item==701 || item==137 || item==757)return 0;
+    if(item==700 || (item>=139 && item<=141))return 1;
+    return -1;
+}
 struct SourceSurvivalSnapshot {
     float resistance{100.0f};
     float immune_seconds{};
@@ -19,6 +28,8 @@ struct SourceSurvivalSnapshot {
     std::uint8_t regeneration_active{};
     float wound_seconds{};
     float radiation_medication_seconds{};
+    float isolation_cycle_seconds{};
+    std::array<SourceAccessory,2> accessories{};
 };
 struct SourceResistanceItem { std::uint16_t id; bool secondary; int delta; std::uint64_t event_uid; };
 inline constexpr SourceResistanceItem kSourceResistanceItems[]{
@@ -42,13 +53,19 @@ class SourceSurvivalState {
 public:
     SourceSurvivalSnapshot snapshot() const noexcept {return state_;}
     static bool valid(const SourceSurvivalSnapshot& s) noexcept {
-        if(!std::isfinite(s.resistance)||s.resistance<0||s.resistance>100 ||
+        if(!std::isfinite(s.isolation_cycle_seconds) || s.isolation_cycle_seconds<0 ||
+           s.isolation_cycle_seconds>240 || !std::isfinite(s.resistance)||s.resistance<0||s.resistance>100 ||
            !std::isfinite(s.immune_seconds)||s.immune_seconds<0||s.immune_seconds>60 ||
            !std::isfinite(s.smoked_seconds)||s.smoked_seconds<0||s.smoked_seconds>60 ||
            s.cold_sickness>1||s.regeneration_active>1 ||
            !std::isfinite(s.wound_seconds)||s.wound_seconds<0||s.wound_seconds>60 ||
            !std::isfinite(s.radiation_medication_seconds)||s.radiation_medication_seconds<0||
            s.radiation_medication_seconds>120)return false;
+        for(int i=0;i<2;++i){
+            const auto& a=s.accessories[i];
+            if((a.item && source_accessory_slot(a.item)!=i) || a.condition>100 ||
+               a.fraction>=100 || (!a.condition && a.fraction))return false;
+        }
         bool any=false;
         for(float t:s.regeneration_waits){
             if(!std::isfinite(t)||t<0||t>60)return false;
@@ -75,13 +92,28 @@ public:
         if(!player.state().alive)return;
         // Six is the highest exposure threshold used by this event family.
         if(contamination_seconds_<6)++contamination_seconds_;
-        if(contamination_seconds_>=6 && !protected_from_contamination && !immune())
+        if(contamination_seconds_>=6 && !protected_from_contamination && !isolated() && !immune())
             player.set_infection(1.0f,rules.max_infection);
+    }
+    const SourceAccessory& accessory(unsigned slot) const noexcept {return state_.accessories[slot];}
+    void set_accessory(unsigned slot,SourceAccessory value) noexcept {state_.accessories[slot]=value;}
+    bool nbc_accessories() const noexcept {
+        return accessory(0).item==701 && accessory(1).item==700;
+    }
+    bool start_isolation(bool eligible) noexcept {
+        if(!eligible || state_.isolation_cycle_seconds>0)return false;
+        state_.isolation_cycle_seconds=240.0f;
+        return true;
+    }
+    bool isolated() const noexcept {return state_.isolation_cycle_seconds>120.0f;}
+    void check_isolation_gear(bool eligible) noexcept {
+        if(isolated() && !eligible)state_.isolation_cycle_seconds=120.0f;
     }
     void update(float dt) noexcept {
         if(!std::isfinite(dt)||dt<=0)return;
         if(contaminated())
             contamination_animation_elapsed_=std::fmod(contamination_animation_elapsed_+dt,2.0f);
+        state_.isolation_cycle_seconds=std::max(0.0f,state_.isolation_cycle_seconds-dt);
         state_.immune_seconds=std::max(0.0f,state_.immune_seconds-dt);
         state_.radiation_medication_seconds=std::max(0.0f,state_.radiation_medication_seconds-dt);
         // Construct Every(0.6) records wall/game time since the previous
@@ -135,7 +167,7 @@ public:
     // every 0.6s while perk_wuran>0 and isolation is not active.
     bool consume_contamination_mask_wear(bool functioning_mask,
                                          bool isolation_active=false) noexcept {
-        if(!functioning_mask || isolation_active || !contaminated() || mask_wear_elapsed_<0.6f)
+        if(!functioning_mask || isolated() || isolation_active || !contaminated() || mask_wear_elapsed_<0.6f)
             return false;
         // c2runtime Every drops backlog when the next firing is at least
         // 0.04s overdue; at most one action fires in a frame.
@@ -185,7 +217,7 @@ public:
             if(p.thirst<=0)state_.resistance-=1;
             if(p.infection==1)state_.resistance-=1;
             if(cold_sick())state_.resistance-=1;
-            if(contaminated() && !protected_from_contamination)
+            if(contaminated() && !protected_from_contamination && !isolated())
                 state_.resistance-=2; // Game_events 1908476774148344
             if(state_.resistance<=0)player.apply_damage(1);
             player.apply_source_infection_tick();

@@ -9,6 +9,20 @@ using namespace minidayz::items;
 
 int main() {
     {
+        SourceSurvivalState isolation;
+        assert(!isolation.start_isolation(false));
+        assert(isolation.start_isolation(true));
+        isolation.update(119);
+        assert(isolation.isolated());
+        isolation.update(1);
+        assert(!isolation.isolated() && !isolation.start_isolation(true));
+        isolation.update(120);
+        assert(isolation.start_isolation(true));
+        isolation.check_isolation_gear(false);
+        assert(!isolation.isolated() && isolation.snapshot().isolation_cycle_seconds==120);
+    }
+
+    {
         SourceSurvivalState survival;
         assert(survival.ordinary_needs_drain());
         survival.complete_item(120,false);

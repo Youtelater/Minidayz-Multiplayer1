@@ -1286,6 +1286,8 @@ int main() {
         snapshot.cold_sickness=1;
         snapshot.wound_seconds=23;
         snapshot.radiation_medication_seconds=90;
+        snapshot.isolation_cycle_seconds=212;
+        snapshot.accessories[0]={701,82,44};
         assert(survival.restore(snapshot));
         InventorySystem carried;
         EquipmentSystem worn;
@@ -1301,6 +1303,8 @@ int main() {
         assert(restored.source_survival.regeneration_waits[0]==53);
         assert(restored.source_survival.wound_seconds==23);
         assert(restored.source_survival.radiation_medication_seconds==90);
+        assert(restored.source_survival.isolation_cycle_seconds==212);
+        assert(restored.source_survival.accessories[0].item==701);
         SourceSurvivalState resumed;
         assert(resumed.restore(restored.source_survival));
         resumed.update(53);

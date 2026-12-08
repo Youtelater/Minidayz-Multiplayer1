@@ -383,11 +383,38 @@ public:
         return true;
     }
 
+    bool isolation_gear_ready() const noexcept {
+        using minidayz::items::EquipmentSlot;
+        constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
+        const auto id=equipment_.equipped(EquipmentSlot::vest);
+        const int condition=equipment_.snapshot().conditions[index]*100-equipment_.fraction_snapshot().fractional_loss[index];
+        return source_survival_.nbc_accessories() && (id==409 || (id>=413 && id<=415)) && condition>=5000;
+    }
+    bool change_accessory(unsigned index,int inventory_slot) noexcept {
+        if(item_use_runtime_.busy() || reload_timeline_.busy() || !player_.state().alive)return false;
+        auto bag=inventory_;
+        minidayz::items::SourceAccessory next{};
+        if(inventory_slot>=0){
+            const auto* item=bag.slot(inventory_slot);
+            if(!item || item->count!=1 || minidayz::items::source_accessory_slot(item->item_id)!=static_cast<int>(index))return false;
+            next={item->item_id,item->condition,item->fractional_loss};
+            if(!bag.remove(inventory_slot,1))return false;
+        }
+        const auto old=source_survival_.accessory(index);
+        if(old.item && !bag.add(old.item,1,0,old.condition,old.fraction))return false;
+        inventory_=bag;
+        source_survival_.set_accessory(index,next);
+        source_survival_.check_isolation_gear(isolation_gear_ready());
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        const int accessory=minidayz::items::source_accessory_slot(item_id);
+        if(!secondary && accessory>=0)return change_accessory(accessory,slot);
         if(!secondary && minidayz::items::source_inner_headgear(item_id)){
             if(!player_.state().alive || item_use_runtime_.busy())return false;
             if(!minidayz::items::source_headgear_compatible(equipment_.equipped(
@@ -1278,6 +1305,10 @@ public:
                 const unsigned variable=action==0?17:action==1?18:action==2?19:action==4?20:0;
                 if(variable && equipment_.detach_to_inventory(inventory_,variable,selected_equipment_slot_==8))stage2_audio_.play_equipment_drop();
             }
+            if(selected_inventory_slot_<0 && selected_equipment_slot_==2){
+                if(action==0)(void)source_survival_.start_isolation(isolation_gear_ready());
+                if(action==4 || action==5)(void)change_accessory(action-4,-1);
+            }
             if(action==5 && selected_inventory_slot_<0 && selected_equipment_slot_==0 &&
                !item_use_runtime_.busy() && equipment_.stow_underlayer(inventory_)){
                 selected_equipment_slot_=-1;
@@ -1353,7 +1384,8 @@ public:
                             ? equipment_.quick_pistol()
                             : equipment_.equipped(
                                 displayed_gear_for_card(equipment_target));
-                if(item_id!=0){
+                if(item_id!=0 || (equipment_target==2 &&
+                   (source_survival_.accessory(0).item || source_survival_.accessory(1).item))){
                     drag_equipped_source_slot_=equipment_target;
                     drag_target_equipment_slot_=equipment_target;
                     selected_equipment_slot_=equipment_target;
@@ -1726,6 +1758,7 @@ public:
         // Root PlayerBase variable 4 is +15 only while the original
         // 60-second Edrink timer is active (source UID435941792839578).
         source_energy_drink_.update(dt);
+        source_survival_.check_isolation_gear(isolation_gear_ready());
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
         update_wire_contacts(old_x,old_y,dt);
@@ -3675,6 +3708,11 @@ private:
         }
         if(source_survival_.cold_sick())art(1111,0,848,6,32,32,0.95f);
         // Original GUI_controls instance 2357, object1185 (LP icon).
+        if(source_survival_.isolated()){
+            const auto frame=minidayz::stage1::source_equipment_animation_frame(
+                1186,"gl",240.0f-source_survival_.snapshot().isolation_cycle_seconds);
+            art(1186,frame,386,53,32,32,0.95f);
+        }
         if(source_survival_.radiation_medication_active())art(1185,0,361,31,26,30,0.95f);
         if(source_survival_.contaminated()){
             const auto frame=minidayz::stage1::source_equipment_animation_frame(1132,"wr",
@@ -3734,6 +3772,8 @@ private:
         if(source_survival_.immune())(void)renderer.pin_source_sprite_texture(440,1,0);
         if(source_survival_.smoked_seconds()>0.0f){pin(1021,0);pin(1021,1);}
         if(source_survival_.cold_sick())pin(1111,0);
+        if(source_survival_.isolated())pin(1186,minidayz::stage1::source_equipment_animation_frame(
+            1186,"gl",240.0f-source_survival_.snapshot().isolation_cycle_seconds));
         if(source_survival_.radiation_medication_active())pin(1185,0);
         if(source_survival_.contaminated()){pin(1132,0);pin(1132,1);}
         pin(17,0);pin(17,1);pin(17,2);
@@ -4166,6 +4206,7 @@ private:
                     if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26?"Apply bandage":"Use";
                     if(id==19)label="Blood transfusion";
                     if(id==28)label="Saline transfusion";
+                    if(source_accessory_slot(id)>=0)label="Equip";
                     if(source_inner_headgear(id))label="Equip";
                     if(id==120)label="Use";
                     if(id==49 || id==116)label="Use";
@@ -4189,6 +4230,14 @@ private:
             menu.id=card==5?inventory_.equipped_backpack():
                 card==6?inventory_.equipped_satchel():equipment_.equipped(gear);
             anchor=kEquipment[static_cast<std::size_t>(card)];
+            if(card==2){
+                if(!menu.id)menu.id=source_survival_.accessory(0).item ?
+                    source_survival_.accessory(0).item : source_survival_.accessory(1).item;
+                if(isolation_gear_ready() && source_survival_.snapshot().isolation_cycle_seconds==0)
+                    menu.add(0,"Isolation");
+                if(source_survival_.accessory(0).item)menu.add(4,"Remove gloves");
+                if(source_survival_.accessory(1).item)menu.add(5,"Remove boots");
+            }
             if(card==0 && equipment_.equipped(EquipmentSlot::underlayer))
                 menu.add(5,equipment_.source_mask_filter_charge()>=0 ? "Remove mask" : "Remove liner");
             if(card<2 && equipment_.can_tear_equipped(gear))
