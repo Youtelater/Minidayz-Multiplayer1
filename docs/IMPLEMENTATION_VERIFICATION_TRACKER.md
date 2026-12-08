@@ -1748,3 +1748,7 @@ Independently parsed root data.deobfuscated.js (all 21,348 Game_events event nod
 ### Step 4A/B — cigarette activation
 
 Traced root item_activate event 739632086173443, Check_fire_cigarets 291301015010422, completion 357053444522883 and expiry 485012554906311. The inventory action checks an active fire warmth placement before spending a match or lighter, stages inventory debits together, and starts a saved two-second action. Completion chooses a smoking cue and starts the existing 60-second survival timer. The three smoke particles, HUD sprites and missing-fire log still need native presentation and emulator verification.
+
+### Step 4 — smoking feedback
+
+The native action now shows English string 650 in red when ignition fails. Completion emits three instances of the original breath sprite 579 from the player's completion position. Their speed and fade use source instance 281. Both original status sprites (2934 and 2935) appear on the food and water panels while the saved Smoked timer is active. Source and inventory HUD checks passed locally. 3DS visual acceptance remains open.

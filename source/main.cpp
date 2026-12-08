@@ -344,6 +344,8 @@ public:
         return true;
     }
 
+    static constexpr char kMissingIgnitionMessage[]="I need fire to light it.";
+
     bool use_cigarettes(std::size_t slot) noexcept {
         using namespace minidayz::items;
         using Sound = minidayz::OriginalWorldSound;
@@ -368,7 +370,11 @@ public:
                 const auto* item=next.slot(i);
                 if (item && item->item_id==ignition && next.remove(i,1)) break;
             }
-            if (i==next.capacity()) return false;
+            if (i==next.capacity()) {
+                source_furniture_feedback_=kMissingIgnitionMessage;
+                source_furniture_feedback_seconds_=3.0f;
+                return false;
+            }
             stage2_audio_.play_original_world_sound(ignition==24 ? Sound::matchStrike : Sound::lighter);
         }
         if (!item_use_runtime_.begin_smoking()) return false;
@@ -431,6 +437,26 @@ public:
         return used;
     }
 
+    // Sprite579 has Bullet speed 15 and Fade times 0.2 / 0 / 1.
+    struct SmokeParticle { float dx{},dy{},rotation{}; };
+    std::array<SmokeParticle,3> cigarette_smoke_{};
+    float smoke_x_{},smoke_y_{},smoke_age_{1.2f};
+
+    void start_cigarette_smoke() noexcept {
+        const auto random_unit=[this]{
+            return static_cast<float>(world_.source_random()() >> 8) / 16777216.0f;
+        };
+        constexpr float radians=0.01745329252f;
+        smoke_x_=player_.state().x;
+        smoke_y_=player_.state().y-10.0f;
+        smoke_age_=0.0f;
+        for(auto& particle:cigarette_smoke_){
+            const float heading=(40.0f*random_unit()-20.0f)*radians;
+            particle={15.0f*std::cos(heading),15.0f*std::sin(heading),
+                      360.0f*radians*random_unit()};
+        }
+    }
+
     static bool complete_source_consumption(void* context,std::uint16_t id,
                                               bool secondary) noexcept {
         auto* scene=static_cast<WorldPreviewScene*>(context);
@@ -441,6 +467,7 @@ public:
             using Sound=minidayz::OriginalWorldSound;
             scene->stage2_audio_.play_original_world_sound(
                 scene->world_.source_random()()<0x80000000u ? Sound::smoking1 : Sound::smoking2);
+            scene->start_cigarette_smoke();
             return true;
         }
         if(minidayz::items::ItemUseRuntime::charcoal_action(id)){
@@ -1785,6 +1812,7 @@ public:
             else reload_timeline_.update(dt,
                 [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
         }
+        smoke_age_=std::min(1.2f,smoke_age_+std::max(0.0f,dt));
         const auto pending_medical=item_use_runtime_.snapshot().pending_medical_item_id;
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
@@ -3114,6 +3142,7 @@ public:
 
         };
         renderer.set_source_texture_reservation(true);
+        if(smoke_age_<1.2f)(void)renderer.pin_source_sprite_texture(579,0,0);
         draw_player(true);
         draw_npcs();
         renderer.set_source_texture_reservation(false);
@@ -3420,6 +3449,15 @@ public:
         draw_npcs();
         draw_world_through(31);
         if(p.alive)draw_player(false);
+        draw_world_through(37);
+        if(smoke_age_<1.2f){
+            const float opacity=smoke_age_<0.2f ? smoke_age_/0.2f : 1.2f-smoke_age_;
+            for(const auto& particle:cigarette_smoke_)
+                (void)renderer.draw_source_sprite(579,0,0,
+                    smoke_x_+particle.dx*smoke_age_,smoke_y_+particle.dy*smoke_age_,
+                    1.0f,1.0f,minidayz::world_source::source_world_layer_depth(37,0,1),
+                    particle.rotation,opacity);
+        }
         draw_world_through(41);
         if(world_ready_){
             // Root event 622329722190205 also emits the original
@@ -3605,6 +3643,12 @@ private:
         if(p.infection>0.0f || source_survival_.immune())
             (void)renderer.draw_source_sprite_fitted(440,source_survival_.immune()?1:0,0,
                 x(347),y(15),13,15,0.95f);
+        if(source_survival_.smoked_seconds()>0.0f){
+            const auto frame=minidayz::stage1::source_object_animation_frame(
+                1021,0,60.0f-source_survival_.smoked_seconds());
+            art(1021,frame,454,5,40,40,0.95f);
+            art(1021,frame,601,6,40,40,0.95f);
+        }
         if(source_survival_.cold_sick())art(1111,0,848,6,32,32,0.95f);
         // Original GUI_controls instance 2357, object1185 (LP icon).
         if(source_survival_.radiation_medication_active())art(1185,0,361,31,26,30,0.95f);
@@ -3639,7 +3683,10 @@ private:
             std::snprintf(treatment,sizeof(treatment),"%.1fs",
                 static_cast<double>(item_use_runtime_.remaining()));
             renderer.draw_text(treatment,8.0f,29.0f,0.22f);
-        } else if(near_bunker_entrance()) renderer.draw_text("A: ENTER BUNKER",8,29,0.22f);
+        } else if(source_furniture_feedback_seconds_>0.0f &&
+                  source_furniture_feedback_==kMissingIgnitionMessage)
+            renderer.draw_text(kMissingIgnitionMessage,8,29,0.22f,C2D_Color32(255,0,0,255));
+        else if(near_bunker_entrance()) renderer.draw_text("A: ENTER BUNKER",8,29,0.22f);
         else if(near_bridge_platform()) renderer.draw_text("A: ENTER BRIDGE",8,29,0.22f);
         else if(source_furniture_feedback_seconds_>0.0f && source_furniture_feedback_)
             renderer.draw_text(source_furniture_feedback_,8,29,0.22f);
@@ -3660,6 +3707,7 @@ private:
         if(player_.state().bleeding>0.0f)pin(15,0);
         if(player_.state().infection>0.0f)pin(440,0);
         if(source_survival_.immune())(void)renderer.pin_source_sprite_texture(440,1,0);
+        if(source_survival_.smoked_seconds()>0.0f){pin(1021,0);pin(1021,1);}
         if(source_survival_.cold_sick())pin(1111,0);
         if(source_survival_.radiation_medication_active())pin(1185,0);
         if(source_survival_.contaminated()){pin(1132,0);pin(1132,1);}
@@ -5538,6 +5586,7 @@ private:
         source_dead_animation_elapsed_=0.0f;
         source_energy_drink_.clear();
         source_survival_.clear();
+        smoke_age_=1.2f;
         perks_.clear();
         source_temperature_initialized_ = false;
         source_weather_exposure_ = 0.0f;

@@ -61,6 +61,7 @@ public:
         state_=s;clear_contamination();mask_wear_elapsed_=0;return true;
     }
     void clear() noexcept {state_={};clear_contamination();mask_wear_elapsed_=0;}
+    float smoked_seconds() const noexcept {return state_.smoked_seconds;}
     bool contaminated() const noexcept {return contamination_seconds_>0;}
     float contamination_animation_elapsed() const noexcept {return contamination_animation_elapsed_;}
     void clear_contamination() noexcept {

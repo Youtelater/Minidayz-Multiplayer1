@@ -162,3 +162,12 @@ assert any(a[:2]==[-1,54] and a[5]==[[0,[0,2]]] for a in actions)
 assert any(a[:3]==[181,106,"Timer"] and a[5]==[[0,[0,60]],[3,0],[1,[2,"Smoked"]]] for a in actions)
 assert event(485012554906311)[6][-1][5]==[[10,52],[3,0]]
 print("PASS original cigarette ignition order, delay and status expiry")
+
+missing_fire=event(469815765152973)[6][0]
+assert missing_fire[5][0]==[1,[2,"client_log"]]
+assert missing_fire[5][1][1][-1][-1]==[[0,650]]
+assert '<id>650</id>\n\t<name>I need fire to light it.</name>' in (ROOT/'l_eng_new.xml').read_text()
+assert 'kMissingIgnitionMessage[]="I need fire to light it."' in native
+assert any(a[:2]==[1021,75] and a[5]==[[3,1]] for a in actions)
+assert event(485012554906311)[6][0][5]==[[3,0]]
+assert 'art(1021,frame,454,5,40,40' in native and 'art(1021,frame,601,6,40,40' in native
