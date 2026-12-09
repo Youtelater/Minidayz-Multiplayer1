@@ -36,7 +36,32 @@ inline float source_weather_cold_for_phase(
 // directly. Rain branches (UIDs 110661674372728, 551577037849239,
 // 927448526676784, 629017975270922) assign Rain_cold / 2 or Rain_cold.
 // This function deliberately does NOT decide when those guards are true.
-enum class SourceRainColdBranch : std::uint8_t { full, half };
+// Root Update_Stats 8838836092073945: Rain == 1 and PlayerBase193 does not
+// overlap wall346. Both the snowborn branch and its Else require player
+// variable17 > 0 (comparison 8/4 = ">", confirmed by the original tree-hit
+// condition [[10,0],[8,4],[7,[0,0]]]). var17 is written by 23 source events,
+// one per coat object, so it is a per-coat category, not a boolean. With no
+// category the source writes no rain temperature at all.
+enum class SourceRainColdBranch : std::uint8_t { none = 0, full, half };
+
+// Coat object ids that receive a var17 category in the root source.
+constexpr bool source_rain_cold_coat_object(std::uint16_t object) noexcept {
+    switch (object) {
+    case 48: case 49: case 63: case 66: case 67: case 77: case 78:
+    case 84: case 91: case 100: case 121: case 147:
+    case 458: case 459: case 460: case 461: case 1362: case 1373:
+        return true;
+    default: return false;
+    }
+}
+
+// Source order: the coat category is required before either rain write.
+constexpr SourceRainColdBranch source_rain_cold_branch(
+    bool has_coat_category, bool snowborn_positive) noexcept {
+    if (!has_coat_category) return SourceRainColdBranch::none;
+    return snowborn_positive ? SourceRainColdBranch::half
+                             : SourceRainColdBranch::full;
+}
 
 inline bool source_weather_temperature(
     minidayz::SurvivalDifficulty difficulty, SourceColdPhase phase,
@@ -52,6 +77,8 @@ inline bool source_weather_temperature(
         temperature = source.night;
         return true;
     case SourceColdPhase::rain:
+        // No coat category: the source writes no rain temperature.
+        if (rain_branch == SourceRainColdBranch::none) return false;
         temperature = rain_branch == SourceRainColdBranch::half
             ? source.rain / 2.0f : source.rain;
         return true;

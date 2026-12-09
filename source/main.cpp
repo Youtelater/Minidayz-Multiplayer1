@@ -1761,26 +1761,37 @@ public:
         }
         const float shelter_bonus=minidayz::items::source_shelter_temperature_bonus(
             shelter_warmth,perks_.level(minidayz::items::SourcePerk::sweethome));
+        const auto cold_phase=minidayz::items::source_live_cold_phase(
+            day_night_.day_mode(),rain_timer_.active(),indoors);
+        // Root 8838836092073945: the rain write needs a coat category
+        // (player var17 > 0), written per coat object by the source.
+        const bool rain_coat_category=minidayz::items::source_rain_cold_coat_object(
+            minidayz::items::source_construct_object(
+                equipment_.equipped(minidayz::items::EquipmentSlot::outerwear)));
+        const auto rain_branch=minidayz::items::source_rain_cold_branch(
+            rain_coat_category,snowborn_level>0);
         if (!source_temperature_initialized_ ||
             current_source_warmth != last_source_warmth_ ||
             accessory_warmth != last_source_accessory_warmth_ ||
             snowborn_level != last_source_snowborn_level_ ||
             indoors != last_source_weather_indoors_ ||
             shelter_bonus != last_source_shelter_bonus_ ||
+            rain_coat_category != last_source_rain_coat_ ||
             day_night_.day_mode() != last_source_day_mode_) {
+            const bool no_source_rain_write=
+                cold_phase==minidayz::items::SourceColdPhase::rain &&
+                rain_branch==minidayz::items::SourceRainColdBranch::none;
             float source_temperature = 0.0f;
-            if (minidayz::items::source_weather_temperature_with_snowborn(
-                    selected_difficulty_,
-                    minidayz::items::source_live_cold_phase(
-                        day_night_.day_mode(),rain_timer_.active(),indoors),
-                    current_source_warmth,
-                    minidayz::items::SourceRainColdBranch::full,
-                    snowborn_level, source_temperature))
+            if (!no_source_rain_write &&
+                minidayz::items::source_weather_temperature_with_snowborn(
+                    selected_difficulty_,cold_phase,current_source_warmth,
+                    rain_branch,snowborn_level, source_temperature))
                 source_weather_exposure_ = source_temperature + accessory_warmth + shelter_bonus;
             last_source_warmth_ = current_source_warmth;
             last_source_accessory_warmth_ = accessory_warmth;
             last_source_snowborn_level_ = snowborn_level;
             last_source_weather_indoors_=indoors;
+            last_source_rain_coat_=rain_coat_category;
             last_source_shelter_bonus_=shelter_bonus;
             last_source_day_mode_ = day_night_.day_mode();
             source_temperature_initialized_ = true;
@@ -6254,6 +6265,7 @@ private:
     bool last_source_day_mode_{true};
     bool last_source_weather_indoors_{};
     float last_source_shelter_bonus_{};
+    bool last_source_rain_coat_{};
     int selected_inventory_slot_{-1};
     int drag_source_slot_{-1};
     int drag_equipped_source_slot_{-1};

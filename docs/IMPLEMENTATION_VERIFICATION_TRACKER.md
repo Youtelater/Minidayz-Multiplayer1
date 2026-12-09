@@ -1814,3 +1814,12 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - `source_liner_transport_tests` extended (no second copy, exact 5000 boundary on a fresh suit). `save_game_roundtrip_tests` now round-trips a 7300 liner, reloads it into a fresh `EquipmentSystem`, and checks that an unknown liner writes no section and loads as `-1`.
 - Local results: `source_liner_transport_tests`, `equipment_system_tests`, `save_game_roundtrip_tests` all PASS.
 - OPEN: the exact parent trigger of the source event (object 495 / object 1104) is not decoded, so native entry is the 415 use action. OPEN: `source/main.cpp` still cannot be compiled here (needs Citro2D). CI and emulator verification pending.
+
+### December 9 — original rain cold coat category (Step 4A)
+
+- Decoded root Update_Stats `8838836092073945`: raining and outside wall346. Both the snowborn event `584591224502968` and its Else `705346726163283` require player variable17 > 0 (comparison `[8,4]` = ">", confirmed by the original tree-hit condition). `var17` is written by 23 source events, one per coat object, with values 0, 2, 4, 5 and 7–21, so it is a per-coat category, not a boolean. Four further events reset it to 0 on drop or removal.
+- Rain writes: snowborn > 0 gives `Rain_cold / 2` (`110661674372728`), otherwise `Rain_cold` (`927448526676784`). With no coat category the source writes no rain temperature at all.
+- Added `source_rain_cold_coat_object` (18 coat objects) and `source_rain_cold_branch`, plus a `none` state in `SourceRainColdBranch`. `source_weather_temperature` now returns false for rain + none, so a caller cannot apply a guess.
+- Live temperature in `main.cpp` computes the coat category from the equipped outerwear's construct object, caches it, and skips the rain write when the category is absent.
+- New `tests/source_rain_coat_tests.cpp` passes locally, as does `weather_cold_phase_tests`. Wired into both workflows.
+- OPEN: the nested `234310739316688` / `586957702978422` branch (player var16 == 353 and var6 > 0) is decoded but not modelled. OPEN: `main.cpp` still cannot compile locally (Citro2D). CI and emulator pending.
