@@ -9,6 +9,39 @@ using namespace minidayz::items;
 
 int main() {
     {
+        // Root map_fs exposure: protection and LP suppress effects, not
+        // the counter. The original >=11 branch sets bleeding (var22).
+        SourceSurvivalState radiation;
+        PlayerState initial{};
+        initial.health=100;initial.hunger=50;initial.thirst=50;initial.temperature=50;
+        PlayerSystem actor(initial);
+        const auto rules=source_survival_rules(SurvivalDifficulty::regular);
+        SourcePerkSystem plain;
+        auto low=[](){return std::uint32_t{0};};
+        auto snap=radiation.snapshot();snap.resistance=50;
+        assert(radiation.restore(snap));
+        for(int i=0;i<10;++i)radiation.bunker_radiation_tick(actor,rules,true,false);
+        assert(radiation.bunker_radiation_seconds()==10 && actor.state().bleeding==0);
+        radiation.bunker_radiation_tick(actor,rules,true,true);
+        assert(radiation.bunker_radiation_seconds()==11 && actor.state().bleeding==0);
+        radiation.complete_item(708,false);
+        radiation.bunker_radiation_tick(actor,rules,true,false);
+        assert(actor.state().bleeding==0);
+        radiation.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(radiation.resistance()==51);
+        radiation.update(120);
+        radiation.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low,false,false,true);
+        assert(radiation.resistance()==52);
+        radiation.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(radiation.resistance()==50);
+        radiation.bunker_radiation_tick(actor,rules,true,false);
+        assert(actor.state().bleeding==1 && actor.state().infection==0);
+        radiation.bunker_radiation_tick(actor,rules,false,false);
+        assert(!radiation.bunker_irradiated());
+        radiation.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
+        assert(radiation.resistance()==51);
+    }
+    {
         SourceSurvivalState isolation;
         assert(!isolation.start_isolation(false));
         assert(isolation.start_isolation(true));
