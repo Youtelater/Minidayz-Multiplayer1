@@ -157,8 +157,9 @@ public:
             minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object);
         if (restored && !inventory_.restore_with_satchel(restored->inventory, restored->satchel))
             inventory_.clear();
-        if (restored && (!equipment_.restore_with_fraction(
-                restored->equipment, restored->equipment_fraction) ||
+        if (restored && (!equipment_.restore_with_liner(
+                restored->equipment, restored->equipment_fraction,
+                restored->equipment_liner) ||
                 !equipment_.restore_quick_pistol(restored->quick_pistol) ||
                 !equipment_.restore_loaded_ammo(restored->loaded_ammo) ||
                 !equipment_.restore_weapon_state(restored->equipped_weapon_state[0],false) ||
@@ -253,8 +254,9 @@ public:
             minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object);
         if(!inventory_.restore_with_satchel(
                 restored->inventory,restored->satchel))return false;
-        if(!equipment_.restore_with_fraction(
-                restored->equipment,restored->equipment_fraction) ||
+        if(!equipment_.restore_with_liner(
+                restored->equipment,restored->equipment_fraction,
+                restored->equipment_liner) ||
            !equipment_.restore_quick_pistol(restored->quick_pistol) ||
            !equipment_.restore_loaded_ammo(restored->loaded_ammo) ||
                 !equipment_.restore_weapon_state(restored->equipped_weapon_state[0],false) ||
@@ -433,6 +435,18 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        // Root 232516318587852 / 756145068997474 / 137428321251603: a CBRN
+        // Suit 415 supplies the reinforced suit's independent liner var20
+        // from its own var6. The decoded event contains no removal of
+        // object 1115, so the suit is not consumed here. Source guard:
+        // the suit must still be fresh (var5 == -1, native liner unknown).
+        if(!secondary && item_id==415 &&
+           equipment_.source_vest_liner_hundredths()<0 &&
+           equipment_.set_source_vest_liner_hundredths(
+               item->condition*100-item->fractional_loss)){
+            source_survival_.check_isolation_gear(isolation_gear_ready());
+            return true;
+        }
         if(item_id==70 && !secondary){
             if(!world_ready_ || source_bed_build_.active || bridge_crossing_.active() ||
                item_use_runtime_.busy() || !player_.state().alive)return false;

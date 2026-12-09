@@ -1806,3 +1806,11 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - `main.cpp` `isolation_gear_ready()` now passes the real liner to `source_chemical_protection`, so a reinforced suit at liner >= 50 can isolate. Unknown liner still gives no protection.
 - New native test `tests/source_liner_transport_tests.cpp` (transport, equip/unequip, 4999/5000 boundary, unknown liner, ordinary 415, restore validation) passes locally, as do `equipment_system_tests`, `inventory_system_tests`, `crafting_system_tests`, `ground_loot_tests`, `save_game_roundtrip_tests` and `world_system_tests`. Wired into both workflows.
 - OPEN: the equipped liner is not in the save file yet, so a load resets it to unknown. OPEN: the CBRN Suit 415 copy action itself is not dispatched, so the liner never becomes non-zero in play. CI and emulator unverified.
+
+### December 9 — CBRN Suit 415 liner action and liner persistence (Step 4A)
+
+- Wired the original CBRN Suit 415 copy: using item 415 while a reinforced suit 410/411/412 is equipped with an unknown liner writes that suit's `var20` from the 415 item's own condition (`condition*100 - fractional_loss`). The source guard `var5 == -1` is enforced: a suit whose liner is known takes no second copy. The decoded event contains no removal of object 1115, so nothing is consumed; do not add a consumption action without new source evidence.
+- `EquipmentLinerSnapshot` is appended at the end of `BasicSavedGame` so every earlier field offset and the fixed body stay compatible. New optional trailing section `kLinerPrefix = 0x4e` writes 2 bytes only when a liner is known. `write_saved_game_to_paths` copies `equipment.liner_snapshot()`; both load paths now call `restore_with_liner`.
+- `source_liner_transport_tests` extended (no second copy, exact 5000 boundary on a fresh suit). `save_game_roundtrip_tests` now round-trips a 7300 liner, reloads it into a fresh `EquipmentSystem`, and checks that an unknown liner writes no section and loads as `-1`.
+- Local results: `source_liner_transport_tests`, `equipment_system_tests`, `save_game_roundtrip_tests` all PASS.
+- OPEN: the exact parent trigger of the source event (object 495 / object 1104) is not decoded, so native entry is the 415 use action. OPEN: `source/main.cpp` still cannot be compiled here (needs Citro2D). CI and emulator verification pending.

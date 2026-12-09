@@ -67,14 +67,21 @@ void test_liner_threshold() {
         gear.source_vest_liner_hundredths(), true);
     assert(!under.isolation && !under.radiation);
 
-    assert(gear.set_source_vest_liner_hundredths(5000));
-    const auto exact = source_chemical_protection(
-        gear.equipped(EquipmentSlot::vest), 10000,
-        gear.source_vest_liner_hundredths(), true);
-    assert(exact.isolation && exact.radiation);
-
     // 100% armor does not stand in for the liner.
     assert(!source_chemical_protection(kKevlarCbrn, 10000, -1, true).isolation);
+    // An initialized suit takes no second copy (source guard var5 == -1).
+    assert(!gear.set_source_vest_liner_hundredths(5000));
+
+    InventorySystem exact_bag;
+    exact_bag.set_capacity(15);
+    EquipmentSystem exact_gear;
+    assert(exact_bag.add(kKevlarCbrn, 1, 0, 100, 0, {},
+        ChemicalLiner{5000}));
+    assert(exact_gear.equip_from_inventory(exact_bag, 0, EquipmentSlot::vest));
+    const auto exact = source_chemical_protection(
+        exact_gear.equipped(EquipmentSlot::vest), 10000,
+        exact_gear.source_vest_liner_hundredths(), true);
+    assert(exact.isolation && exact.radiation);
 }
 
 void test_unknown_and_ordinary() {
@@ -89,6 +96,9 @@ void test_unknown_and_ordinary() {
     assert(gear.source_vest_liner_hundredths() == -1);
     assert(!source_chemical_protection(kKevlarCbrn, 10000, -1, true).isolation);
     assert(gear.set_source_vest_liner_hundredths(5000));
+    assert(gear.source_vest_liner_hundredths() == 5000);
+    // Source guard var5 == -1: a filled suit takes no second copy.
+    assert(!gear.set_source_vest_liner_hundredths(6000));
     assert(gear.source_vest_liner_hundredths() == 5000);
     assert(!gear.set_source_vest_liner_hundredths(10001));
     assert(!gear.set_source_vest_liner_hundredths(-1));

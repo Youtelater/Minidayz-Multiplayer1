@@ -224,6 +224,8 @@ bool EquipmentSystem::restore_with_liner(
 bool EquipmentSystem::set_source_vest_liner_hundredths(int hundredths) noexcept {
     constexpr auto vest = static_cast<std::size_t>(EquipmentSlot::vest);
     if (!source_reinforced_chemical_suit(state_.item_ids[vest])) return false;
+    // Source guard var5 == -1: the copy fills a fresh suit only.
+    if (vest_liner_ >= 0) return false;
     if (hundredths < 0 || hundredths > 10000) return false;
     vest_liner_ = static_cast<std::int16_t>(hundredths);
     return true;

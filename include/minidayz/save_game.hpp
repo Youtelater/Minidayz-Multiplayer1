@@ -70,6 +70,10 @@ struct BasicSavedGame {
     alignas(4) minidayz::items::LoadedAmmoSnapshot loaded_ammo{};
     std::array<items::WeaponItemState,2> equipped_weapon_state{};
     items::SourceSurvivalSnapshot source_survival{};
+    // Root fanghuafu_check var20: the reinforced vest liner is its own
+    // durability value. Appended last so every earlier field offset and the
+    // fixed serialized body stay byte-compatible.
+    minidayz::items::EquipmentLinerSnapshot equipment_liner{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -87,6 +91,7 @@ struct BasicSavedGame {
         perks=b.perks;
         satchel=b.satchel;
         equipment_fraction=b.equipment_fraction;
+        equipment_liner=b.equipment_liner;
         stashes=b.stashes;
         source_time=b.source_time;
         source_rain=b.source_rain;

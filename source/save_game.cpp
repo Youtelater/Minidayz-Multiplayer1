@@ -384,6 +384,8 @@ constexpr int kWoundTimerPrefix=0x44;
 static_assert(sizeof(items::SourceAccessory)==4);
 constexpr int kIsolationPrefix=0x49;
 constexpr int kRadiationMedicationPrefix=0x4c;
+// Root fanghuafu_check var20: independent reinforced vest liner.
+constexpr int kLinerPrefix=0x4e;
 bool read_survival_state(std::FILE* f,items::SourceSurvivalSnapshot& s) noexcept {
     if(std::fread(&s.resistance,sizeof(float),1,f)!=1 ||
        std::fread(&s.immune_seconds,sizeof(float),1,f)!=1 ||
@@ -848,6 +850,12 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             items::SourceSurvivalState::valid(candidate.source_survival);
         if(body_ok)next=std::fgetc(file);
     }
+    if(body_ok && candidate.version>=22 && next==kLinerPrefix){
+        body_ok=std::fread(&candidate.equipment_liner,sizeof(candidate.equipment_liner),1,file)==1 &&
+            candidate.equipment_liner.vest_hundredths>=-1 &&
+            candidate.equipment_liner.vest_hundredths<=10000;
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -995,6 +1003,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.satchel = inventory.satchel_snapshot();
     save.equipment = equipment.snapshot();
     save.equipment_fraction = equipment.fraction_snapshot();
+    save.equipment_liner = equipment.liner_snapshot();
     save.quick_pistol = equipment.quick_pistol_snapshot();
     save.loaded_ammo=equipment.loaded_ammo_snapshot();
     save.equipped_weapon_state={equipment.weapon_state(false),equipment.weapon_state(true)};
@@ -1099,6 +1108,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                               (std::fputc(kIsolationPrefix,file)!=EOF &&
                                std::fwrite(&save.source_survival.isolation_cycle_seconds,sizeof(float),1,file)==1 &&
                                std::fwrite(save.source_survival.accessories.data(),sizeof(items::SourceAccessory),2,file)==2)))) &&
+                         (save.equipment_liner.vest_hundredths<0 ||
+                            (std::fputc(kLinerPrefix,file)!=EOF &&
+                             std::fwrite(&save.equipment_liner,sizeof(save.equipment_liner),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

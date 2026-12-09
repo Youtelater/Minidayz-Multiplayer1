@@ -1322,6 +1322,33 @@ int main() {
         assert(restored.source_survival.wound_seconds==0);
         assert(restored.source_survival.radiation_medication_seconds==0);
     }
+
+    // Root fanghuafu_check var20: the reinforced vest liner is its own
+    // optional save section and never mixes with the armor condition.
+    {
+        InventorySystem bag;
+        EquipmentSystem worn_liner;
+        assert(bag.add(410,1,0,64,0,{},
+            minidayz::items::ChemicalLiner{7300}));
+        assert(worn_liner.equip_from_inventory(bag,0,
+            minidayz::items::EquipmentSlot::vest));
+        assert(worn_liner.source_vest_liner_hundredths()==7300);
+        assert(write_saved_game_to_paths(12345,player,bag,worn_liner,
+            ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.equipment_liner.vest_hundredths==7300);
+        EquipmentSystem reloaded;
+        assert(reloaded.restore_with_liner(restored.equipment,
+            restored.equipment_fraction,restored.equipment_liner));
+        assert(reloaded.source_vest_liner_hundredths()==7300);
+        assert(reloaded.equipped(minidayz::items::EquipmentSlot::vest)==410);
+        // An unknown liner writes no section and loads back as unknown.
+        EquipmentSystem plain;
+        assert(write_saved_game_to_paths(12345,player,bag,plain,
+            ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.equipment_liner.vest_hundredths==-1);
+    }
     std::remove(kFile);
     std::remove(kTemp);
     return 0;
