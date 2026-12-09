@@ -117,3 +117,19 @@ for frame_index in (0,2):
     assert frame[4:6]==[150,94] and frame[7:9]==[0.5,0.5]
 assert "generate_source_bunker_entrances()" in src
 print("PASS original surface bunker entrance guards, selection, offsets and frames")
+
+# Terminal t1113 is a Map/TD sprite, not a generic bunker passage.
+terminal_spawn=next(e for e in walk([root]) if e[4]==737222181568007)
+assert terminal_spawn[5][0][9]==[[11,"CurrentLevel"],[8,5],[7,[0,4]]]
+assert any(a[:2]==[1113,47] and a[5]==[
+    [0,[4,[20,621,65,False,None],[0,50]]],
+    [0,[19,95,[[0,1000],[0,16500]]]]] for a in terminal_spawn[6])
+for uid,frame,delta in ((912026894127838,0,4),(368947078411327,1,5)):
+    e=next(e for e in nodes if e[4]==uid)
+    assert e[5][0][9]==[[8,0],[0,[0,frame]]]
+    assert any(a[:2]==[1113,87] and a[5]==[[10,1],[7,[0,5]]] for a in e[6])
+    assert any(a[:2]==[-1,41] and a[5]==[[11,"map_fs"],[7,[0,1-frame]]] for a in e[6])
+    assert any(a[:2]==[1113,47] and a[5][0]==[0,[delta,[20,1113,65,False,None],[0,610]]] for a in e[6])
+    assert any(a[:2]==[193,47] and a[5][0]==[0,[delta,[20,1113,65,False,None],[0,50]]] for a in e[6])
+    assert [a[5] for a in e[6] if a[:2]==[-1,54]]==[[[0,[0,2]]],[[0,[0,1]]]]
+print("PASS root terminal placement, fuel, waits and map_fs transitions")

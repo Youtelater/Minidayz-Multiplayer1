@@ -1,3 +1,4 @@
+#include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/source_survival_state.hpp"
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/source_bleeding_decals.hpp"
@@ -8,6 +9,32 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    {
+        assert(source_chemical_protection(409,5000,-1,true).radiation);
+        assert(!source_chemical_protection(409,4999,10000,true).isolation);
+        assert(source_chemical_protection(413,5000,-1,true).isolation);
+        assert(!source_chemical_protection(413,5000,-1,true).radiation);
+        assert(source_chemical_protection(410,100,5000,true).radiation);
+        assert(!source_chemical_protection(412,10000,4999,true).isolation);
+        assert(!source_chemical_protection(411,10000,-1,true).isolation);
+        assert(source_chemical_protection(415,5000,-1,false).rain);
+        assert(!source_chemical_protection(415,5000,-1,false).radiation);
+        SourceRadiationTerminal terminal;
+        assert(!terminal.begin(6));
+        terminal.reset(10);
+        assert(!terminal.begin(5) && terminal.begin(6));
+        assert(!terminal.begin(6) && !terminal.complete_stop_wait());
+        assert(!terminal.active() && terminal.frame()==0 && terminal.fuel()==10);
+        assert(terminal.complete_start_wait());
+        assert(terminal.active() && terminal.frame()==1 && terminal.fuel()==5);
+        assert(terminal.terminal_delta_x()==610 && terminal.player_delta_x()==50);
+        assert(!terminal.begin(6) && !terminal.complete_start_wait());
+        assert(terminal.complete_stop_wait() && terminal.begin(6));
+        assert(terminal.complete_start_wait() && !terminal.active());
+        assert(terminal.fuel()==0 && terminal.frame()==0);
+        assert(terminal.terminal_delta_x()==-610 && terminal.player_delta_x()==-50);
+        assert(terminal.complete_stop_wait() && !terminal.begin(6));
+    }
     {
         // Root map_fs exposure: protection and LP suppress effects, not
         // the counter. The original >=11 branch sets bleeding (var22).

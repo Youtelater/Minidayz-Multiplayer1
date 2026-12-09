@@ -1,3 +1,4 @@
+#include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/engine.hpp"
 #ifdef MINIDAYZ_ITEM_TEST
 #include "item_test_console.hpp"
@@ -403,7 +404,9 @@ public:
         constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
         const auto id=equipment_.equipped(EquipmentSlot::vest);
         const int condition=equipment_.snapshot().conditions[index]*100-equipment_.fraction_snapshot().fractional_loss[index];
-        return source_survival_.nbc_accessories() && (id==409 || (id>=413 && id<=415)) && condition>=5000;
+        // Unknown reinforced liner condition is not armor condition.
+        return minidayz::items::source_chemical_protection(id,condition,-1,
+            source_survival_.nbc_accessories()).isolation;
     }
     bool change_accessory(unsigned index,int inventory_slot) noexcept {
         if(item_use_runtime_.busy() || reload_timeline_.busy() || !player_.state().alive)return false;
