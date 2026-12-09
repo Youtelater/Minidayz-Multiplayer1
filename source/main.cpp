@@ -391,7 +391,14 @@ public:
         const auto icon=minidayz::items::ui::original_gui_icon(id);
         return icon.object==12 && ((icon.frame>=10 && icon.frame<=13) || icon.frame==16);
     }
+    // Compile-time regression against the exact original t12 submenu domain.
+    // Keep these checks in the live translation unit (the class is private).
     bool isolation_gear_ready() const noexcept {
+        static_assert(isolation_menu_available(409) && isolation_menu_available(410) &&
+                      isolation_menu_available(411) && isolation_menu_available(412) &&
+                      isolation_menu_available(415));
+        static_assert(!isolation_menu_available(408) && !isolation_menu_available(413) &&
+                      !isolation_menu_available(414) && !isolation_menu_available(0));
         using minidayz::items::EquipmentSlot;
         constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
         const auto id=equipment_.equipped(EquipmentSlot::vest);
