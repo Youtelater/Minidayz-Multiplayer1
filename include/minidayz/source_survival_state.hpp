@@ -75,9 +75,9 @@ public:
     }
     bool restore(const SourceSurvivalSnapshot& s) noexcept {
         if(!valid(s))return false;
-        state_=s;clear_contamination();mask_wear_elapsed_=0;return true;
+        state_=s;clear_contamination();clear_bunker_radiation();mask_wear_elapsed_=0;return true;
     }
-    void clear() noexcept {state_={};clear_contamination();mask_wear_elapsed_=0;}
+    void clear() noexcept {state_={};clear_contamination();clear_bunker_radiation();mask_wear_elapsed_=0;}
     float smoked_seconds() const noexcept {return state_.smoked_seconds;}
     bool contaminated() const noexcept {return contamination_seconds_>0;}
     float contamination_animation_elapsed() const noexcept {return contamination_animation_elapsed_;}
@@ -94,6 +94,22 @@ public:
         if(contamination_seconds_<6)++contamination_seconds_;
         if(contamination_seconds_>=6 && !protected_from_contamination && !isolated() && !immune())
             player.set_infection(1.0f,rules.max_infection);
+    }
+    // Root 6134271940340673 resets perk_fushe outside map_fs; the
+    // separate Every(1) event 9150695052054836 increments it even when
+    // protective equipment or LP medication is active. UID3972034425184914
+    // sets player variable22 (bleeding), not the ordinary infection flag.
+    void clear_bunker_radiation() noexcept {bunker_radiation_seconds_=0;}
+    bool bunker_irradiated() const noexcept {return bunker_radiation_seconds_>0;}
+    unsigned bunker_radiation_seconds() const noexcept {return bunker_radiation_seconds_;}
+    void bunker_radiation_tick(PlayerSystem& player,const PlayerRules& rules,
+                               bool map_fs,bool radiation_protected) noexcept {
+        if(!map_fs){clear_bunker_radiation();return;}
+        if(!player.state().alive)return;
+        // 11 is the final threshold used by the source hazard rules.
+        if(bunker_radiation_seconds_<11)++bunker_radiation_seconds_;
+        if(bunker_radiation_seconds_>=11 && !radiation_protected && !radiation_medication_active())
+            player.set_bleeding(1.0f,rules.max_bleeding);
     }
     const SourceAccessory& accessory(unsigned slot) const noexcept {return state_.accessories[slot];}
     void set_accessory(unsigned slot,SourceAccessory value) noexcept {state_.accessories[slot]=value;}
@@ -196,7 +212,7 @@ public:
     void five_second_tick(PlayerSystem& player,const PlayerRules& rules,
         SurvivalDifficulty difficulty,const SourcePerkSystem& perks,
         Random& random,bool sleeping=false,
-        bool protected_from_contamination=false) noexcept {
+        bool protected_from_contamination=false, bool radiation_protected=false) noexcept {
         if(!player.state().alive)return;
         const auto& p=player.state();
         apply_source_regeneration_event(player,regeneration_conditions(p,sleeping),
@@ -219,6 +235,10 @@ public:
             if(cold_sick())state_.resistance-=1;
             if(contaminated() && !protected_from_contamination && !isolated())
                 state_.resistance-=2; // Game_events 1908476774148344
+            // Source 2397020030647152: radiation is independent of ordinary
+            // contamination, mask filtration, immunity and isolation timers.
+            if(bunker_irradiated() && !radiation_protected && !radiation_medication_active())
+                state_.resistance-=3;
             if(state_.resistance<=0)player.apply_damage(1);
             player.apply_source_infection_tick();
         }
@@ -245,6 +265,7 @@ public:
 private:
     SourceSurvivalSnapshot state_{};
     std::uint8_t contamination_seconds_{};
+    std::uint8_t bunker_radiation_seconds_{};
     float contamination_animation_elapsed_{};
     float mask_wear_elapsed_{};
 };
