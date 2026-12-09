@@ -74,6 +74,16 @@ inline bool source_weather_temperature_with_snowborn(
     return true;
 }
 
+// Root Update_Stats 8838836092073945: rain override only outside wall346.
+constexpr SourceColdPhase source_live_cold_phase(bool day,bool rain,bool indoors) noexcept {
+    return rain && !indoors ? SourceColdPhase::rain :
+        day ? SourceColdPhase::day : SourceColdPhase::night;
+}
+// Root 3449190629116631 / 3489233405002075: picked wall warmth
+// plus half that value when sweethome is positive.
+constexpr float source_shelter_temperature_bonus(float warmth,unsigned sweethome) noexcept {
+    return warmth + (sweethome>0 ? warmth/2.0f : 0.0f);
+}
 // Root Update_Stats UIDs 2733185322651209/748502656904477,
 // 880531393558396/230362215199103 and 416162527171141/104659260240281.
 // IDs map to the original perk variables via item_activate, not armor warmth.

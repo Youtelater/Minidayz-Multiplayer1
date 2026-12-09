@@ -1731,26 +1731,41 @@ public:
             source_survival_.accessory(0).item,source_survival_.accessory(1).item);
         const auto snowborn_level =
             perks_.level(minidayz::items::SourcePerk::snowborn);
+        bool indoors=false;
+        float shelter_warmth=0.0f;
+        const minidayz::WorldPoint weather_position{player_.state().x,player_.state().y};
+        for(const auto index:source_house_wall_indices_){
+            const auto* zone=world_.placement(index);
+            if(zone && world_.source_placement_active(*zone) &&
+               minidayz::world_source::source_player_base_overlaps_wall(*zone,weather_position)){
+                indoors=true;
+                shelter_warmth=static_cast<float>(zone->source_variable_0);
+                break;
+            }
+        }
+        const float shelter_bonus=minidayz::items::source_shelter_temperature_bonus(
+            shelter_warmth,perks_.level(minidayz::items::SourcePerk::sweethome));
         if (!source_temperature_initialized_ ||
             current_source_warmth != last_source_warmth_ ||
             accessory_warmth != last_source_accessory_warmth_ ||
             snowborn_level != last_source_snowborn_level_ ||
+            indoors != last_source_weather_indoors_ ||
+            shelter_bonus != last_source_shelter_bonus_ ||
             day_night_.day_mode() != last_source_day_mode_) {
             float source_temperature = 0.0f;
             if (minidayz::items::source_weather_temperature_with_snowborn(
                     selected_difficulty_,
-                    rain_timer_.active()
-                        ? minidayz::items::SourceColdPhase::rain
-                        : day_night_.day_mode()
-                            ? minidayz::items::SourceColdPhase::day
-                            : minidayz::items::SourceColdPhase::night,
+                    minidayz::items::source_live_cold_phase(
+                        day_night_.day_mode(),rain_timer_.active(),indoors),
                     current_source_warmth,
                     minidayz::items::SourceRainColdBranch::full,
                     snowborn_level, source_temperature))
-                source_weather_exposure_ = source_temperature + accessory_warmth;
+                source_weather_exposure_ = source_temperature + accessory_warmth + shelter_bonus;
             last_source_warmth_ = current_source_warmth;
             last_source_accessory_warmth_ = accessory_warmth;
             last_source_snowborn_level_ = snowborn_level;
+            last_source_weather_indoors_=indoors;
+            last_source_shelter_bonus_=shelter_bonus;
             last_source_day_mode_ = day_night_.day_mode();
             source_temperature_initialized_ = true;
         }
@@ -6221,6 +6236,8 @@ private:
     float last_source_accessory_warmth_{};
     std::uint8_t last_source_snowborn_level_{};
     bool last_source_day_mode_{true};
+    bool last_source_weather_indoors_{};
+    float last_source_shelter_bonus_{};
     int selected_inventory_slot_{-1};
     int drag_source_slot_{-1};
     int drag_equipped_source_slot_{-1};

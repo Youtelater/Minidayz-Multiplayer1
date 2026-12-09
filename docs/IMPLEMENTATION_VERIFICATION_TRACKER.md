@@ -1789,3 +1789,6 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 ### December 9 — Step 4A accessory temperature modifiers
 
 - Re-read root Update_Stats events 2733185322651209, 748502656904477, 880531393558396, 230362215199103, 416162527171141 and 104659260240281 and the seven accessory item_activate assignments. Live temperature now includes original independent inner layer, glove and boot bonuses and recalculates when their total changes, without folding them into the daytime armor subtraction. Added compile-time coverage for original item IDs. CI pending; remaining rain guards, fire/shelter/wetness modifiers, reinforced liner and radiation terminal integration remain open. No Step 5 changes.
+
+### December 9 — Step 4A live shelter temperature guards
+- Reopened original parsed Construct Update_Stats events 8838836092073945, 3449190629116631 and 3489233405002075. Rain override now excludes PlayerBase193 overlap with wall346; native authored wall var0 provides warmth and positive Sweethome adds half. Temperature cache invalidates on shelter transitions. Added native regression assertions. Existing first picked wall convention retained for overlapping zones; overlapping-instance source ordering still needs verification. Raincoat/chemical rain exceptions, fire, wetness and radiation integration remain open. CI pending; Step 5 untouched.

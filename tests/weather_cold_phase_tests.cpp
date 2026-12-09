@@ -60,5 +60,12 @@ int main() {
     static_assert(source_accessory_temperature_bonus(135,701,700)==3.0f);
     static_assert(source_accessory_temperature_bonus(133,137,139)==2.0f);
     static_assert(source_accessory_temperature_bonus(136,0,141)==2.0f);
+    static_assert(source_live_cold_phase(true,true,false)==SourceColdPhase::rain);
+    static_assert(source_live_cold_phase(true,true,true)==SourceColdPhase::day);
+    static_assert(source_live_cold_phase(false,true,true)==SourceColdPhase::night);
+    static_assert(source_live_cold_phase(false,false,false)==SourceColdPhase::night);
+    static_assert(source_shelter_temperature_bonus(4,0)==4);
+    static_assert(source_shelter_temperature_bonus(4,1)==6);
+    static_assert(source_shelter_temperature_bonus(3,2)==4.5f);
     return 0;
 }
