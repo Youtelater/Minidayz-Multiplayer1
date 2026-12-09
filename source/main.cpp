@@ -346,6 +346,8 @@ public:
 
     static constexpr char kIncompatibleLinerMessage[]="I can't wear it over the liner.";
     static constexpr char kMissingIgnitionMessage[]="I need fire to light it.";
+    static constexpr char kIsolationGearMessage[]="I can\'t do that.";
+    static constexpr char kIsolationCooldownMessage[]="Can\'t be used at the moment.";
 
     bool use_cigarettes(std::size_t slot) noexcept {
         using namespace minidayz::items;
@@ -383,6 +385,12 @@ public:
         return true;
     }
 
+    // Root Sub_menu UID921847687871326 exposes geli for GUI t12 frames
+    // 10,11,12,13,16 independently of protection or timer state.
+    static constexpr bool isolation_menu_available(std::uint16_t id) noexcept {
+        const auto icon=minidayz::items::ui::original_gui_icon(id);
+        return icon.object==12 && ((icon.frame>=10 && icon.frame<=13) || icon.frame==16);
+    }
     bool isolation_gear_ready() const noexcept {
         using minidayz::items::EquipmentSlot;
         constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
@@ -1317,7 +1325,16 @@ public:
                 if(variable && equipment_.detach_to_inventory(inventory_,variable,selected_equipment_slot_==8))stage2_audio_.play_equipment_drop();
             }
             if(selected_inventory_slot_<0 && selected_equipment_slot_==2){
-                if(action==0)(void)source_survival_.start_isolation(isolation_gear_ready());
+                if(action==0 && isolation_menu_available(equipment_.equipped(minidayz::items::EquipmentSlot::vest))){
+                    // Root geli handler checks protection first (log179), then timer (log200).
+                    if(!isolation_gear_ready()){
+                        source_furniture_feedback_=kIsolationGearMessage;
+                        source_furniture_feedback_seconds_=3.0f;
+                    }else if(!source_survival_.start_isolation(true)){
+                        source_furniture_feedback_=kIsolationCooldownMessage;
+                        source_furniture_feedback_seconds_=3.0f;
+                    }
+                }
                 if(action==4 || action==5)(void)change_accessory(action-4,-1);
             }
             if(action==5 && selected_inventory_slot_<0 && selected_equipment_slot_==0 &&
@@ -3759,7 +3776,9 @@ private:
             renderer.draw_text(treatment,8.0f,29.0f,0.22f);
         } else if(source_furniture_feedback_seconds_>0.0f &&
                   (source_furniture_feedback_==kMissingIgnitionMessage ||
-                   source_furniture_feedback_==kIncompatibleLinerMessage))
+                   source_furniture_feedback_==kIncompatibleLinerMessage ||
+                   source_furniture_feedback_==kIsolationGearMessage ||
+                   source_furniture_feedback_==kIsolationCooldownMessage))
             renderer.draw_text(source_furniture_feedback_,8,29,0.22f,C2D_Color32(255,0,0,255));
         else if(near_bunker_entrance()) renderer.draw_text("A: ENTER BUNKER",8,29,0.22f);
         else if(near_bridge_platform()) renderer.draw_text("A: ENTER BRIDGE",8,29,0.22f);
@@ -4246,7 +4265,7 @@ private:
             if(card==2){
                 if(!menu.id)menu.id=source_survival_.accessory(0).item ?
                     source_survival_.accessory(0).item : source_survival_.accessory(1).item;
-                if(isolation_gear_ready() && source_survival_.snapshot().isolation_cycle_seconds==0)
+                if(isolation_menu_available(equipment_.equipped(gear)))
                     menu.add(0,"Isolation");
                 if(source_survival_.accessory(0).item)menu.add(4,"Remove gloves");
                 if(source_survival_.accessory(1).item)menu.add(5,"Remove boots");
