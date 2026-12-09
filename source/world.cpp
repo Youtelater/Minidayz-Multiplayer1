@@ -2635,8 +2635,16 @@ bool WorldSystem::advance_source_bunker_lootbox_fade(std::size_t index,float dt)
 
 bool WorldSystem::add_source_constructed_bed(
     float x,float y,std::uint8_t bear_pi) noexcept {
+    return bear_pi<=1 && add_source_build_placement(x,y,bear_pi);
+}
+
+bool WorldSystem::add_source_deployed_wire(float x,float y,bool vertical) noexcept {
+    return add_source_build_placement(x,y,vertical?3:2);
+}
+
+bool WorldSystem::add_source_build_placement(float x,float y,std::uint8_t bear_pi) noexcept {
     if(!generation_complete() || !generation_is_map_ ||
-       !bounds_.contains({x,y}) || bear_pi>1 ||
+       !bounds_.contains({x,y}) || bear_pi>3 ||
        original_sprite_states_.size()!=placements_.size() ||
        placements_.size()>=100000)return false;
     const auto* map=stage1::find_layout("Map");
@@ -2644,19 +2652,23 @@ bool WorldSystem::add_source_constructed_bed(
     const auto layout_index=static_cast<std::uint16_t>(map-stage1::kLayoutTable);
     const auto layer=find_layer_index_by_name(layout_index,"items_on_ground");
     if(layer==0xffff)return false;
-    const auto frames=stage1::animations_for_object(world_source::kFurnitureBed);
+    const bool wire=bear_pi>=2, vertical=bear_pi==3;
+    const std::uint16_t object=wire?572:world_source::kFurnitureBed;
+    const auto frames=stage1::animations_for_object(object);
     if(!frames.data || frames.size==0 || frames.data[0].frames<2)return false;
     // Original object951 frame0: 37x21 with (0.5,0.5) hotspot.
     const std::uint64_t uid=(std::uint64_t{1}<<63) |
         static_cast<std::uint64_t>(placements_.size()+1);
-    placements_.push_back({layer,world_source::kFurnitureBed,0,
-        x,y,0.0f,37.0f,21.0f,0.0f,1.0f,1.0f,0.5f,0.5f,0,0});
+    placements_.push_back({layer,object,0,
+        x,y,0.0f,wire?(vertical?14.0f:65.0f):37.0f,
+        wire?(vertical?57.0f:11.0f):21.0f,0.0f,1.0f,1.0f,
+        wire&&!vertical?33.f/65.f:0.5f,wire?(vertical?31.f/57.f:6.f/11.f):0.5f,0,vertical?1u:0u});
     auto& p=placements_.back();
     p.runtime_uid=uid;
     p.instance_id=placements_.size();
     p.source_variable_0=bear_pi;
     p.source_constructed_bed=true;
-    original_sprite_states_.push_back({uid,p.object,0,0,1.0f,p.layer,bear_pi});
+    original_sprite_states_.push_back({uid,p.object,0,p.source_frame,1.0f,p.layer,bear_pi});
     return true;
 }
 
@@ -2691,11 +2703,11 @@ bool WorldSystem::restore_source_constructed_beds(
         const auto& b=beds[i];
         const auto id=(std::uint64_t{1}<<63) |
             static_cast<std::uint64_t>(authored_placement_count_+i+1);
-        if(b.runtime_uid!=id || b.material_variant>1 ||
+        if(b.runtime_uid!=id || b.material_variant>3 || (b.material_variant>=2 && !b.active) ||
            !bounds_.contains({b.x,b.y}))return false;
     }
     for(const auto& b:beds){
-        if(!add_source_constructed_bed(b.x,b.y,b.material_variant))return false;
+        if(!add_source_build_placement(b.x,b.y,b.material_variant))return false;
         if(!b.active && !dismantle_source_bed(placements_.size()-1))return false;
     }
     return true;

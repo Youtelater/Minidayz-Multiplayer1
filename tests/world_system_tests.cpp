@@ -3094,6 +3094,14 @@ void test_original_constructed_bed_journal_v4() {
     const auto before=restored.placement_count();
     assert(!restored.add_source_constructed_bed(8000.0f,6000.0f,2));
     assert(restored.placement_count()==before);
+    assert(restored.add_source_deployed_wire(8000,6000,false));
+    assert(restored.add_source_deployed_wire(8010,6000,true));
+    assert(persistence::write_world_visual_state(restored,0,path,temp));
+    WorldSystem with_wire;
+    assert(with_wire.generate_from_source(0x20261122u,"Map",0));
+    assert(persistence::read_world_visual_state(with_wire,0,path));
+    assert(with_wire.placement(before)->object==572 && with_wire.placement(before)->width==65);
+    assert(with_wire.placement(before+1)->source_frame==1 && with_wire.placement(before+1)->height==57);
     std::remove(path);
     std::remove(temp);
 }

@@ -189,7 +189,7 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
         if(std::fread(row.data(),1,row.size(),file)!=row.size()){
             ok=false;break;
         }
-        if(unpack32(row.data()+16)>1 || unpack32(row.data()+20)>1) {
+        if(unpack32(row.data()+16)>3 || unpack32(row.data()+20)>1) {
             ok=false;break;
         }
         beds.push_back(decode_bed(row));

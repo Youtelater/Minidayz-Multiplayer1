@@ -1760,3 +1760,7 @@ Root item_activate events 8215025199251442 and 6611161850005466 assign the separ
 ### Step 4 — chemical isolation and NBC equipment
 
 Traced item activations 1080638679603560 and 5565800769563594, chemical gear check 533071417155892, and button event 820176993618963. Gloves and boots can be equipped, swapped, and removed through the touch inventory. The vest menu enables isolation with NBC gloves, NBC boots and a qualifying ordinary chemical suit at 50% condition or higher. Active isolation suppresses contamination wear, resistance loss and infection for 120 seconds. Gear loss begins the 120-second cooldown immediately. The optional save extension preserves accessories and the cycle. Reinforced suit eligibility uses a separate original instance variable and remains open, along with special bunker radiation, wire deployment and emulator verification.
+
+### Step 4B — barbed wire deployment
+
+Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor supports rotating, cancelling and confirming placement. Completion consumes one wire and creates sprite 572 after the original three-second delay. The horizontal and vertical objects use the original frame dimensions and hotspots and feed the existing collision slowdown. The world journal saves wire alongside beds in placement order. Source events checked include 2619731630341176, 913699877445017 and 234058042971695. Emulator input and visual acceptance remain open.

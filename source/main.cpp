@@ -413,6 +413,17 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(item_id==70 && !secondary){
+            if(!world_ready_ || source_bed_build_.active || bridge_crossing_.active() ||
+               item_use_runtime_.busy() || !player_.state().alive)return false;
+            const auto& actor=player_.state();
+            if(world_.source_ground_frame_at(actor.x,actor.y)<0 &&
+               !terrain_collision_.tilemap_overlaps(1066,actor.x,actor.y,15.0f))return false;
+            source_bed_build_={true,false,2,player_.state().x+50,player_.state().y,0};
+            source_bed_build_.wire_slot=slot;
+            selected_inventory_slot_=-1;
+            return true;
+        }
         const int accessory=minidayz::items::source_accessory_slot(item_id);
         if(!secondary && accessory>=0)return change_accessory(accessory,slot);
         if(!secondary && minidayz::items::source_inner_headgear(item_id)){
@@ -3532,14 +3543,15 @@ public:
             // on Buildings layer41; use its exact original atlas rectangle.
             if(source_bed_build_.active) {
                 const auto& ghost=source_bed_build_;
-                const bool valid=source_bed_build_site_valid(ghost.x,ghost.y);
-                (void)renderer.draw_source_sprite(
+                const bool wire=ghost.variant>=2;
+                const bool valid=wire ? wire_site_valid(ghost.x,ghost.y,ghost.variant==3) : source_bed_build_site_valid(ghost.x,ghost.y);
+                if(!wire || !ghost.confirmed)(void)renderer.draw_source_sprite(
                     minidayz::world_source::kSourceBedGhostObject,0,
-                    minidayz::world_source::kSourceBedGhostFrame,
+                    wire?ghost.variant:minidayz::world_source::kSourceBedGhostFrame,
                     ghost.x,ghost.y,1.0f,1.0f,
                     minidayz::world_source::source_world_layer_depth(41,0,1),
                     0.0f,valid?0.90f:0.45f);
-                renderer.draw_text(ghost.confirmed?
+                renderer.draw_text(wire ? (ghost.confirmed?"DEPLOYING WIRE":"X ROTATE / A PLACE / B CANCEL") : ghost.confirmed?
                     "BED: BUILDING (3s)":
                     valid?"A PLACE / B CANCEL":"NEAR HOUSE WALL: A CHECK",
                     ghost.x-45.0f,ghost.y-34.0f,0.18f);
@@ -4208,6 +4220,7 @@ private:
                     if(id==28)label="Saline transfusion";
                     if(source_accessory_slot(id)>=0)label="Equip";
                     if(source_inner_headgear(id))label="Equip";
+                    if(id==70)label="Deploy";
                     if(id==120)label="Use";
                     if(id==49 || id==116)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
@@ -4660,6 +4673,7 @@ private:
     }
 
     void rebuild_source_house_roofs() {
+        wire_site_obstacles_.clear();
         source_roof_indices_.clear();
         source_house_interior_indices_.clear();
         source_house_wall_indices_.clear();
@@ -4671,6 +4685,9 @@ private:
                 source_roof_indices_.push_back(static_cast<std::uint32_t>(i));
             if(minidayz::stage1::source_family_contains(1041,p->object))
                 source_house_interior_indices_.push_back(static_cast<std::uint32_t>(i));
+            if(minidayz::stage1::source_family_contains(1048,p->object) || p->object==345 ||
+               p->object==348 || p->object==346 || p->object==786)
+                wire_site_obstacles_.push_back(i);
             if(minidayz::stage1::source_family_contains(1048,p->object))
                 source_house_foundation_indices_.push_back(static_cast<std::uint32_t>(i));
             if(p->object==346)
@@ -5133,6 +5150,34 @@ private:
 
     // Native circle-pad/D-pad cursor replaces Construct's mobile touch
     // Build-mode ghost position; all eligibility/mechanics come from root.
+    bool wire_site_valid(float x,float y,bool vertical) const noexcept {
+        if(!world_.bounds().contains({x,y}) ||
+           std::hypot(x-player_.state().x,y-player_.state().y)>100.0f)return false;
+        minidayz::WorldPlacement ghost{};
+        ghost.object=573;ghost.source_frame=vertical?3:2;
+        ghost.x=x;ghost.y=y;
+        ghost.width=vertical?14:65;ghost.height=vertical?57:11;
+        ghost.origin_x=vertical?0.5f:34.f/65;ghost.origin_y=vertical?30.f/57:6.f/11;
+        ghost.scale_x=1;ghost.opacity=1;
+        for(const auto i:wire_site_obstacles_){
+            const auto* obstacle=world_.placement(i);
+            if(obstacle && world_.source_placement_active(*obstacle) &&
+               minidayz::world_source::source_house_sprites_overlap(ghost,*obstacle))return false;
+        }
+        const float side=std::min(ghost.width,ghost.height);
+        const float length=std::max(ghost.width,ghost.height);
+        const float left=x-ghost.width*ghost.origin_x,top=y-ghost.height*ghost.origin_y;
+        for(float offset=0;offset<length;offset+=side){
+            const float along=std::min(offset,length-side);
+            const float cx=left+side/2+(vertical?0:along);
+            const float cy=top+side/2+(vertical?along:0);
+            if(terrain_collision_.tilemap_overlaps(208,cx,cy,side/2) ||
+               terrain_collision_.tilemap_overlaps(211,cx,cy,side/2) ||
+               world_.source_pond_overlaps(cx,cy,side/2))return false;
+        }
+        return true;
+    }
+
     bool source_bed_build_site_valid(float x,float y) const noexcept {
         using namespace minidayz::world_source;
         if(!world_ready_ || !world_.bounds().contains({x,y}) ||
@@ -5195,6 +5240,14 @@ private:
             const float speed=100.0f; // same native source 100 movement
             build.x+=mx*std::max(0.0f,dt)*speed;
             build.y+=my*std::max(0.0f,dt)*speed;
+            if(build.variant>=2){
+                if(input.pressed & KEY_X)build.variant=build.variant==2?3:2;
+                if((input.pressed & KEY_A) && wire_site_valid(build.x,build.y,build.variant==3)){
+                    build.confirmed=true;
+                    build.remaining=3.0f;
+                }
+                return;
+            }
             if(input.pressed & KEY_A){
                 if(source_bed_build_site_valid(build.x,build.y) &&
                    minidayz::world_source::source_bed_materials_available(
@@ -5211,6 +5264,18 @@ private:
         if(build.remaining>0.0f)return;
         auto inventory_after=inventory_;
         const auto x=build.x,y=build.y;
+        if(build.variant>=2){
+            const auto* wire=inventory_after.slot(build.wire_slot);
+            if(wire && wire->item_id==70 && inventory_after.remove(build.wire_slot,1) &&
+               wire_site_valid(x,y,build.variant==3) &&
+               world_.capture_source_constructed_beds().size()<minidayz::world_source::kSourceMaxBeds &&
+               world_.add_source_deployed_wire(x,y,build.variant==3)){
+                inventory_=inventory_after;
+                visibility_index_.rebuild(world_);
+            }
+            build={};
+            return;
+        }
         const bool valid=source_bed_build_site_valid(x,y);
         const bool materials=
             minidayz::world_source::source_bed_consume_materials(
@@ -5998,6 +6063,7 @@ private:
         bool confirmed{};
         std::uint8_t variant{};
         float x{},y{},remaining{};
+        std::size_t wire_slot{};
     };
     struct SourceBedDismantle {
         std::uint64_t runtime_uid{};
@@ -6023,6 +6089,7 @@ private:
     std::vector<SourceDoorWait> source_door_waits_{};
     std::vector<std::uint32_t> source_roof_indices_{};
     std::vector<std::uint32_t> source_house_interior_indices_{};
+    std::vector<std::uint32_t> wire_site_obstacles_{};
     std::vector<std::uint32_t> source_house_wall_indices_{};
     struct WirePlacement {std::size_t index;bool touching;};
     std::vector<WirePlacement> wire_placements_{};
