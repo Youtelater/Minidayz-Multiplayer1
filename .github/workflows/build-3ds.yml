@@ -542,6 +542,10 @@ jobs:
             source/inventory.cpp source/equipment.cpp source/player.cpp \
             tests/equipment_system_tests.cpp -o /tmp/minidayz_equipment_tests
           /tmp/minidayz_equipment_tests
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/inventory.cpp source/equipment.cpp source/player.cpp \
+            tests/source_liner_transport_tests.cpp -o /tmp/minidayz_liner_tests
+          /tmp/minidayz_liner_tests
           g++ -std=c++17 -O2 -Wall -Wextra -pedantic -Iinclude \
             source/inventory.cpp source/ground_loot.cpp \
             tests/ground_loot_tests.cpp -o /tmp/minidayz_ground_loot_tests

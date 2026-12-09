@@ -3,6 +3,11 @@
 
 namespace minidayz::items {
 
+// Items 410/411/412 are the reinforced CBRN suits ("M Kevlar", "M Heavy"
+// and "M Ghillie" CBRN). Their liner is var20, filled from a CBRN Suit 415.
+constexpr bool source_reinforced_chemical_suit(std::uint16_t vest) noexcept {
+    return vest>=410 && vest<=412;
+}
 // Root fanghuafu_check: vest types 10,14,15,16 check var6;
 // reinforced types 11,12,13 check independent chemical liner var20.
 // A negative liner value means unavailable, not armor durability.

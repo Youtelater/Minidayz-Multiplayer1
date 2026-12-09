@@ -494,8 +494,10 @@ bool InventorySystem::unequip_satchel_to_slot(std::size_t index) noexcept {
 
 bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
                           std::uint16_t max_stack,
-                          std::uint8_t condition, std::uint8_t fractional_loss, WeaponItemState weapon) noexcept {
+                          std::uint8_t condition, std::uint8_t fractional_loss,
+                          WeaponItemState weapon, ChemicalLiner liner) noexcept {
     if (!valid_item(item_id) || amount == 0 || !valid_stored_weapon_state(weapon,item_id,amount)) return false;
+    if (liner.known() && liner.hundredths > 10000) return false;
     if (condition == kUseSourceItemCondition)
         condition = source_default_condition(item_id);
     if (condition > 100 || fractional_loss >= 100 ||
@@ -512,6 +514,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
             available += max_stack;
         } else if (entry.item_id == item_id && entry.condition == condition &&
                    entry.fractional_loss == fractional_loss && entry.weapon==weapon &&
+                   entry.liner.hundredths==liner.hundredths &&
                    entry.count < max_stack) {
             available += static_cast<std::uint32_t>(max_stack - entry.count);
         }
@@ -524,6 +527,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
         if (!slot_accepts(i, item_id)) continue;
         if (entry.item_id != item_id || entry.condition != condition ||
             entry.fractional_loss != fractional_loss || entry.weapon!=weapon ||
+            entry.liner.hundredths!=liner.hundredths ||
             entry.count >= max_stack) continue;
         const auto room = static_cast<std::uint32_t>(max_stack - entry.count);
         const auto added = remaining < room ? remaining : room;
@@ -536,6 +540,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
         if (!slot_accepts(i, item_id) || !entry.empty()) continue;
         const auto added = remaining < max_stack ? remaining : max_stack;
         entry = {item_id, static_cast<std::uint16_t>(added), condition, fractional_loss, weapon};
+        entry.liner = liner;
         remaining -= added;
         if (remaining == 0) return true;
     }
@@ -545,9 +550,11 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
 bool InventorySystem::add_to_slot(std::size_t index, std::uint16_t item_id,
                                   std::uint16_t amount,
                                   std::uint16_t max_stack,
-                                  std::uint8_t condition, std::uint8_t fractional_loss, WeaponItemState weapon) noexcept {
+                                  std::uint8_t condition, std::uint8_t fractional_loss,
+                                  WeaponItemState weapon, ChemicalLiner liner) noexcept {
     if (index >= capacity_ || !valid_item(item_id) || amount == 0 ||
-        !slot_accepts(index, item_id) || !valid_stored_weapon_state(weapon,item_id,amount))
+        !slot_accepts(index, item_id) || !valid_stored_weapon_state(weapon,item_id,amount) ||
+        (liner.known() && liner.hundredths > 10000))
         return false;
     if (condition == kUseSourceItemCondition)
         condition = source_default_condition(item_id);
@@ -559,10 +566,12 @@ bool InventorySystem::add_to_slot(std::size_t index, std::uint16_t item_id,
     auto& entry = slots_[index];
     if (entry.empty()) {
         entry = {item_id, amount, condition, fractional_loss, weapon};
+        entry.liner = liner;
         return true;
     }
     if (entry.item_id != item_id || entry.condition != condition ||
-        entry.fractional_loss != fractional_loss || entry.weapon!=weapon || entry.count > max_stack || amount > max_stack - entry.count)
+        entry.fractional_loss != fractional_loss || entry.weapon!=weapon ||
+        entry.liner.hundredths!=liner.hundredths || entry.count > max_stack || amount > max_stack - entry.count)
         return false;
     entry.count = static_cast<std::uint16_t>(entry.count + amount);
     return true;
@@ -658,7 +667,7 @@ bool InventorySystem::pickup(GroundItem& ground, std::uint16_t max_stack) noexce
     const std::uint8_t condition = ground.condition == kUseSourceItemCondition
         ? source_default_condition(ground.item_id) : ground.condition;
     if (condition > 100 || !add(ground.item_id, ground.count, max_stack, condition,
-                                   ground.fractional_loss,ground.weapon))
+                                   ground.fractional_loss,ground.weapon,ground.liner))
         return false;
     ground = {};
     return true;
@@ -684,6 +693,7 @@ bool InventorySystem::drop(std::size_t index, std::uint16_t amount,
         if (!valid_item(ground.item_id) || ground.item_id != source.item_id ||
             ground_condition != source.condition ||
             ground.fractional_loss != source.fractional_loss || ground.weapon!=source.weapon ||
+            ground.liner.hundredths!=source.liner.hundredths ||
             ground_condition > 100 ||
             ground.count > stack_limit ||
             moving > stack_limit - ground.count)
@@ -694,6 +704,7 @@ bool InventorySystem::drop(std::size_t index, std::uint16_t amount,
 
     if (ground.empty()) {
         ground = {source.item_id, moving, source.condition, source.fractional_loss, source.weapon};
+        ground.liner = source.liner;
     } else {
         ground.count = static_cast<std::uint16_t>(ground.count + moving);
     }
@@ -718,9 +729,11 @@ bool InventorySystem::move(std::size_t from, std::size_t to,
         if (max_stack == 0) max_stack = source_max_stack(source.item_id);
         if (max_stack == 0 || moving > max_stack) return false;
         destination = {source.item_id, moving, source.condition, source.fractional_loss, source.weapon};
+        destination.liner = source.liner;
     } else if (destination.item_id == source.item_id &&
                destination.condition == source.condition &&
-               destination.fractional_loss == source.fractional_loss && destination.weapon==source.weapon) {
+               destination.fractional_loss == source.fractional_loss && destination.weapon==source.weapon &&
+               destination.liner.hundredths==source.liner.hundredths) {
         if (max_stack == 0) max_stack = source_max_stack(source.item_id);
         if (max_stack == 0 || destination.count > max_stack ||
             moving > max_stack - destination.count)

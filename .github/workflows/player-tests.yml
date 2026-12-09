@@ -202,6 +202,9 @@ jobs:
       - name: Verify root original wuranqu radioactive zone spawn events
         run: python3 tests/test_original_radiation_source.py
 
+      - name: Verify original reinforced suit liner creation events
+        run: python3 tests/test_original_reinforced_suit_liner_source.py
+
       - name: Check source UAZ Volga Hammer and KA road vehicle spawn events
         run: python3 tests/test_original_road_vehicle_spawn_source.py
 
@@ -554,6 +557,15 @@ jobs:
 
       - name: Run Player Equipment Regression Tests
         run: ./equipment_system_tests
+
+      - name: Compile Reinforced Suit Liner Transport Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/inventory.cpp source/equipment.cpp source/player.cpp \
+            tests/source_liner_transport_tests.cpp -o source_liner_transport_tests
+
+      - name: Run Reinforced Suit Liner Transport Tests
+        run: ./source_liner_transport_tests
 
       - name: Compile Source-Gated NPC Armor Contact Tests
         run: |

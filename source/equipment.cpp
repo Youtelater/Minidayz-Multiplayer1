@@ -2,6 +2,7 @@
 #include "minidayz/generated/item_equipment_catalog.hpp"
 #include "minidayz/item_repair.hpp"
 #include "minidayz/source_wear.hpp"
+#include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 
@@ -152,6 +153,7 @@ bool EquipmentSystem::restore(const EquipmentSnapshot& saved) noexcept {
     state_ = normalized;
     loaded_ammo_.primary={}; attachments_[0]={};
     fractions_ = {};
+    vest_liner_ = -1;
     return true;
 }
 
@@ -200,6 +202,30 @@ bool EquipmentSystem::restore_with_fraction(
     }
     candidate.fractions_ = normalized;
     *this = candidate;
+    return true;
+}
+
+bool EquipmentSystem::restore_with_liner(
+    const EquipmentSnapshot& saved,
+    const EquipmentFractionSnapshot& fractions,
+    const EquipmentLinerSnapshot& liner) noexcept {
+    EquipmentSystem candidate = *this;
+    if (!candidate.restore_with_fraction(saved, fractions)) return false;
+    constexpr auto vest = static_cast<std::size_t>(EquipmentSlot::vest);
+    const bool reinforced =
+        source_reinforced_chemical_suit(candidate.state_.item_ids[vest]);
+    if (liner.vest_hundredths < -1 || liner.vest_hundredths > 10000) return false;
+    if (!reinforced && liner.vest_hundredths >= 0) return false;
+    candidate.vest_liner_ = reinforced ? liner.vest_hundredths : -1;
+    *this = candidate;
+    return true;
+}
+
+bool EquipmentSystem::set_source_vest_liner_hundredths(int hundredths) noexcept {
+    constexpr auto vest = static_cast<std::size_t>(EquipmentSlot::vest);
+    if (!source_reinforced_chemical_suit(state_.item_ids[vest])) return false;
+    if (hundredths < 0 || hundredths > 10000) return false;
+    vest_liner_ = static_cast<std::int16_t>(hundredths);
     return true;
 }
 
@@ -277,12 +303,17 @@ bool EquipmentSystem::equip_from_inventory(
     next_equipment.state_.item_ids[slot_index]=incoming->item_id;
     next_equipment.state_.conditions[slot_index]=incoming->condition;
     next_equipment.fractions_.fractional_loss[slot_index]=incoming->fractional_loss;
+    // Root var20 travels with the suit itself, never with its armor condition.
+    if(equipment_slot==EquipmentSlot::vest)
+        next_equipment.vest_liner_=source_reinforced_chemical_suit(incoming->item_id)
+            ? incoming->liner.hundredths : -1;
     const auto outgoing_id=state_.item_ids[slot_index];
     if (!next_inventory.remove(inventory_slot,1) ||
         !next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()) ||
         (outgoing_id!=0 && !next_inventory.add(outgoing_id,1,0,
             state_.conditions[slot_index],fractions_.fractional_loss[slot_index],
-            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{})))
+            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{},
+            equipment_slot==EquipmentSlot::vest?ChemicalLiner{vest_liner_}:ChemicalLiner{})))
         return false;
     if(equipment_slot==EquipmentSlot::head &&
        !source_headgear_compatible(incoming->item_id,equipped(EquipmentSlot::underlayer)) &&
@@ -311,6 +342,9 @@ bool EquipmentSystem::equip_from_ground(
     next_equipment.state_.item_ids[index] = item.item_id;
     next_equipment.state_.conditions[index] = condition;
     next_equipment.fractions_.fractional_loss[index] = item.fractional_loss;
+    if(slot==EquipmentSlot::vest)
+        next_equipment.vest_liner_=source_reinforced_chemical_suit(item.item_id)
+            ? item.liner.hundredths : -1;
     if (!next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()))
         return false;
     if(slot==EquipmentSlot::head &&
@@ -319,8 +353,14 @@ bool EquipmentSystem::equip_from_ground(
     if(slot==EquipmentSlot::weapon &&
        !next_equipment.restore_weapon_state(item.weapon,false))return false;
 
-    item = equipped(slot) ? GroundItem{equipped(slot), 1, state_.conditions[index],
-        fractions_.fractional_loss[index],slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}} : GroundItem{};
+    if(equipped(slot)){
+        item = GroundItem{equipped(slot), 1, state_.conditions[index],
+            fractions_.fractional_loss[index],
+            slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}};
+        if(slot==EquipmentSlot::vest) item.liner = ChemicalLiner{vest_liner_};
+    }else{
+        item = GroundItem{};
+    }
     inventory = next_inventory;
     *this = next_equipment;
     return true;
@@ -470,9 +510,11 @@ bool EquipmentSystem::unequip_to_inventory(
     next_equipment.state_.item_ids[slot_index]=0;
     next_equipment.state_.conditions[slot_index]=100;
     next_equipment.fractions_.fractional_loss[slot_index]=0;
+    if(equipment_slot==EquipmentSlot::vest) next_equipment.vest_liner_=-1;
     if (!next_inventory.add_to_slot(inventory_slot,outgoing_id,1,0,
                                     outgoing_condition,outgoing_fraction,
-            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{}) ||
+            equipment_slot==EquipmentSlot::weapon?weapon_state(false):WeaponItemState{},
+            equipment_slot==EquipmentSlot::vest?ChemicalLiner{vest_liner_}:ChemicalLiner{}) ||
         !next_inventory.change_clothing_pockets(next_equipment.clothing_pockets()) ||
         !next_inventory.slot_enabled(inventory_slot)) return false;
     if(equipment_slot==EquipmentSlot::weapon){

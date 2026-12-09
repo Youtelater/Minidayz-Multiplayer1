@@ -28,10 +28,20 @@ struct LegacyGroundItem {
     std::uint8_t condition{kUseSourceItemCondition},fractional_loss{};
     bool empty() const noexcept{return !item_id || !count;}
 };
+// Root reinforced CBRN suit events 232516318587852 / 756145068997474 /
+// 137428321251603 copy object1115 (item 415, CBRN Suit) variable6 into the
+// new suit's independent chemical liner variable20. That value is not the
+// armor condition and stays beside the six-byte legacy record, like the
+// firearm sidecar. -1 means the source value is unavailable.
+struct ChemicalLiner {
+    std::int16_t hundredths{-1};
+    constexpr bool known() const noexcept { return hundredths >= 0; }
+};
 struct InventorySlot {
     std::uint16_t item_id{},count{};
     std::uint8_t condition{100},fractional_loss{};
     WeaponItemState weapon{};
+    ChemicalLiner liner{};
     constexpr InventorySlot() noexcept=default;
     constexpr InventorySlot(std::uint16_t id,std::uint16_t n,
         std::uint8_t c=100,std::uint8_t fraction=0,WeaponItemState w={}) noexcept
@@ -47,6 +57,7 @@ struct GroundItem {
     std::uint16_t item_id{},count{};
     std::uint8_t condition{kUseSourceItemCondition},fractional_loss{};
     WeaponItemState weapon{};
+    ChemicalLiner liner{};
     constexpr GroundItem() noexcept=default;
     constexpr GroundItem(std::uint16_t id,std::uint16_t n,
         std::uint8_t c=kUseSourceItemCondition,std::uint8_t fraction=0,WeaponItemState w={}) noexcept
@@ -170,12 +181,14 @@ public:
     bool add(std::uint16_t item_id, std::uint16_t amount,
              std::uint16_t max_stack = 0,
              std::uint8_t condition = kUseSourceItemCondition,
-             std::uint8_t fractional_loss = 0, WeaponItemState weapon = {}) noexcept;
+             std::uint8_t fractional_loss = 0, WeaponItemState weapon = {},
+             ChemicalLiner liner = {}) noexcept;
     // Place or merge into one exact slot without silently choosing another.
     bool add_to_slot(std::size_t slot, std::uint16_t item_id,
                      std::uint16_t amount, std::uint16_t max_stack = 0,
                      std::uint8_t condition = kUseSourceItemCondition,
-                     std::uint8_t fractional_loss = 0, WeaponItemState weapon = {}) noexcept;
+                     std::uint8_t fractional_loss = 0, WeaponItemState weapon = {},
+                     ChemicalLiner liner = {}) noexcept;
     bool remove(std::size_t slot, std::uint16_t amount) noexcept;
     // Apply source condition loss; an item is destroyed when condition reaches zero.
     bool damage_condition(std::size_t slot, std::uint8_t loss) noexcept;

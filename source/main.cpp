@@ -404,8 +404,10 @@ public:
         constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
         const auto id=equipment_.equipped(EquipmentSlot::vest);
         const int condition=equipment_.snapshot().conditions[index]*100-equipment_.fraction_snapshot().fractional_loss[index];
-        // Unknown reinforced liner condition is not armor condition.
-        return minidayz::items::source_chemical_protection(id,condition,-1,
+        // Root var20 is the independent reinforced liner, never the armor
+        // condition. -1 stays unavailable until the source copy fills it.
+        return minidayz::items::source_chemical_protection(id,condition,
+            equipment_.source_vest_liner_hundredths(),
             source_survival_.nbc_accessories()).isolation;
     }
     bool change_accessory(unsigned index,int inventory_slot) noexcept {

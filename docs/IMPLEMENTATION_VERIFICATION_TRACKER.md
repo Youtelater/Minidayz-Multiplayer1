@@ -1792,3 +1792,17 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 
 ### December 9 — Step 4A live shelter temperature guards
 - Reopened original parsed Construct Update_Stats events 8838836092073945, 3449190629116631 and 3489233405002075. Rain override now excludes PlayerBase193 overlap with wall346; native authored wall var0 provides warmth and positive Sweethome adds half. Temperature cache invalidates on shelter transitions. Added native regression assertions. Existing first picked wall convention retained for overlapping zones; overlapping-instance source ordering still needs verification. Raincoat/chemical rain exceptions, fire, wetness and radiation integration remain open. CI pending; Step 5 untouched.
+
+### December 9 — reinforced CBRN suit liner source pinned (Step 4A)
+
+- Decoded root events `232516318587852`, `756145068997474` and `137428321251603`. Each spawns one ground item (objects 1153/1154/1182) on `items_on_ground` and writes: armor var6 from the suit object (119/1069/1114) var6, independent chemical liner var20 from object1115 (item 415, CBRN Suit) var6, and var5 = -1 for a fresh result. The armor condition and the liner are two different source values.
+- Added `tests/test_original_reinforced_suit_liner_source.py`, which asserts that exact structure for all three events, and wired it into `.github/workflows/player-tests.yml`.
+- No gameplay code changed. The native item model still has no place for var20, so reinforced isolation, the CBRN liner action and radiation protection remain open. Next: carry the liner beside the item, apply the 415 var6 copy, and pass it to `source_chemical_protection`.
+
+### December 9 — reinforced CBRN suit liner carried with the item (Step 4A)
+
+- Items 410/411/412 now carry the original independent chemical liner (var20) beside the six-byte item record, like the firearm sidecar: added to `InventorySlot` and `GroundItem`, and preserved by `add`, `add_to_slot`, `move`, `pickup` and `drop`.
+- `EquipmentSystem` stores the liner of the equipped vest (`source_vest_liner_hundredths`, `-1` = unknown), takes it from the item on equip, and returns it to the bag or ground on unequip or swap. It is never derived from the armor condition. `restore_with_liner` rejects a liner on an ordinary suit, a value above 10000 and values below `-1`.
+- `main.cpp` `isolation_gear_ready()` now passes the real liner to `source_chemical_protection`, so a reinforced suit at liner >= 50 can isolate. Unknown liner still gives no protection.
+- New native test `tests/source_liner_transport_tests.cpp` (transport, equip/unequip, 4999/5000 boundary, unknown liner, ordinary 415, restore validation) passes locally, as do `equipment_system_tests`, `inventory_system_tests`, `crafting_system_tests`, `ground_loot_tests`, `save_game_roundtrip_tests` and `world_system_tests`. Wired into both workflows.
+- OPEN: the equipped liner is not in the save file yet, so a load resets it to unknown. OPEN: the CBRN Suit 415 copy action itself is not dispatched, so the liner never becomes non-zero in play. CI and emulator unverified.

@@ -36,6 +36,13 @@ struct EquipmentFractionSnapshot {
     std::array<std::uint8_t, kEquipmentSlotCount> fractional_loss{};
 };
 
+// Root fanghuafu_check var20. Reinforced CBRN suits 410/411/412 carry a
+// chemical liner separately from the armor condition, filled from a CBRN
+// Suit 415. -1 means the source value is unavailable.
+struct EquipmentLinerSnapshot {
+    std::int16_t vest_hundredths{-1};
+};
+
 // The MP player's 'quick' slot is a separate pistol (Construct var 43),
 // not the rifle (var 2) or melee (var 5). Keep its snapshot separate from
 // EquipmentSnapshot so older native saves preserve their exact binary ABI.
@@ -83,8 +90,17 @@ public:
     bool restore(const EquipmentSnapshot& saved) noexcept;
     bool restore_with_fraction(const EquipmentSnapshot& saved,
                                const EquipmentFractionSnapshot& fractions) noexcept;
+    bool restore_with_liner(const EquipmentSnapshot& saved,
+                            const EquipmentFractionSnapshot& fractions,
+                            const EquipmentLinerSnapshot& liner) noexcept;
     EquipmentFractionSnapshot fraction_snapshot() const noexcept {
         return fractions_;
+    }
+    // Independent chemical liner of the equipped reinforced vest.
+    int source_vest_liner_hundredths() const noexcept { return vest_liner_; }
+    bool set_source_vest_liner_hundredths(int hundredths) noexcept;
+    EquipmentLinerSnapshot liner_snapshot() const noexcept {
+        return {vest_liner_};
     }
     QuickPistolSnapshot quick_pistol_snapshot() const noexcept {
         return quick_pistol_;
@@ -148,11 +164,12 @@ public:
     bool can_tear_equipped(EquipmentSlot slot) const noexcept;
     bool tear_equipped(InventorySystem& inventory, GroundLootSystem& ground,
                        EquipmentSlot slot,float x,float y) noexcept;
-    void clear() noexcept { state_ = {}; fractions_ = {}; quick_pistol_ = {}; loaded_ammo_={}; attachments_={}; }
+    void clear() noexcept { state_ = {}; fractions_ = {}; vest_liner_ = -1; quick_pistol_ = {}; loaded_ammo_={}; attachments_={}; }
 
 private:
     EquipmentSnapshot state_{};
     EquipmentFractionSnapshot fractions_{};
+    std::int16_t vest_liner_{-1};
     QuickPistolSnapshot quick_pistol_{};
     LoadedAmmoSnapshot loaded_ammo_{};
     std::array<WeaponItemState,2> attachments_{};
