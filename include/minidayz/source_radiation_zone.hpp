@@ -24,6 +24,18 @@ inline constexpr std::uint64_t kOriginalRadioactiveMilitarySpawnAction=
 // and are restored by child event130235402370103.
 inline constexpr std::uint64_t kOriginalRadioactivePickedSpawnAction=
     680790671133170ULL;
+// Root Game_events 737222181568007: CurrentLevel >= 4 spawns Sprite1113
+// "fushequ" on items_on_ground at t621.x + 50 and random(1000,16500).
+// t621 is the source b_exit placed at x=17241 on the Map layout.
+inline constexpr std::uint64_t kOriginalRadiationTerminalSpawnAction=
+    737222181568007ULL;
+inline constexpr std::uint16_t kOriginalRadiationTerminalSprite=1113;
+inline constexpr std::uint32_t kOriginalRadiationTerminalFrame=0;
+inline constexpr float kOriginalRadiationTerminalWidth=174.0f;
+inline constexpr float kOriginalRadiationTerminalHeight=82.0f;
+inline constexpr float kOriginalRadiationTerminalX=17291.0f;
+inline constexpr int kOriginalRadiationTerminalMinY=1000;
+inline constexpr int kOriginalRadiationTerminalMaxY=16500;
 
 // Sprite1126 has the full 2000px default rectangle. The source
 // centre-distance filter (<=800px) lies fully within that rectangle.

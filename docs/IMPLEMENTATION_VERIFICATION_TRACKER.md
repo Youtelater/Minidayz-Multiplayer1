@@ -1831,3 +1831,9 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - Root Update_Stats `5813304876873385` checks PlayerBase overlap with active object 284 and writes Player_temperature = 15. Live temperature now uses that value outside wall346 and keeps the later wall/shelter value indoors.
 - `tests/source_rain_coat_tests.cpp` now covers the corrected branch order, raincoat condition boundaries and fire value. New `tests/test_original_rain_tree_source.py` pins the complete event nesting, Else UIDs and fire action in the root export; `.github/workflows/player-tests.yml` runs it.
 - Local: `source_rain_coat_tests`, `weather_cold_phase_tests` and the new Python source test pass. `source/main.cpp` still cannot compile locally because Citro2D is absent; CI and emulator verification remain pending. Radiation terminal world placement and live `map_fs` dispatch remain open. No Step 5 changes.
+
+### December 9 — radiation terminal world placement (Step 4A)
+
+- Root `737222181568007` is now a real generated placement, not a model-only object. The generator uses the source `wuranqu` rule for `CurrentLevel >= 4`: object1113 on `items_on_ground`, x `17241 + 50`, y `random(1000,16500)` inclusive, frame0, 174x82. The old `t621` is the source `b_exit` at Map x `17241`.
+- `test_original_radiation_site_world_generation` now checks exactly one matching terminal for levels 4 and 5 and none for levels 0..3, plus its UID, x/y range, size, frame and source variable0.
+- Local `world_system_tests` pass. OPEN: fuel loading from source object1390, marker736 frame6 interaction dispatch, `fs_byt_1/fs_byt_2` audio, live `map_fs` transition and save. CI and emulator verification pending. No Step 5 changes.

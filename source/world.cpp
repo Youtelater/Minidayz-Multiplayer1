@@ -1606,6 +1606,34 @@ bool WorldSystem::generate_source_radiation_sites(){
         add_source_zone(0,14,6);
         add_source_zone(17,32,6);
     }
+    // Root Game_events 737222181568007 is a separate CurrentLevel >= 4
+    // action in wuranqu. t621 is the Map b_exit at source x=17241, so the
+    // terminal x is fixed at 17291; y is random(1000,16500) inclusive.
+    if(generation_level_>=4){
+        const auto ground=find_layer_index_by_name(
+            layout_index,"items_on_ground");
+        if(ground==0xffff)return false;
+        const auto placed_index=placements_.size();
+        const auto y=static_cast<float>(
+            world_source::kOriginalRadiationTerminalMinY +
+            source_floor_random_bounded(rng_,static_cast<std::uint32_t>(
+                world_source::kOriginalRadiationTerminalMaxY -
+                world_source::kOriginalRadiationTerminalMinY + 1)));
+        placements_.push_back({ground,
+            world_source::kOriginalRadiationTerminalSprite,
+            world_source::kOriginalRadiationTerminalSpawnAction,
+            world_source::kOriginalRadiationTerminalX,y,0.0f,
+            world_source::kOriginalRadiationTerminalWidth,
+            world_source::kOriginalRadiationTerminalHeight,
+            0.0f,1.0f,1.0f,0.5f,0.5f,0,
+            world_source::kOriginalRadiationTerminalFrame});
+        auto& terminal=placements_.back();
+        terminal.runtime_uid=(std::uint64_t{1}<<63) |
+            static_cast<std::uint64_t>(placed_index+1);
+        terminal.instance_id=placed_index+1;
+        // Root 891016014652532 marks the level>=4 terminal object as present.
+        terminal.source_variable_0=1;
+    }
     return true;
 }
 

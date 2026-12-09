@@ -972,6 +972,28 @@ void test_original_radiation_site_world_generation(){
             "SOURCE RADIOACTIVE ZONES level=%u military=%zu picked=%zu\\n",
             level,military,picked);
     }
+    // Root 737222181568007: one terminal on items_on_ground for level >= 4.
+    for(std::uint8_t level=0;level<6;++level){
+        minidayz::WorldSystem terminal_world;
+        assert(terminal_world.generate_from_source(
+            0x246809u+static_cast<std::uint32_t>(level)*311u,"Map",level));
+        std::size_t terminals=0;
+        for(std::size_t i=0;i<terminal_world.placement_count();++i){
+            const auto* terminal=terminal_world.placement(i);
+            if(!terminal || terminal->object!=
+                minidayz::world_source::kOriginalRadiationTerminalSprite ||
+               terminal->source_uid!=
+                minidayz::world_source::kOriginalRadiationTerminalSpawnAction)continue;
+            assert(terminal->x==minidayz::world_source::kOriginalRadiationTerminalX);
+            assert(terminal->y>=minidayz::world_source::kOriginalRadiationTerminalMinY);
+            assert(terminal->y<=minidayz::world_source::kOriginalRadiationTerminalMaxY);
+            assert(terminal->width==174.0f && terminal->height==82.0f);
+            assert(terminal->source_frame==0);
+            assert(terminal->source_variable_0==1);
+            ++terminals;
+        }
+        assert(terminals==(level>=4?1u:0u));
+    }
 }
 
 void test_original_bunker_entrance_generation() {
