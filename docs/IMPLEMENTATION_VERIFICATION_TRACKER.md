@@ -1823,3 +1823,11 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - Live temperature in `main.cpp` computes the coat category from the equipped outerwear's construct object, caches it, and skips the rain write when the category is absent.
 - New `tests/source_rain_coat_tests.cpp` passes locally, as does `weather_cold_phase_tests`. Wired into both workflows.
 - OPEN: the nested `234310739316688` / `586957702978422` branch (player var16 == 353 and var6 > 0) is decoded but not modelled. OPEN: `main.cpp` still cannot compile locally (Citro2D). CI and emulator pending.
+
+### December 9 — corrected original rain tree and fire warmth (Step 4A)
+
+- Re-read the full nesting of root Update_Stats `8838836092073945`. The earlier entry read `551577037849239` as the Else of the snowborn event. It is the Else of the preceding `var17 > 0` event `638019394166561`, and `705346726163283` is the Else of the snowborn event. The corrected source result is: no raincoat writes `Rain_cold / 2` when `perk_snowborn == 0` and `Rain_cold` when the perk is above zero.
+- The nested `1030` events `234310739316688` and `586957702978422` check the equipped outerwear object: variable16 == item 353 and variable6 (condition) > 0. When true the source skips the rain write. `source_raincoat_condition` and the corrected `source_rain_cold_branch` now model that immunity. Missing outerwear still uses the original Else write; it is not a "no write" state.
+- Root Update_Stats `5813304876873385` checks PlayerBase overlap with active object 284 and writes Player_temperature = 15. Live temperature now uses that value outside wall346 and keeps the later wall/shelter value indoors.
+- `tests/source_rain_coat_tests.cpp` now covers the corrected branch order, raincoat condition boundaries and fire value. New `tests/test_original_rain_tree_source.py` pins the complete event nesting, Else UIDs and fire action in the root export; `.github/workflows/player-tests.yml` runs it.
+- Local: `source_rain_coat_tests`, `weather_cold_phase_tests` and the new Python source test pass. `source/main.cpp` still cannot compile locally because Citro2D is absent; CI and emulator verification remain pending. Radiation terminal world placement and live `map_fs` dispatch remain open. No Step 5 changes.

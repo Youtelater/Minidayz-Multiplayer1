@@ -1763,35 +1763,60 @@ public:
             shelter_warmth,perks_.level(minidayz::items::SourcePerk::sweethome));
         const auto cold_phase=minidayz::items::source_live_cold_phase(
             day_night_.day_mode(),rain_timer_.active(),indoors);
-        // Root 8838836092073945: the rain write needs a coat category
-        // (player var17 > 0), written per coat object by the source.
-        const bool rain_coat_category=minidayz::items::source_rain_cold_coat_object(
-            minidayz::items::source_construct_object(
-                equipment_.equipped(minidayz::items::EquipmentSlot::outerwear)));
+        // Root 8838836092073945: the rain write needs an equipped
+        // outerwear reference. Its raincoat condition 234310739316688 /
+        // 586957702978422 checks item 353 and var6 > 0. A valid raincoat
+        // skips the write; every other equipment state writes Rain_cold
+        // (snowborn > 0) or Rain_cold / 2 (snowborn == 0).
+        const auto outerwear_item=
+            equipment_.equipped(minidayz::items::EquipmentSlot::outerwear);
+        constexpr auto outerwear_index=static_cast<unsigned>(
+            minidayz::items::EquipmentSlot::outerwear);
+        const int outerwear_condition=
+            equipment_.snapshot().conditions[outerwear_index]*100-
+            equipment_.fraction_snapshot().fractional_loss[outerwear_index];
+        const bool raincoat=minidayz::items::source_raincoat_condition(
+            outerwear_item,outerwear_condition);
         const auto rain_branch=minidayz::items::source_rain_cold_branch(
-            rain_coat_category,snowborn_level>0);
+            raincoat,snowborn_level>0);
+        // Root Update_Stats 5813304876873385: overlapping active object 284
+        // writes Player_temperature = 15. The wall-346 write is later in
+        // the source tree, so an indoor shelter keeps its own value.
+        const bool fire_warmth=!indoors && source_player_near_fire(
+            weather_position);
         if (!source_temperature_initialized_ ||
             current_source_warmth != last_source_warmth_ ||
             accessory_warmth != last_source_accessory_warmth_ ||
             snowborn_level != last_source_snowborn_level_ ||
             indoors != last_source_weather_indoors_ ||
             shelter_bonus != last_source_shelter_bonus_ ||
-            rain_coat_category != last_source_rain_coat_ ||
+            raincoat != last_source_rain_coat_ ||
+            fire_warmth != last_source_fire_warmth_ ||
             day_night_.day_mode() != last_source_day_mode_) {
             const bool no_source_rain_write=
+                !fire_warmth &&
                 cold_phase==minidayz::items::SourceColdPhase::rain &&
                 rain_branch==minidayz::items::SourceRainColdBranch::none;
             float source_temperature = 0.0f;
-            if (!no_source_rain_write &&
+            bool wrote_temperature=false;
+            if (fire_warmth) {
+                source_temperature=minidayz::items::source_fire_temperature();
+                if (snowborn_level>=2) source_temperature+=2.0f;
+                wrote_temperature=true;
+            } else if (!no_source_rain_write &&
                 minidayz::items::source_weather_temperature_with_snowborn(
                     selected_difficulty_,cold_phase,current_source_warmth,
-                    rain_branch,snowborn_level, source_temperature))
+                    rain_branch,snowborn_level, source_temperature)) {
+                wrote_temperature=true;
+            }
+            if (wrote_temperature)
                 source_weather_exposure_ = source_temperature + accessory_warmth + shelter_bonus;
             last_source_warmth_ = current_source_warmth;
             last_source_accessory_warmth_ = accessory_warmth;
             last_source_snowborn_level_ = snowborn_level;
             last_source_weather_indoors_=indoors;
-            last_source_rain_coat_=rain_coat_category;
+            last_source_rain_coat_=raincoat;
+            last_source_fire_warmth_=fire_warmth;
             last_source_shelter_bonus_=shelter_bonus;
             last_source_day_mode_ = day_night_.day_mode();
             source_temperature_initialized_ = true;
@@ -4974,8 +4999,19 @@ private:
     // buildable beds and water pumps are separate Sprite951 / Sprite442.
     // The house interior furniture is often painted into a single original
     // base PNG and cannot legitimately be treated as separate items.
+    bool source_player_near_fire(const minidayz::WorldPoint& position) const noexcept {
+        for(const auto index:source_fire_indices_){
+            const auto* fire=world_.placement(index);
+            if(fire && fire->object==284 && world_.source_placement_active(*fire) &&
+               minidayz::world_source::source_player_overlaps_world_sprite(
+                   *fire,position,fire->origin_x,fire->origin_y))return true;
+        }
+        return false;
+    }
+
     void rebuild_source_furniture() noexcept {
         source_furniture_indices_.clear();
+        source_fire_indices_.clear();
         source_bed_build_={};
         source_bed_dismantle_={};
         source_sleep_={};
@@ -4985,6 +5021,8 @@ private:
         source_furniture_feedback_="";
         for(std::size_t i=0;i<world_.placement_count();++i){
             const auto* p=world_.placement(i);
+            if(p && p->object==284)
+                source_fire_indices_.push_back(static_cast<std::uint32_t>(i));
             if(p && minidayz::world_source::source_furniture_active(*p))
                 source_furniture_indices_.push_back(
                     static_cast<std::uint32_t>(i));
@@ -6266,6 +6304,8 @@ private:
     bool last_source_weather_indoors_{};
     float last_source_shelter_bonus_{};
     bool last_source_rain_coat_{};
+    bool last_source_fire_warmth_{};
+    std::vector<std::uint32_t> source_fire_indices_{};
     int selected_inventory_slot_{-1};
     int drag_source_slot_{-1};
     int drag_equipped_source_slot_{-1};

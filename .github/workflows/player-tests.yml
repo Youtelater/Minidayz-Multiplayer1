@@ -205,6 +205,9 @@ jobs:
       - name: Verify original reinforced suit liner creation events
         run: python3 tests/test_original_reinforced_suit_liner_source.py
 
+      - name: Verify original rain tree and fire warmth source
+        run: python3 tests/test_original_rain_tree_source.py
+
       - name: Compile Original Rain Coat Category Tests
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \

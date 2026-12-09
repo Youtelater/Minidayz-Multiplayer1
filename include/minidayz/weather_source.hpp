@@ -37,11 +37,19 @@ inline float source_weather_cold_for_phase(
 // 927448526676784, 629017975270922) assign Rain_cold / 2 or Rain_cold.
 // This function deliberately does NOT decide when those guards are true.
 // Root Update_Stats 8838836092073945: Rain == 1 and PlayerBase193 does not
-// overlap wall346. Both the snowborn branch and its Else require player
-// variable17 > 0 (comparison 8/4 = ">", confirmed by the original tree-hit
-// condition [[10,0],[8,4],[7,[0,0]]]). var17 is written by 23 source events,
-// one per coat object, so it is a per-coat category, not a boolean. With no
-// category the source writes no rain temperature at all.
+// overlap wall346. Its event tree is:
+//   snowborn == 0:
+//     outerwear reference exists:
+//       raincoat 353 with condition > 0: no write
+//       Else: Rain_cold / 2
+//     Else of outerwear reference: Rain_cold / 2
+//   Else (snowborn > 0):
+//     outerwear reference exists:
+//       raincoat 353 with condition > 0: no write
+//       Else: Rain_cold
+//     Else of outerwear reference: Rain_cold
+// The Else UID 551577037849239 belongs to var17, not to the snowborn event.
+// The raincoat check is the original immunity rule, not a coat category.
 enum class SourceRainColdBranch : std::uint8_t { none = 0, full, half };
 
 // Coat object ids that receive a var17 category in the root source.
@@ -55,12 +63,21 @@ constexpr bool source_rain_cold_coat_object(std::uint16_t object) noexcept {
     }
 }
 
-// Source order: the coat category is required before either rain write.
+// Root 234310739316688 / 586957702978422: the equipped outerwear object
+// stores item 353 in var16 and its condition in var6. The raincoat only
+// blocks the rain write while its condition is above zero.
+constexpr bool source_raincoat_condition(
+    std::uint16_t item_id, int condition_hundredths) noexcept {
+    return item_id == 353 && condition_hundredths > 0;
+}
+
+// Source order: the raincoat condition is checked before the Else write.
+// Snowborn zero uses the half write; any positive level uses the full write.
 constexpr SourceRainColdBranch source_rain_cold_branch(
-    bool has_coat_category, bool snowborn_positive) noexcept {
-    if (!has_coat_category) return SourceRainColdBranch::none;
-    return snowborn_positive ? SourceRainColdBranch::half
-                             : SourceRainColdBranch::full;
+    bool raincoat_condition, bool snowborn_positive) noexcept {
+    if (raincoat_condition) return SourceRainColdBranch::none;
+    return snowborn_positive ? SourceRainColdBranch::full
+                             : SourceRainColdBranch::half;
 }
 
 inline bool source_weather_temperature(
@@ -77,7 +94,7 @@ inline bool source_weather_temperature(
         temperature = source.night;
         return true;
     case SourceColdPhase::rain:
-        // No coat category: the source writes no rain temperature.
+        // The raincoat condition skips the source write.
         if (rain_branch == SourceRainColdBranch::none) return false;
         temperature = rain_branch == SourceRainColdBranch::half
             ? source.rain / 2.0f : source.rain;
@@ -99,6 +116,13 @@ inline bool source_weather_temperature_with_snowborn(
         return false;
     if (snowborn_perk_level >= 2) temperature += 2.0f;
     return true;
+}
+
+// Root Update_Stats 5813304876873385: PlayerBase overlaps object 284 and
+// object 284 is active. The source writes Player_temperature = 15.
+inline constexpr float source_fire_temperature() noexcept { return 15.0f; }
+constexpr bool source_fire_warmth(bool overlaps_active_fire) noexcept {
+    return overlaps_active_fire;
 }
 
 // Root Update_Stats 8838836092073945: rain override only outside wall346.

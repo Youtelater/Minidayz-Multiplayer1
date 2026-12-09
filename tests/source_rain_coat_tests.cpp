@@ -1,7 +1,21 @@
 // Regression for root Update_Stats 8838836092073945 rain cold.
 //
-// The rain write needs player var17 > 0, a per-coat category written by 23
-// source events. Without a category the source writes no rain temperature.
+// Source tree:
+//   snowborn == 0:
+//     var17 > 0:
+//       outerwear exists:
+//         item 353 and var6 > 0: no write
+//         Else: Rain_cold / 2
+//       Else of var17: Rain_cold / 2
+//   Else of snowborn:
+//     var17 > 0:
+//       outerwear exists:
+//         item 353 and var6 > 0: no write
+//         Else: Rain_cold
+//       Else of var17: Rain_cold
+//
+// The raincoat condition is the original immunity rule. Missing outerwear
+// is the Else of var17, so it still writes a rain temperature.
 #include "minidayz/weather_source.hpp"
 #include <cassert>
 
@@ -15,30 +29,43 @@ int main() {
                                    461, 1362, 1373};
     for (std::uint16_t object : coats)
         assert(source_rain_cold_coat_object(object));
-    // Non-coat objects must not qualify, including the raincoat 353 test.
     assert(!source_rain_cold_coat_object(0));
     assert(!source_rain_cold_coat_object(353));
     assert(!source_rain_cold_coat_object(181));
 
-    assert(source_rain_cold_branch(false, false) == SourceRainColdBranch::none);
-    assert(source_rain_cold_branch(false, true) == SourceRainColdBranch::none);
-    assert(source_rain_cold_branch(true, false) == SourceRainColdBranch::full);
-    assert(source_rain_cold_branch(true, true) == SourceRainColdBranch::half);
+    // Raincoat 353 at condition 1 or more skips the write.
+    assert(source_raincoat_condition(353, 1));
+    assert(source_raincoat_condition(353, 10000));
+    assert(!source_raincoat_condition(353, 0));
+    assert(!source_raincoat_condition(353, -1));
+    assert(!source_raincoat_condition(66, 10000));
+
+    // The raincoat condition wins over the snowborn branch.
+    assert(source_rain_cold_branch(true, false) == SourceRainColdBranch::none);
+    assert(source_rain_cold_branch(true, true) == SourceRainColdBranch::none);
+    // Snowborn zero uses the half write; positive snowborn uses full.
+    assert(source_rain_cold_branch(false, false) == SourceRainColdBranch::half);
+    assert(source_rain_cold_branch(false, true) == SourceRainColdBranch::full);
 
     float temperature = 0.0f;
-    // No coat: no rain write, so the caller keeps the previous value.
+    // Raincoat: source writes nothing, so the caller keeps the previous value.
     assert(!source_weather_temperature(SurvivalDifficulty::regular,
         SourceColdPhase::rain, 0.0f, SourceRainColdBranch::none, temperature));
-    // Coat and no snowborn: full Rain_cold.
-    assert(source_weather_temperature(SurvivalDifficulty::regular,
-        SourceColdPhase::rain, 0.0f, SourceRainColdBranch::full, temperature));
-    const float full = temperature;
-    // Coat and snowborn: half Rain_cold.
+    // No raincoat, no snowborn: half Rain_cold.
     assert(source_weather_temperature(SurvivalDifficulty::regular,
         SourceColdPhase::rain, 0.0f, SourceRainColdBranch::half, temperature));
-    assert(temperature * 2.0f == full);
+    const float half = temperature;
+    // No raincoat, snowborn: full Rain_cold.
+    assert(source_weather_temperature(SurvivalDifficulty::regular,
+        SourceColdPhase::rain, 0.0f, SourceRainColdBranch::full, temperature));
+    assert(temperature == half * 2.0f);
     // Day still subtracts clothing warmth.
     assert(source_weather_temperature(SurvivalDifficulty::regular,
         SourceColdPhase::day, 7.0f, SourceRainColdBranch::none, temperature));
+    assert(temperature == 0.0f);
+    // Root 5813304876873385 writes a fixed 15 at an active fire.
+    static_assert(source_fire_temperature() == 15.0f);
+    static_assert(source_fire_warmth(true));
+    static_assert(!source_fire_warmth(false));
     return 0;
 }
