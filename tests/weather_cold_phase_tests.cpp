@@ -55,5 +55,10 @@ int main() {
         SurvivalDifficulty::regular, SourceColdPhase::rain, 4.0f,
         SourceRainColdBranch::half, 2, temperature));
     assert(temperature == 3.0f);
+    static_assert(source_accessory_temperature_bonus(0,0,0)==0.0f);
+    static_assert(source_accessory_temperature_bonus(134,757,140)==7.0f);
+    static_assert(source_accessory_temperature_bonus(135,701,700)==3.0f);
+    static_assert(source_accessory_temperature_bonus(133,137,139)==2.0f);
+    static_assert(source_accessory_temperature_bonus(136,0,141)==2.0f);
     return 0;
 }

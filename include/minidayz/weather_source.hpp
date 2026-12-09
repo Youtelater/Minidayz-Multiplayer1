@@ -74,4 +74,14 @@ inline bool source_weather_temperature_with_snowborn(
     return true;
 }
 
+// Root Update_Stats UIDs 2733185322651209/748502656904477,
+// 880531393558396/230362215199103 and 416162527171141/104659260240281.
+// IDs map to the original perk variables via item_activate, not armor warmth.
+constexpr float source_accessory_temperature_bonus(std::uint16_t inner,
+    std::uint16_t gloves,std::uint16_t boots) noexcept {
+    return (inner==134?2.0f:inner==135?1.0f:0.0f)
+        + (gloves==757?3.0f:(gloves==137 || gloves==701)?1.0f:0.0f)
+        + ((boots==140 || boots==141)?2.0f:(boots==139 || boots==700)?1.0f:0.0f);
+}
+
 } // namespace minidayz::items

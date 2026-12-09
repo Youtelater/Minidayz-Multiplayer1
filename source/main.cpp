@@ -1726,10 +1726,14 @@ public:
             else stage2_audio_.stop_rain_loop();
         }
         const float current_source_warmth = equipment_.temperature_offset();
+        const float accessory_warmth=minidayz::items::source_accessory_temperature_bonus(
+            equipment_.equipped(minidayz::items::EquipmentSlot::underlayer),
+            source_survival_.accessory(0).item,source_survival_.accessory(1).item);
         const auto snowborn_level =
             perks_.level(minidayz::items::SourcePerk::snowborn);
         if (!source_temperature_initialized_ ||
             current_source_warmth != last_source_warmth_ ||
+            accessory_warmth != last_source_accessory_warmth_ ||
             snowborn_level != last_source_snowborn_level_ ||
             day_night_.day_mode() != last_source_day_mode_) {
             float source_temperature = 0.0f;
@@ -1743,8 +1747,9 @@ public:
                     current_source_warmth,
                     minidayz::items::SourceRainColdBranch::full,
                     snowborn_level, source_temperature))
-                source_weather_exposure_ = source_temperature;
+                source_weather_exposure_ = source_temperature + accessory_warmth;
             last_source_warmth_ = current_source_warmth;
+            last_source_accessory_warmth_ = accessory_warmth;
             last_source_snowborn_level_ = snowborn_level;
             last_source_day_mode_ = day_night_.day_mode();
             source_temperature_initialized_ = true;
@@ -6213,6 +6218,7 @@ private:
     bool source_bleed_flash_started_{};
     minidayz::world_source::SourceBleedingDecals source_bleeding_decals_{};
     float last_source_warmth_{};
+    float last_source_accessory_warmth_{};
     std::uint8_t last_source_snowborn_level_{};
     bool last_source_day_mode_{true};
     int selected_inventory_slot_{-1};
