@@ -51,6 +51,15 @@ public:
         pending_={kAdrenaline,kAdrenalineSeconds};
         return true;
     }
+    // Root item 710 branch 606595127523305: consume one Stimulant, then the
+    // source Wait(1) keeps player var21 locked.
+    static constexpr std::uint16_t kStimulant = 710;
+    static constexpr float kStimulantSeconds = 1.0f;
+    bool begin_stimulant() noexcept {
+        if(busy())return false;
+        pending_={kStimulant,kStimulantSeconds};
+        return true;
+    }
     bool begin_smoking() noexcept {
         if (busy()) return false;
         pending_ = {kCigarettes, 2.0f};
@@ -95,6 +104,7 @@ public:
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
             pending_.pending_medical_item_id==kAdrenaline ||
+            pending_.pending_medical_item_id==kStimulant ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
@@ -108,7 +118,8 @@ public:
         const float duration=reading?reading_seconds:row?row->seconds:
             medical?medical->seconds:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
-            pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:kWaterUseSeconds;
+            pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
+            pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
     bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
@@ -208,6 +219,7 @@ public:
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||
+            pending_.pending_medical_item_id == kStimulant ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||
@@ -249,6 +261,7 @@ public:
             std::uint32_t reading_experience = 0;
             const float max_seconds =
                 saved.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
+                saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,
                                     reading_seconds, reading_experience)
                     ? reading_seconds

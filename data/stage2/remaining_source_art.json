@@ -1,0 +1,775 @@
+{
+ "source": "data/stage1/construct_project_parsed.json + data/stage1/image_refs.csv + generated catalogs",
+ "note": "Frames are extracted from the parsed Construct project export; assets checked at assets/gfx/<basename>.",
+ "objects": {
+  "265": {
+   "object_name": "t265",
+   "role": "flare thrown object",
+   "behavior_names": [
+    "Bullet",
+    "Fade",
+    "DestroyOutsideLayout",
+    "Timer"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/flare_active-sheet0.png",
+     "sheet_id": 110,
+     "x": 0,
+     "y": 0,
+     "width": 4,
+     "height": 4,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/flare_active-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "267": {
+   "object_name": "t267",
+   "role": "grenade thrown object",
+   "behavior_names": [
+    "Bullet",
+    "Timer"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/f1_grenade_active-sheet0.png",
+     "sheet_id": 117,
+     "x": 0,
+     "y": 0,
+     "width": 9,
+     "height": 9,
+     "origin_x": 0.5555555820465088,
+     "origin_y": 0.4444444477558136,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/f1_grenade_active-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "899": {
+   "object_name": "t899",
+   "role": "molotov thrown object",
+   "behavior_names": [
+    "Bullet"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/f1_grenade_active-sheet0.png",
+     "sheet_id": 117,
+     "x": 0,
+     "y": 0,
+     "width": 9,
+     "height": 9,
+     "origin_x": 0.4444444477558136,
+     "origin_y": 0.4444444477558136,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/f1_grenade_active-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "928": {
+   "object_name": "t928",
+   "role": "flare shell thrown object",
+   "behavior_names": [
+    "Bullet",
+    "Fade"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/flare_gun_rocket-sheet0.png",
+     "sheet_id": 362,
+     "x": 0,
+     "y": 0,
+     "width": 19,
+     "height": 19,
+     "origin_x": 0.5263158082962036,
+     "origin_y": 0.5789473652839661,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 1,
+     "image": "images/flare_gun_rocket-sheet1.png",
+     "sheet_id": 290,
+     "x": 0,
+     "y": 0,
+     "width": 19,
+     "height": 19,
+     "origin_x": 0.5263158082962036,
+     "origin_y": 0.5789473652839661,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 2,
+     "image": "images/flare_gun_rocket-sheet2.png",
+     "sheet_id": 351,
+     "x": 0,
+     "y": 0,
+     "width": 19,
+     "height": 19,
+     "origin_x": 0.5263158082962036,
+     "origin_y": 0.5789473652839661,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/flare_gun_rocket-sheet0.png",
+    "images/flare_gun_rocket-sheet1.png",
+    "images/flare_gun_rocket-sheet2.png"
+   ],
+   "all_images_present": true
+  },
+  "1023": {
+   "object_name": "t1023",
+   "role": "smoke thrown object",
+   "behavior_names": [
+    "Bullet",
+    "Timer"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/f1_grenade_active-sheet0.png",
+     "sheet_id": 117,
+     "x": 0,
+     "y": 0,
+     "width": 9,
+     "height": 9,
+     "origin_x": 0.5555555820465088,
+     "origin_y": 0.4444444477558136,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/f1_grenade_active-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "199": {
+   "object_name": "t199",
+   "role": "terminal return object",
+   "behavior_names": [
+    "Solid"
+   ],
+   "frames": [
+    {
+     "animation": "in",
+     "frame": 0,
+     "image": "images/b_village_red_int-sheet0.png",
+     "sheet_id": 2754,
+     "x": 0,
+     "y": 0,
+     "width": 145,
+     "height": 117,
+     "origin_x": 0.6206896305084229,
+     "origin_y": 0.3504273593425751,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fushe",
+     "frame": 0,
+     "image": "images/b_village_red_ruin_int-sheet0.png",
+     "sheet_id": 2754,
+     "x": 0,
+     "y": 0,
+     "width": 145,
+     "height": 117,
+     "origin_x": 0.6206896305084229,
+     "origin_y": 0.3504273593425751,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/b_village_red_int-sheet0.png",
+    "images/b_village_red_ruin_int-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "308": {
+   "object_name": "t308",
+   "role": "terminal return object",
+   "behavior_names": [
+    "Solid"
+   ],
+   "frames": [
+    {
+     "animation": "in",
+     "frame": 0,
+     "image": "images/b_school_int-sheet0.png",
+     "sheet_id": 12487,
+     "x": 0,
+     "y": 0,
+     "width": 576,
+     "height": 178,
+     "origin_x": 0.5451388955116272,
+     "origin_y": 0.07303370535373688,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fushe",
+     "frame": 0,
+     "image": "images/b_school_ruin_int-sheet0.png",
+     "sheet_id": 12487,
+     "x": 0,
+     "y": 0,
+     "width": 576,
+     "height": 178,
+     "origin_x": 0.5451388955116272,
+     "origin_y": 0.07303370535373688,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/b_school_int-sheet0.png",
+    "images/b_school_ruin_int-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "336": {
+   "object_name": "t336",
+   "role": "terminal return object",
+   "behavior_names": [],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/b_school-sheet0.png",
+     "sheet_id": 9253,
+     "x": 0,
+     "y": 0,
+     "width": 576,
+     "height": 330,
+     "origin_x": 0.5451388955116272,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fushe",
+     "frame": 0,
+     "image": "images/b_school_ruin-sheet0.png",
+     "sheet_id": 9253,
+     "x": 0,
+     "y": 0,
+     "width": 576,
+     "height": 330,
+     "origin_x": 0.5451388955116272,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/b_school-sheet0.png",
+    "images/b_school_ruin-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "340": {
+   "object_name": "t340",
+   "role": "terminal return object",
+   "behavior_names": [],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/b_village_red-sheet0.png",
+     "sheet_id": 4245,
+     "x": 0,
+     "y": 0,
+     "width": 175,
+     "height": 155,
+     "origin_x": 0.5257142782211304,
+     "origin_y": 0.5096774101257324,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fushe",
+     "frame": 0,
+     "image": "images/b_village_red_ruin-sheet0.png",
+     "sheet_id": 4245,
+     "x": 0,
+     "y": 0,
+     "width": 175,
+     "height": 155,
+     "origin_x": 0.5257142782211304,
+     "origin_y": 0.5096774101257324,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/b_village_red-sheet0.png",
+    "images/b_village_red_ruin-sheet0.png"
+   ],
+   "all_images_present": true
+  },
+  "608": {
+   "object_name": "t608",
+   "role": "terminal return object",
+   "behavior_names": [
+    "Pin"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/npc_hp_bar_bg-sheet0.png",
+     "sheet_id": 137,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fs_buff",
+     "frame": 0,
+     "image": "images/npc_hp_bar_bg-sheet1.png",
+     "sheet_id": 137,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "boss",
+     "frame": 0,
+     "image": "images/npc_hp_bar_bg-sheet2.png",
+     "sheet_id": 137,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/npc_hp_bar_bg-sheet0.png",
+    "images/npc_hp_bar_bg-sheet1.png",
+    "images/npc_hp_bar_bg-sheet2.png"
+   ],
+   "all_images_present": true
+  },
+  "609": {
+   "object_name": "t609",
+   "role": "terminal return object",
+   "behavior_names": [
+    "Pin"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/npc_hp_bar-sheet0.png",
+     "sheet_id": 128,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.0,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "fs_buff",
+     "frame": 0,
+     "image": "images/npc_hp_bar-sheet1.png",
+     "sheet_id": 128,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.0,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "boss",
+     "frame": 0,
+     "image": "images/npc_hp_bar-sheet2.png",
+     "sheet_id": 128,
+     "x": 0,
+     "y": 0,
+     "width": 30,
+     "height": 6,
+     "origin_x": 0.0,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/npc_hp_bar-sheet0.png",
+    "images/npc_hp_bar-sheet1.png",
+    "images/npc_hp_bar-sheet2.png"
+   ],
+   "all_images_present": true
+  },
+  "736": {
+   "object_name": "t736",
+   "role": "terminal button object",
+   "behavior_names": [],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/gui_btn_talk-sheet0.png",
+     "sheet_id": 1463,
+     "x": 1,
+     "y": 1,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 1,
+     "image": "images/gui_btn_talk-sheet0.png",
+     "sheet_id": 1463,
+     "x": 53,
+     "y": 1,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 2,
+     "image": "images/gui_btn_talk-sheet0.png",
+     "sheet_id": 1463,
+     "x": 1,
+     "y": 53,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 3,
+     "image": "images/gui_btn_talk-sheet0.png",
+     "sheet_id": 1463,
+     "x": 53,
+     "y": 53,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 4,
+     "image": "images/gui_btn_talk-sheet1.png",
+     "sheet_id": 604,
+     "x": 0,
+     "y": 0,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 5,
+     "image": "images/gui_btn_talk-sheet2.png",
+     "sheet_id": 604,
+     "x": 0,
+     "y": 0,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 6,
+     "image": "images/gui_btn_talk-sheet0.png",
+     "sheet_id": 1463,
+     "x": 53,
+     "y": 1,
+     "width": 50,
+     "height": 50,
+     "origin_x": 1.0,
+     "origin_y": 0.6000000238418579,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/gui_btn_talk-sheet0.png",
+    "images/gui_btn_talk-sheet1.png",
+    "images/gui_btn_talk-sheet2.png"
+   ],
+   "all_images_present": true
+  },
+  "1341": {
+   "object_name": "t1341",
+   "role": "terminal spawn object",
+   "behavior_names": [
+    "Pin"
+   ],
+   "frames": [
+    {
+     "animation": "Default",
+     "frame": 0,
+     "image": "images/fushe_buff-sheet0.png",
+     "sheet_id": 178,
+     "x": 0,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 1,
+     "image": "images/fushe_buff-sheet1.png",
+     "sheet_id": 178,
+     "x": 0,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    },
+    {
+     "animation": "Default",
+     "frame": 2,
+     "image": "images/fushe_buff-sheet2.png",
+     "sheet_id": 178,
+     "x": 0,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "origin_x": 0.5,
+     "origin_y": 0.5,
+     "exists_in_assets": true
+    }
+   ],
+   "images": [
+    "images/fushe_buff-sheet0.png",
+    "images/fushe_buff-sheet1.png",
+    "images/fushe_buff-sheet2.png"
+   ],
+   "all_images_present": true
+  }
+ },
+ "item_351": {
+  "item_id": 351,
+  "name": "Shirt",
+  "construct_object": null,
+  "construct_object_raw": 65535,
+  "description": "A common long-sleeved, button up, cloth garment for the upper body made from polyester and cotton.\n\u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \nSlots: +1          Heat: +3\n\u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \u0336 \nCan be torn into rags.\n",
+  "item_activate_branches": [],
+  "spawn_drop_evidence": {
+   "found": true,
+   "actions": [
+    {
+     "action_uid": 109782208240297,
+     "event_uid": 540017913692856,
+     "result_expr": [
+      0,
+      351
+     ],
+     "args": [
+      13,
+      [
+       7,
+       [
+        0,
+        351
+       ]
+      ],
+      [
+       7,
+       [
+        19,
+        80,
+        [
+         [
+          20,
+          218,
+          65,
+          false,
+          null
+         ]
+        ]
+       ]
+      ],
+      [
+       7,
+       [
+        19,
+        80,
+        [
+         [
+          20,
+          218,
+          66,
+          false,
+          null
+         ]
+        ]
+       ]
+      ],
+      [
+       7,
+       [
+        0,
+        -1
+       ]
+      ],
+      [
+       7,
+       [
+        0,
+        -1
+       ]
+      ],
+      [
+       7,
+       [
+        0,
+        -1
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "mp_item_table_entry": null,
+  "frames": [],
+  "verdict": "no_artwork",
+  "verdict_reason": "Original item table maps item 351 to Construct object 65535 (no object), so the source defines no sprite object or animation frame for it. MDZItemTable in mp_itemtable.js and the sprite catalog have no entry for 351. Item 352 (\"Shirt\") maps to object 48, which owns the shirt_green/shirt_gray clothing-layer sheets; item 351 has no such mapping.",
+  "related_clothing_art": {
+   "48": {
+    "object_name": "t48",
+    "frames_total": 45,
+    "images": [
+     "images/shirt_green-sheet0.png",
+     "images/shirt_green-sheet1.png",
+     "images/shirt_green-sheet2.png"
+    ],
+    "sample": [
+     {
+      "animation": "idle_down",
+      "frame": 0,
+      "image": "images/shirt_green-sheet0.png",
+      "sheet_id": 1035,
+      "x": 1,
+      "y": 1,
+      "width": 30,
+      "height": 30,
+      "exists_in_assets": true
+     },
+     {
+      "animation": "idle_up",
+      "frame": 0,
+      "image": "images/shirt_green-sheet0.png",
+      "sheet_id": 1035,
+      "x": 33,
+      "y": 1,
+      "width": 30,
+      "height": 30,
+      "exists_in_assets": true
+     }
+    ]
+   },
+   "64": {
+    "object_name": "t64",
+    "frames_total": 45,
+    "images": [
+     "images/shirt_gray-sheet0.png",
+     "images/shirt_gray-sheet1.png",
+     "images/shirt_gray-sheet2.png"
+    ],
+    "sample": [
+     {
+      "animation": "idle_down",
+      "frame": 0,
+      "image": "images/shirt_gray-sheet0.png",
+      "sheet_id": 1014,
+      "x": 1,
+      "y": 1,
+      "width": 30,
+      "height": 30,
+      "exists_in_assets": true
+     },
+     {
+      "animation": "idle_up",
+      "frame": 0,
+      "image": "images/shirt_gray-sheet0.png",
+      "sheet_id": 1014,
+      "x": 33,
+      "y": 1,
+      "width": 30,
+      "height": 30,
+      "exists_in_assets": true
+     }
+    ]
+   }
+  },
+  "loot_source_pools_presence": {
+   "file": "include/minidayz/generated/loot_source_pools.hpp",
+   "lines_with_351": [
+    9,
+    38,
+    39,
+    61
+   ],
+   "meaning": "item 351 appears in generated source loot pools, so it can spawn as loot even though it has no icon art."
+  }
+ },
+ "asset_gaps": [
+  {
+   "object": null,
+   "item": 351,
+   "image": null,
+   "expected_asset": null,
+   "reason": "item 351 has no Construct sprite object (65535)"
+  }
+ ],
+ "summary": {
+  "item_351": "no artwork in the original source; only text (name + description) and loot-pool membership exist.",
+  "throwables": "all sprite sheets for t265, t267, t899, t928, t1023 exist under assets/gfx.",
+  "terminal_visuals": "all sprite sheets for t199, t308, t336, t340, t608, t609, t736, t1341 exist under assets/gfx.",
+  "blocking_gaps": [
+   "item 351 has no sprite object/frame, so no icon can be drawn from source art."
+  ]
+ }
+}

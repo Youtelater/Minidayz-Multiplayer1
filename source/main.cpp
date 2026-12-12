@@ -48,6 +48,8 @@
 #include "minidayz/source_bleeding_decals.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
 #include "minidayz/source_adrenaline.hpp"
+#include "minidayz/source_stimulant.hpp"
+#include "minidayz/source_terminal_visuals.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
 #include "minidayz/stage1_data_access.hpp"
@@ -190,6 +192,8 @@ public:
             source_energy_drink_.clear();
         if (restored && !source_adrenaline_.restore(restored->source_adrenaline_seconds))
             source_adrenaline_.clear();
+        if (restored && !source_stimulant_.restore(restored->source_stimulant_seconds))
+            source_stimulant_.clear();
         if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
         // Preview-only movement tuning. Source-equivalent values still need
@@ -276,6 +280,7 @@ public:
         if(!item_use_runtime_.restore(restored->pending_item_use))return false;
         if(!source_energy_drink_.restore(restored->source_energy_seconds) ||
            !source_adrenaline_.restore(restored->source_adrenaline_seconds) ||
+           !source_stimulant_.restore(restored->source_stimulant_seconds) ||
            !source_survival_.restore(restored->source_survival))return false;
         if(!perks_.restore(restored->perks))return false;
         saved_terminal_=restored->terminal;
@@ -507,6 +512,11 @@ public:
         if(!secondary && item_id==minidayz::items::ItemUseRuntime::kAdrenaline &&
            use_source_adrenaline(slot))
             return true;
+        // Root item 710 branch 606595127523305 is a timed stimulant, not a
+        // stat row: consume one, +10 health, Timer ssxs and a one-second lock.
+        if(!secondary && item_id==minidayz::items::ItemUseRuntime::kStimulant &&
+           use_source_stimulant(slot))
+            return true;
         const bool used=minidayz::items::use_item_from_inventory(
             inventory_,slot,player_,preview_rules_,secondary,
             perks_.item_use_flags(),&item_use_runtime_);
@@ -577,6 +587,27 @@ public:
         return true;
     }
 
+    // Root item 710 branch 606595127523305 child 325165108442283: consume
+    // one Stimulant, cue adrenaline_use, start the 120 s Timer ssxs, set
+    // perk_ssxs, add 10 health, then Wait(1) with player var21 set.
+    bool use_source_stimulant(std::size_t slot) noexcept {
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() ||
+           item->item_id!=minidayz::items::ItemUseRuntime::kStimulant ||
+           item->count<1 || !player_.state().alive)return false;
+        if(item_use_runtime_.busy())return false;
+        const auto before=inventory_.snapshot();
+        if(!inventory_.remove(slot,1))return false;
+        if(!item_use_runtime_.begin_stimulant()){
+            (void)inventory_.restore(before);
+            return false;
+        }
+        source_stimulant_.start();
+        player_.heal(minidayz::stage1::SourceStimulant::kSourceHealthGain,
+                     preview_rules_.max_health);
+        return true;
+    }
+
     static bool complete_source_consumption(void* context,std::uint16_t id,
                                               bool secondary) noexcept {
         auto* scene=static_cast<WorldPreviewScene*>(context);
@@ -590,6 +621,11 @@ public:
             scene->player_.heal(
                 minidayz::stage1::SourceAdrenaline::kSourceStatsHealthBonus,
                 scene->preview_rules_.max_health);
+            return true;
+        }
+        if(id==minidayz::items::ItemUseRuntime::kStimulant){
+            // The source Wait(1) only clears player var21 and calls
+            // Update_Stats; the health and timer began at activation.
             return true;
         }
         if(id==minidayz::items::ItemUseRuntime::kCigarettes){
@@ -663,7 +699,7 @@ public:
         if(has_terminal)terminal_snapshot=source_terminal_snapshot();
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -1936,11 +1972,16 @@ public:
                 player_.heal(minidayz::stage1::SourceAdrenaline::kSourceExpiryHealth-health,
                              preview_rules_.max_health);
         }
+        // Root item 710 expiry 2931530628810677 clears perk_ssxs and removes
+        // the source icon t1189. It does not change health.
+        if(source_stimulant_.update(dt))source_stimulant_.clear();
         source_survival_.check_isolation_gear(isolation_gear_ready());
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
         // Player stats event 140825177422390: perk_mf adds 20 to speed.
         speed_effects.adrenaline_boost=source_adrenaline_.speed_bonus();
+        // Player stats event 478728625906973: perk_ssxs adds 20 to var3.
+        speed_effects.stimulant_boost=source_stimulant_.speed_bonus();
         update_wire_contacts(old_x,old_y,dt);
         speed_effects.damage_slowdown=wire_slowdown_.penalty();
         speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
@@ -5323,7 +5364,9 @@ private:
         }
         const auto* placed=source_terminal_placement();
         if(placed){
-            float x=placed->x+(source_terminal_.active()?50.0f:-50.0f);
+            // Source SetPosition [193,47] is terminal.x + 50 in BOTH
+            // directions: the terminal itself moved 610 px first.
+            float x=minidayz::stage1::terminal_player_x(placed->x);
             if(x<0.0f)x=0.0f;
             if(x>minidayz::WorldSystem::kSourceMapWidth)
                 x=minidayz::WorldSystem::kSourceMapWidth;
@@ -6569,6 +6612,7 @@ private:
     minidayz::items::ItemUseRuntime item_use_runtime_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
+    minidayz::stage1::SourceStimulant source_stimulant_{};
     minidayz::items::SourceSurvivalState source_survival_{};
     float source_dead_animation_elapsed_{};
     minidayz::items::SourcePerkSystem perks_{};

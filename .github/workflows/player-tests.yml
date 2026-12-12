@@ -661,6 +661,30 @@ jobs:
             tests/source_adrenaline_tests.cpp -o source_adrenaline_tests
           ./source_adrenaline_tests
 
+      - name: Verify original Stimulants 710 source branches
+        run: python3 tests/test_original_stimulant_source.py
+
+      - name: Test original Stimulants 710 effect runtime
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_stimulant_tests.cpp -o source_stimulant_tests
+          ./source_stimulant_tests
+
+      - name: Verify original throwable source values
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_throwable_tests.cpp -o source_throwable_tests
+          ./source_throwable_tests
+
+      - name: Verify original terminal return-path visuals
+        run: python3 tests/test_original_terminal_visuals_source.py
+
+      - name: Test original terminal return-path visuals runtime
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_terminal_visuals_tests.cpp -o source_terminal_visuals_tests
+          ./source_terminal_visuals_tests
+
       - name: Verify original Construct bunker lootbox event and frame atlas
         run: python3 tests/test_original_interior_container_contract.py
 

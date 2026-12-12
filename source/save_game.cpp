@@ -390,6 +390,8 @@ constexpr int kLinerPrefix=0x4e;
 constexpr int kTerminalPrefix=0x54;
 // Root item 45 branch 674154730188204 Timer mf, 20 seconds.
 constexpr int kAdrenalinePrefix=0x41;
+// Root item 710 branch 606595127523305 Timer ssxs, 120 seconds.
+constexpr int kStimulantPrefix=0x43;
 bool read_terminal_state(std::FILE* f,items::SourceRadiationTerminal::Snapshot& s) noexcept {
     int fuel=0,active=0,map_fs=0,phase=0;
     if(std::fread(&fuel,sizeof(int),1,f)!=1 ||
@@ -894,6 +896,12 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             minidayz::stage1::SourceAdrenaline::valid(candidate.source_adrenaline_seconds);
         if(body_ok)next=std::fgetc(file);
     }
+    candidate.source_stimulant_seconds=0.0f;
+    if(body_ok && candidate.version>=22 && next==kStimulantPrefix){
+        body_ok=std::fread(&candidate.source_stimulant_seconds,sizeof(float),1,file)==1 &&
+            minidayz::stage1::SourceStimulant::valid(candidate.source_stimulant_seconds);
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1026,7 +1034,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       bool legacy_service_quotas, WorldVisualSlot visual_slot,
                       bool legacy_service_locations,                      const items::SourceSurvivalState* survival,
                       const items::SourceRadiationTerminal::Snapshot* terminal,
-                      const stage1::SourceAdrenaline* source_adrenaline) noexcept {
+                      const stage1::SourceAdrenaline* source_adrenaline,
+                      const stage1::SourceStimulant* source_stimulant) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -1040,6 +1049,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.world_level = world_level;
     save.source_energy_seconds=source_energy?source_energy->remaining():0.0f;
     save.source_adrenaline_seconds=source_adrenaline?source_adrenaline->remaining():0.0f;
+    save.source_stimulant_seconds=source_stimulant?source_stimulant->remaining():0.0f;
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
@@ -1071,6 +1081,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
             save.source_energy_seconds) ||
         !minidayz::stage1::SourceAdrenaline::valid(
             save.source_adrenaline_seconds) ||
+        !minidayz::stage1::SourceStimulant::valid(
+            save.source_stimulant_seconds) ||
         !std::isfinite(save.player.x) || !std::isfinite(save.player.y) ||
         save.player.x < 0.0f || save.player.y < 0.0f ||
         save.player.x > minidayz::WorldSystem::kSourceMapWidth ||
@@ -1163,6 +1175,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          (save.source_adrenaline_seconds==0.0f ||
                             (std::fputc(kAdrenalinePrefix,file)!=EOF &&
                              std::fwrite(&save.source_adrenaline_seconds,sizeof(float),1,file)==1)) &&
+                         (save.source_stimulant_seconds==0.0f ||
+                            (std::fputc(kStimulantPrefix,file)!=EOF &&
+                             std::fwrite(&save.source_stimulant_seconds,sizeof(float),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1212,13 +1227,14 @@ bool write_saved_game(std::uint32_t seed,
                       bool legacy_service_quotas, WorldVisualSlot visual_slot,
                       bool legacy_service_locations,const items::SourceSurvivalState* survival,
                       const items::SourceRadiationTerminal::Snapshot* terminal,
-                      const stage1::SourceAdrenaline* source_adrenaline) noexcept {
+                      const stage1::SourceAdrenaline* source_adrenaline,
+                      const stage1::SourceStimulant* source_stimulant) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant);
 }
 
 } // namespace minidayz::persistence

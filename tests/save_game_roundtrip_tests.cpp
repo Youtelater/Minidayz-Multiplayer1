@@ -389,6 +389,26 @@ int main() {
     assert(load_saved_game_from_path(restored,kFile));
     assert(restored.source_adrenaline_seconds==0.0f);
 
+    // Root item 710 branch 606595127523305 starts the 120 s Timer ssxs.
+    // Continue must keep the remaining time; a plain save must clear it.
+    stage1::SourceStimulant stimulant{};
+    stimulant.start();
+    assert(!stimulant.update(12.5f));
+    assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
+        tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, 0, nullptr, false, false, false, false, false,
+        false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, &stimulant));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.source_stimulant_seconds==107.5f);
+    stage1::SourceStimulant resumed_stimulant{};
+    assert(resumed_stimulant.restore(restored.source_stimulant_seconds));
+    assert(resumed_stimulant.speed_bonus()==20.0f);
+    assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
+        tents, kFile, kTemp));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.source_stimulant_seconds==0.0f);
+
     // Root 797144812481933 terminal fuel plus map_fs mode, frame and the
     // displaced x survive Continue. An invalid snapshot must be refused
     // before the temporary file is touched.

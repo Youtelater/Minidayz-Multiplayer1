@@ -13,6 +13,7 @@
 #include "minidayz/item_use_runtime.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
 #include "minidayz/source_adrenaline.hpp"
+#include "minidayz/source_stimulant.hpp"
 #include "minidayz/source_survival_state.hpp"
 #include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/perks.hpp"
@@ -82,6 +83,9 @@ struct BasicSavedGame {
     // Root item 45 branch 674154730188204 starts the 20s Timer mf.
     // Appended last so the fixed legacy body stays byte-compatible.
     float source_adrenaline_seconds{};
+    // Root item 710 branch 606595127523305 starts the 120s Timer ssxs.
+    // Appended last so the fixed legacy body stays byte-compatible.
+    float source_stimulant_seconds{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -110,6 +114,7 @@ struct BasicSavedGame {
         quick_pistol=b.quick_pistol;
         source_energy_seconds=b.source_energy_seconds;
         source_adrenaline_seconds=b.source_adrenaline_seconds;
+        source_stimulant_seconds=b.source_stimulant_seconds;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -156,7 +161,8 @@ bool write_saved_game(std::uint32_t seed,
                       bool legacy_service_locations = false,
                       const items::SourceSurvivalState* survival = nullptr,
                       const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
-                      const stage1::SourceAdrenaline* source_adrenaline = nullptr) noexcept;
+                      const stage1::SourceAdrenaline* source_adrenaline = nullptr,
+                      const stage1::SourceStimulant* source_stimulant = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -191,5 +197,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                                      bool legacy_service_locations = false,
                                const items::SourceSurvivalState* survival = nullptr,
                                const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
-                      const stage1::SourceAdrenaline* source_adrenaline = nullptr) noexcept;
+                                                     const stage1::SourceAdrenaline* source_adrenaline = nullptr,
+                               const stage1::SourceStimulant* source_stimulant = nullptr) noexcept;
 } // namespace minidayz::persistence
