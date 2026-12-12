@@ -676,6 +676,9 @@ jobs:
             tests/source_throwable_tests.cpp -o source_throwable_tests
           ./source_throwable_tests
 
+      - name: Verify original fragment damage value
+        run: python3 tests/test_original_explosion_damage_source.py
+
       - name: Verify original terminal return-path visuals
         run: python3 tests/test_original_terminal_visuals_source.py
 

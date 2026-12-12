@@ -637,13 +637,19 @@ public:
         source_furniture_feedback_="THROWN";
         source_furniture_feedback_seconds_=2.0f;
     }
-    // Native shrapnel path. The source creates 24 mosin_bullet objects with
-    // a random 0..360 angle, but it gives no speed, lifetime or damage value.
-    // These three numbers are the port's choice, not source values.
+    // Source shrapnel: event 3262469455501187 creates 24 mosin_bullet
+    // objects with a random 0..360 angle. The fragment damage value lives in
+    // the Grenade launcher function (UID 374139560228209): its local variable
+    // Frag_Damage is 45, and event 780678725173507 subtracts a random 0..4
+    // from it, floored at 0. The thrown-grenade event itself never writes the
+    // damage, so 45 minus 0..4 is the only fragment value the source has.
+    // t273 has no Bullet behaviour, so pellet speed and lifetime are native
+    // choices needed to give the pellets a path. They are not source values.
     static constexpr float kSourceShrapnelSpeed=300.0f;
     static constexpr float kSourceShrapnelSeconds=0.35f;
-    static constexpr float kSourceShrapnelDamage=10.0f;
+    static constexpr float kSourceShrapnelDamage=45.0f;
     static constexpr float kSourceShrapnelRadius=10.0f;
+    static constexpr int kSourceShrapnelDamageSpread=4;
     void spawn_source_shrapnel(float x,float y) noexcept {
         for(auto& pellet:source_shrapnel_){
             const float unit=static_cast<float>(
@@ -682,7 +688,12 @@ public:
                 const auto* npc=npcs_.actor(i);
                 if(npc && npc->alive &&
                    std::hypot(npc->x-pellet.x,npc->y-pellet.y)<=kSourceShrapnelRadius){
-                    npcs_.damage(i,kSourceShrapnelDamage);
+                    // Event 780678725173507: max(0, Frag_Damage - random 0..4).
+                    const int roll=static_cast<int>(
+                        world_.source_random()() %
+                        (kSourceShrapnelDamageSpread+1));
+                    npcs_.damage(i,std::max(0.0f,
+                        kSourceShrapnelDamage-static_cast<float>(roll)));
                     pellet.active=false;
                     break;
                 }
