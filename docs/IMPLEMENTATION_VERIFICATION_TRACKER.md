@@ -1887,3 +1887,8 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - User report: dragging a stack to the left side of the inventory never dropped it. The drag release only handled a valid cell, an equipment card or a move, so any other release silently cancelled. Added `ui::inventory_drop_zone` (left of the item grid, excluding the Details and nearby paging buttons) and a release branch that calls the same `drop_from_inventory` and drop audio as the L key. `inventory_touch_layout_tests` covers the zone.
 - Item popup drew a text `"i"` at the head, which read as `I HATCHET` before every name. It now draws the source info glyph (292:0:0) in that slot.
 - The wider inventory layout still differs from the original mobile screen. This entry fixes the drop gesture and the popup head only; no layout redesign.
+
+### December 12 — Step 4B hatchet/fire axe tree-chop durability
+
+- `0840b60e` connects accepted native tree chops (items 202/204) to the existing fractional held melee wear dispatcher, using original event 2098275646157213 / action 622291358919957 (0.25 condition). Rejected tree contacts do not charge wear; final accepted hit does. Existing equipment wear handles breakage and fractional persistence.
+- The original `perk_wxnj == 1` exception is not represented in the current native perk system; this patch uses the default no-perk branch. The native X interaction adapts the original melee strike; exact source attack cadence/guards and emulator behavior still require verification. No new combat implementation. CI pending.
