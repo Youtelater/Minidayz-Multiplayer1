@@ -224,7 +224,7 @@ void test_fire_field() {
     fire.update(4.75f);
     check(!fire.active(), "fire ends after 5 s");
     check(!fire.take_damage_tick(), "dead fire does no damage");
-    near(SourceFireField::kSourceDamage, 10.0f, 0.001f, "fire damage 10");
+    near(SourceFireField::kSourceDamage, 15.0f, 0.001f, "fire damage 15");
 }
 
 void test_flare_light() {

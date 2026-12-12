@@ -50,6 +50,7 @@
 #include "minidayz/source_adrenaline.hpp"
 #include "minidayz/source_stimulant.hpp"
 #include "minidayz/source_terminal_visuals.hpp"
+#include "minidayz/source_throwable.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
 #include "minidayz/stage1_data_access.hpp"
@@ -517,6 +518,12 @@ public:
         if(!secondary && item_id==minidayz::items::ItemUseRuntime::kStimulant &&
            use_source_stimulant(slot))
             return true;
+        // Root Throwing group: item activation sets player variable27 and a
+        // ten-second timer. The item is consumed on the drag release, not here.
+        if(!secondary &&
+           minidayz::stage1::SourceThrowable::throwable_item(item_id) &&
+           arm_source_throwable(slot))
+            return true;
         const bool used=minidayz::items::use_item_from_inventory(
             inventory_,slot,player_,preview_rules_,secondary,
             perks_.item_use_flags(),&item_use_runtime_);
@@ -585,6 +592,129 @@ public:
         source_adrenaline_.start();
         source_survival_.complete_item(minidayz::items::ItemUseRuntime::kAdrenaline,false);
         return true;
+    }
+
+    // Root Throwing group: arm player variable27, then throw on the bottom
+    // screen drag release. C-4 747 is a placement and stays out until its
+    // detonation trigger is decoded.
+    bool arm_source_throwable(std::size_t slot) noexcept {
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id==747 ||
+           !player_.state().alive)return false;
+        if(item_use_runtime_.busy() || source_throwable_.active())return false;
+        if(!source_throwable_.arm(item->item_id))return false;
+        throw_slot_=slot;
+        source_furniture_feedback_="THROW: DRAG ON THE TOUCH SCREEN";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+    void update_source_throw_touch(const minidayz::InputState& input) noexcept {
+        if(!source_throwable_.armed()){
+            throw_drag_active_=false;
+            return;
+        }
+        if(input.touching && !throw_drag_active_){
+            throw_drag_active_=true;
+            throw_drag_start_x_=static_cast<float>(input.touch.px);
+            throw_drag_start_y_=static_cast<float>(input.touch.py);
+        }
+        if(input.touching || !throw_drag_active_)return;
+        throw_drag_active_=false;
+        const float dx=static_cast<float>(input.touch.px)-throw_drag_start_x_;
+        const float dy=static_cast<float>(input.touch.py)-throw_drag_start_y_;
+        if(std::hypot(dx,dy)<8.0f)return;
+        const auto* item=inventory_.slot(throw_slot_);
+        if(!item || item->empty()){
+            source_throwable_.cancel();
+            return;
+        }
+        // Source release: speed = distance * 1.5 and gravity = distance *
+        // 0.75, with the drag vector as the release offset from the player.
+        if(!source_throwable_.throw_at(player_.state().x,player_.state().y,
+               player_.state().x+dx,player_.state().y+dy))
+            return;
+        (void)inventory_.remove(throw_slot_,1);
+        source_furniture_feedback_="THROWN";
+        source_furniture_feedback_seconds_=2.0f;
+    }
+    // Native shrapnel path. The source creates 24 mosin_bullet objects with
+    // a random 0..360 angle, but it gives no speed, lifetime or damage value.
+    // These three numbers are the port's choice, not source values.
+    static constexpr float kSourceShrapnelSpeed=300.0f;
+    static constexpr float kSourceShrapnelSeconds=0.35f;
+    static constexpr float kSourceShrapnelDamage=10.0f;
+    static constexpr float kSourceShrapnelRadius=10.0f;
+    void spawn_source_shrapnel(float x,float y) noexcept {
+        for(auto& pellet:source_shrapnel_){
+            const float unit=static_cast<float>(
+                world_.source_random()()>>8)/16777216.0f;
+            const float angle=6.2831853f*unit;
+            pellet={x,y,std::cos(angle)*kSourceShrapnelSpeed,
+                    std::sin(angle)*kSourceShrapnelSpeed,
+                    kSourceShrapnelSeconds,true};
+        }
+    }
+    void advance_source_throwable(float dt) noexcept {
+        const float step=std::isfinite(dt)&&dt>0.0f?dt:0.0f;
+        if(step<=0.0f)return;
+        source_fire_.update(step);
+        source_flare_.update(step);
+        if(source_smoke_seconds_>0.0f)
+            source_smoke_seconds_=std::max(0.0f,source_smoke_seconds_-step);
+        // Molotov flames: source event 366874236958038 calls NPC_get_damage
+        // 15 while an NPC overlaps t900/t901/t1389.
+        while(source_fire_.take_damage_tick()){
+            for(std::size_t i=0;i<npcs_.count();++i){
+                const auto* npc=npcs_.actor(i);
+                if(npc && npc->alive &&
+                   std::hypot(npc->x-source_fire_.x(),npc->y-source_fire_.y())<=
+                       source_fire_.radius())
+                    npcs_.damage(i,minidayz::stage1::SourceThrowable::
+                        kSourceFireDamage);
+            }
+        }
+        for(auto& pellet:source_shrapnel_){
+            if(!pellet.active)continue;
+            pellet.x+=pellet.vx*step;
+            pellet.y+=pellet.vy*step;
+            pellet.life=std::max(0.0f,pellet.life-step);
+            for(std::size_t i=0;i<npcs_.count();++i){
+                const auto* npc=npcs_.actor(i);
+                if(npc && npc->alive &&
+                   std::hypot(npc->x-pellet.x,npc->y-pellet.y)<=kSourceShrapnelRadius){
+                    npcs_.damage(i,kSourceShrapnelDamage);
+                    pellet.active=false;
+                    break;
+                }
+            }
+            if(pellet.life<=0.0f)pellet.active=false;
+        }
+        if(!source_throwable_.active())return;
+        const bool hit=source_throwable_.flying() &&
+            blocked(this,source_throwable_.x(),source_throwable_.y());
+        source_throwable_.update(step,hit);
+        minidayz::stage1::SourceThrowable::Impact impact{};
+        while(source_throwable_.take_impact(impact)){
+            switch(impact.type){
+            case minidayz::stage1::SourceThrowable::Impact::Type::fire:
+                source_fire_.start(impact.x,impact.y);
+                break;
+            case minidayz::stage1::SourceThrowable::Impact::Type::flare_light:
+                source_flare_.start(impact.x,impact.y);
+                break;
+            case minidayz::stage1::SourceThrowable::Impact::Type::smoke:
+                // The source never sets a smoke fade time, so the area is
+                // drawn for a native ten seconds and does no damage.
+                source_smoke_x_=impact.x;
+                source_smoke_y_=impact.y;
+                source_smoke_seconds_=10.0f;
+                break;
+            case minidayz::stage1::SourceThrowable::Impact::Type::explosion:
+                spawn_source_shrapnel(impact.x,impact.y);
+                break;
+            default: break;
+            }
+        }
     }
 
     // Root item 710 branch 606595127523305 child 325165108442283: consume
@@ -1268,9 +1398,12 @@ public:
                 inventory_, equipment_, player_.state().x, player_.state().y, kNearbyLootRadius, ground_loot_pickup_access()))
             stage2_audio_.play_item_pickup();
         auto movement=read_player_movement(input);
+        update_source_throw_touch(input);
+        const bool throw_aim_touch=source_throwable_.armed() || throw_drag_active_;
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
             !perks_open_ && !details_open_ && update_live_nearby(input);
-        const bool touch_pressed = !nearby_consumed && input.touching && !touch_down_;
+        const bool touch_pressed = !throw_aim_touch && !nearby_consumed &&
+            input.touching && !touch_down_;
         const auto popup = selected_item_popup();
         int popup_action=-1;
         if(touch_pressed && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ &&
@@ -1278,7 +1411,7 @@ public:
             const int row=(input.touch.py-popup.rect.y)/minidayz::items::ui::kItemPopupRowHeight;
             popup_action=row==0?6:popup.actions[static_cast<std::size_t>(row-1)];
         }
-        const bool touch_released = !input.touching && touch_down_;
+        const bool touch_released = !throw_aim_touch && !input.touching && touch_down_;
 
         // Cycle inventory -> crafting -> tent storage -> perks -> inventory.
         // Every Stage 2 panel stays on the lower 3DS touchscreen.
@@ -1975,6 +2108,7 @@ public:
         // Root item 710 expiry 2931530628810677 clears perk_ssxs and removes
         // the source icon t1189. It does not change health.
         if(source_stimulant_.update(dt))source_stimulant_.clear();
+        advance_source_throwable(dt);
         source_survival_.check_isolation_gear(isolation_gear_ready());
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
@@ -3221,6 +3355,34 @@ public:
                     npc->animation_index, npc->animation_frame,
                     npc->x, npc->y, 1.0f, 1.0f,npc_body_depth);
             }
+        }
+        // Source thrown bodies and their effects. The bodies keep their
+        // original source artwork; the fire and flare light use the source
+        // object ids and the source 300 px flare light size.
+        const float throw_depth=
+            minidayz::world_source::source_world_layer_depth(29,0,0);
+        if(source_throwable_.flying()||source_throwable_.resting()){
+            const auto* spec=minidayz::stage1::SourceThrowable::spec_for_kind(
+                source_throwable_.kind());
+            if(spec)(void)renderer.draw_source_sprite(spec->visual_object,0,0,
+                source_throwable_.x(),source_throwable_.y(),1.0f,1.0f,
+                throw_depth+0.001f);
+        }
+        if(source_fire_.active())
+            (void)renderer.draw_source_sprite(900,0,0,source_fire_.x(),
+                source_fire_.y(),1.0f,1.0f,throw_depth+0.001f);
+        if(source_flare_.active())
+            renderer.draw_solid_rect(source_flare_.x()-150.0f,
+                source_flare_.y()-150.0f,300.0f,300.0f,
+                C2D_Color32(255,190,90,40),throw_depth-0.001f);
+        if(source_smoke_seconds_>0.0f)
+            renderer.draw_solid_rect(source_smoke_x_-125.0f,
+                source_smoke_y_-125.0f,250.0f,250.0f,
+                C2D_Color32(200,200,200,60),throw_depth-0.001f);
+        for(const auto& pellet:source_shrapnel_){
+            if(!pellet.active)continue;
+            renderer.draw_solid_rect(pellet.x-1.5f,pellet.y-1.5f,3.0f,3.0f,
+                C2D_Color32(255,220,120,255),throw_depth+0.002f);
         }
 
         };
@@ -6613,6 +6775,19 @@ private:
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::stage1::SourceStimulant source_stimulant_{};
+    minidayz::stage1::SourceThrowable source_throwable_{};
+    minidayz::stage1::SourceFireField source_fire_{};
+    minidayz::stage1::SourceFlareLight source_flare_{};
+    struct SourceShrapnel {
+        float x{},y{},vx{},vy{},life{};
+        bool active{};
+    };
+    static constexpr std::size_t kSourceShrapnelCount=24;
+    std::array<SourceShrapnel,kSourceShrapnelCount> source_shrapnel_{};
+    std::size_t throw_slot_{};
+    bool throw_drag_active_{};
+    float throw_drag_start_x_{},throw_drag_start_y_{};
+    float source_smoke_x_{},source_smoke_y_{},source_smoke_seconds_{};
     minidayz::items::SourceSurvivalState source_survival_{};
     float source_dead_animation_elapsed_{};
     minidayz::items::SourcePerkSystem perks_{};

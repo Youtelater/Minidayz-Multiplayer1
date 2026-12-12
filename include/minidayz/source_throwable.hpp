@@ -41,10 +41,10 @@ namespace minidayz::stage1 {
 // explosion or smoke effect runs (events 3262469455501187 and 182093767999487).
 //
 // Molotov impact (event 687836433584877, condition 899:256, on collision with
-// "Buildings"): sound "bottle_break_0", light t261 Fade 5, and fire objects
-// t900/t901 with Fade 5 pinned around the impact. The fire damage zone t1390
-// applies NPC_get_damage 10 (event 402412114325655, Molotov_damage) and the
-// shared "damage_cd" variable is 0.25 seconds.
+// "Buildings"): sound "bottle_break_0", light t261 Fade 5, and two t900 plus
+// three t901 flames with Fade 5 pinned around the impact. Event 366874236958038
+// calls NPC_get_damage 15 while an NPC overlaps t900/t901/t1389. It has no
+// source cooldown; the 0.25 s repeat in this port is a native interval.
 //
 // The explosion damage value is NOT a single constant in the source: the
 // damage zone instance variable 0 carries the base and the call subtracts a
@@ -122,8 +122,10 @@ public:
     static constexpr float kSourceFireSeconds = 5.0f;
     // 900:97 / 901:97 random angle 0..360 and random distance 0..100.
     static constexpr float kSourceFireRadius = 100.0f;
-    // Molotov_damage NPC_get_damage 10 and "damage_cd" 0.25.
-    static constexpr float kSourceFireDamage = 10.0f;
+    // Event 366874236958038 calls NPC_get_damage 15 while an NPC overlaps
+    // t900/t901/t1389. The source is an overlap condition, so there is no
+    // source cooldown; 0.25 s is the port's native repeat interval.
+    static constexpr float kSourceFireDamage = 15.0f;
     static constexpr float kSourceFireDamageInterval = 0.25f;
     // 1024 frame "grenade_smoke_area" is 250 px wide.
     static constexpr float kSourceSmokeRadius = 250.0f;
