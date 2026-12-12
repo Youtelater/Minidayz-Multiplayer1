@@ -293,7 +293,12 @@ jobs:
           source /etc/profile
           
           make clean
-          make
+          if ! make 2>&1 | tee build.log; then
+            grep -m 8 -E "error:|Error|undefined reference" build.log | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            exit 1
+          fi
           test -s minidayz-3ds.3dsx
 
       - name: Trace original straight-road texture rectangle actions
