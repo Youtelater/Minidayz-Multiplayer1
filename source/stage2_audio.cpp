@@ -362,12 +362,41 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
     int& loaded_cue=treefall ? loaded_treefall_cue_ : loaded_world_cue_;
     if (loaded_cue!=static_cast<int>(index)) {
         stop_voice(voice);
-        if(clips_[voice].pcm)linearFree(clips_[voice].pcm);
-        clips_[voice]={};
-        waves_[voice]={};
-        loaded_cue=-1;
-        if(!load_wav(files[index],clips_[voice]))return;
-        loaded_cue=static_cast<int>(index);
+        // A doorway plays the open cue, then the close cue. The shared world
+        // voice used to free and reread each WAV from ROMFS in the frame that
+        // changed it, which stalls once per door pass. Keep the other door
+        // cue in one spare buffer so the open/close pair alternates without
+        // touching the filesystem again.
+        const bool door_cue=index>=6u && index<=9u;
+        const bool previous_door=loaded_cue>=6 && loaded_cue<=9;
+        if (door_cue && world_spare_cue_==static_cast<int>(index)) {
+            if (previous_door) {
+                Clip previous=clips_[voice];
+                clips_[voice]=world_spare_;
+                world_spare_=previous;
+                world_spare_cue_=loaded_cue;
+            } else {
+                if (clips_[voice].pcm) linearFree(clips_[voice].pcm);
+                clips_[voice]=world_spare_;
+                world_spare_={};
+                world_spare_cue_=-1;
+            }
+            waves_[voice]={};
+            loaded_cue=static_cast<int>(index);
+        } else {
+            if (door_cue && previous_door) {
+                if (world_spare_.pcm) linearFree(world_spare_.pcm);
+                world_spare_=clips_[voice];
+                world_spare_cue_=loaded_cue;
+            } else if (clips_[voice].pcm) {
+                linearFree(clips_[voice].pcm);
+            }
+            clips_[voice]={};
+            waves_[voice]={};
+            loaded_cue=-1;
+            if(!load_wav(files[index],clips_[voice]))return;
+            loaded_cue=static_cast<int>(index);
+        }
     }
     play(voice);
 }
@@ -577,6 +606,9 @@ void Stage2Audio::shutdown() noexcept {
         if (clip.pcm) linearFree(clip.pcm);
         clip={};
     }
+    if (world_spare_.pcm) linearFree(world_spare_.pcm);
+    world_spare_={};
+    world_spare_cue_=-1;
     waves_={};
     drop_serial_=0;
     gear_drop_serial_=0;

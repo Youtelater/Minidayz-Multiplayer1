@@ -100,6 +100,11 @@ private:
     int weather_sample_variant_{-1};
     void set_weather_sample_variant(int variant) noexcept;
     int loaded_world_cue_{-1};
+    // A door pass plays open then close. Both cues use the shared world
+    // voice, so the other door cue is kept resident here instead of being
+    // reread from ROMFS in the frame that changes it.
+    Clip world_spare_{};
+    int world_spare_cue_{-1};
     int loaded_treefall_cue_{-1};
     int loaded_reload_cue_{-1};
     int reload_voice_{-1};
