@@ -32,7 +32,10 @@ grid=src.split("for(int local=0;local<16;++local) {",1)[1].split(
 assert "kOriginalInventoryCardArt" not in grid, (
     "Backpack slots must not be composed from full equipment cards")
 assert "const bool highlight=selected || (enabled && drag_target_slot_==index)" in grid
-assert "renderer.draw_solid_rect(x,y,cell.w,cell.h," in grid
+# The source background paints the slot grid. Native solid cell boxes must
+# not cover it; only the original selection outline is drawn on a highlight.
+assert "ui_art({294,0,0},x,y,cell.w,cell.h,0.55f)" in grid
+assert "draw_solid_rect(x,y,cell.w,cell.h," not in grid
 assert "if(!enabled && (!item || item->empty())) continue;" in grid
 assert "minidayz::items::ammo_box_rounds(*item) : item->count" in grid
 assert "amount_to_show > (ammo_box ? 0u : 1u)" in grid

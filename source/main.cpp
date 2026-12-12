@@ -2788,13 +2788,10 @@ public:
                 std::snprintf(gear_condition,sizeof(gear_condition),"%u%%",
                               static_cast<unsigned>(condition));
                 if(i==1 || i==2 || i==3 || i==5){
-                    const char* name=source_item_name(item_id);
-                    const auto title_x=x+w+2;
-                    const auto max_chars=i==5?20u:7u;
-                    if(i!=5 || active_bag_page().kind==0){
-                        draw_wrapped_item_name(renderer,name,title_x,y+1,max_chars,2);
-                        renderer.draw_text(gear_condition,title_x,y+17,0.15f);
-                    }
+                    // The original garment card shows only the condition
+                    // badge. The item name belongs to the popup, not the card.
+                    if(i!=5 || active_bag_page().kind==0)
+                        renderer.draw_text(gear_condition,x+w-13.0f,y+1.0f,0.15f);
                 }else if(reload_rule){
                     const auto bg=minidayz::items::ui::special_gear_cover(i);
                     char rounds[12]{};
@@ -3176,10 +3173,11 @@ public:
             // The visual cell and touch target use the same rectangle. The
             // underlying clothing textures may contain a different grid.
             const bool highlight=selected || (enabled && drag_target_slot_==index);
-            renderer.draw_solid_rect(x,y,cell.w,cell.h,
-                highlight?C2D_Color32(187,164,112,255):C2D_Color32(128,108,78,255),0.55f);
-            renderer.draw_solid_rect(x+1,y+1,cell.w-2,cell.h-2,
-                C2D_Color32(36,31,26,230),0.56f);
+            // The source inventory background already paints the slot grid.
+            // Paint only the original selection outline; solid native boxes
+            // covered that art and made the bag look unlike the original.
+            if(highlight)
+                (void)ui_art({294,0,0},x,y,cell.w,cell.h,0.55f);
             if(restricted){
                 const auto satchel=inventory_.equipped_satchel();
                 renderer.draw_text(satchel==459||satchel==753?"A":"M",
