@@ -1,0 +1,18 @@
+{
+  "source": "data/stage1/source_snapshot/part_*.jsonpart",
+  "note": "Fragment damage: the Grenade launcher function declares Frag_Damage; the thrown-grenade event creates 24 fragments but never writes their damage.",
+  "frag_damage_declarations": [
+    45
+  ],
+  "grenade_launcher_uid": 374139560228209,
+  "grenade_launcher_fragments_with_frag_damage": 12,
+  "thrown_grenade_uid": 3262469455501187,
+  "thrown_grenade_fragments": 24,
+  "thrown_grenade_angle_writes": 24,
+  "thrown_grenade_owner_writes": 24,
+  "thrown_grenade_damage_writes": 0,
+  "hit_event_uid": 780678725173507,
+  "hit_damage": "max(0, 730.var0 - random 0..4)",
+  "port_fragment_damage": 45.0,
+  "port_fragment_damage_spread": 4
+}
