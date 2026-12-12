@@ -142,4 +142,15 @@ int main(){
     assert(std::fabs(center.y-117.0f)<0.0001f);
     const auto outside=player_point(50000.0f,-5000.0f,bounds,viewport);
     assert(outside.x==308.0f && outside.y==32.0f);
+    // Readable window: 15x10 cells at the source 20 px tile size.
+    const auto start=minimap_window(0,0,16,33,15,10);
+    assert(start.rows==10 && start.columns==15);
+    assert(start.origin_x==0 && start.origin_y==0);
+    const auto middle=minimap_window(8,16,16,33,15,10);
+    assert(middle.origin_y==3 && middle.origin_x==9);
+    const auto last=minimap_window(15,32,16,33,15,10);
+    assert(last.origin_y==6 && last.origin_x==18);
+    const auto tiny=minimap_window(2,2,6,8,15,10);
+    assert(tiny.rows==6 && tiny.columns==8);
+    assert(tiny.origin_y==0 && tiny.origin_x==0);
 }

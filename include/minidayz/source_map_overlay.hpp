@@ -127,4 +127,30 @@ inline MapPoint player_point(float player_x,float player_y,
     return {rect.x+sx*rect.width,rect.y+sy*rect.height};
 }
 
+// The source grid is 33 x 16 cells with 20 px tiles. Fitting the whole grid
+// into the 320x240 touchscreen shrank every tile to about 9 px, so roads and
+// buildings were unreadable. Show a 15 x 10 cell window at the source tile
+// size, following the survivor and staying inside the grid.
+struct MinimapWindow {
+    int origin_x{}, origin_y{}; // first Array Y (horizontal) / X (vertical)
+    int columns{}, rows{};
+};
+
+constexpr int minimap_clamp(int value,int high) noexcept {
+    return value<0?0:(value>high?high:value);
+}
+
+constexpr MinimapWindow minimap_window(int cell_x,int cell_y,
+                                       int grid_width,int grid_height,
+                                       int columns,int rows) noexcept {
+    MinimapWindow window{};
+    window.columns = grid_height<columns?grid_height:columns;
+    window.rows = grid_width<rows?grid_width:rows;
+    const int max_x = grid_height-window.columns;
+    const int max_y = grid_width-window.rows;
+    window.origin_x = minimap_clamp(cell_y-window.columns/2,max_x>0?max_x:0);
+    window.origin_y = minimap_clamp(cell_x-window.rows/2,max_y>0?max_y:0);
+    return window;
+}
+
 } // namespace minidayz::map_overlay

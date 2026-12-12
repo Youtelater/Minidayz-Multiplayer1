@@ -2282,33 +2282,59 @@ public:
         renderer.draw_solid_rect(0,0,320,240,C2D_Color32(24,25,22,255),0.01f);
         if (grid.width() && grid.height()) {
             // generate_minimap places t519 at 20 * (Array Y, Array X).
-            // Fit that tile grid uniformly to the 3DS touchscreen.
-            const float tile=std::floor(std::min(304.0f/grid.height(),200.0f/grid.width()));
-            const float left=std::floor((320.0f-grid.height()*tile)*0.5f);
-            const float top=std::floor((216.0f-grid.width()*tile)*0.5f);
-            // The source map tiles are transparent with black road and
+            // Show a 15 x 10 cell window at the source 20 px tile size.
+            // Fitting all 33 x 16 cells made every tile about 9 px, so the
+            // roads and buildings could not be read.
+            constexpr float tile=20.0f;
+            constexpr int columns=15, rows=10;
+            const auto& survivor=player_.state();
+            const auto stride=minidayz::world_source::kMapgenStride;
+            const int player_cell_x=static_cast<int>(std::floor(
+                (survivor.y-minidayz::world_source::kMapgenStartY)/stride));
+            const int player_cell_y=static_cast<int>(std::floor(
+                (survivor.x-minidayz::world_source::kMapgenStartX)/stride));
+            const auto window=minimap_window(player_cell_x,player_cell_y,
+                static_cast<int>(grid.width()),static_cast<int>(grid.height()),
+                columns,rows);
+            const float map_w=window.columns*tile;
+            const float map_h=window.rows*tile;
+            const float left=std::floor((320.0f-map_w)*0.5f);
+            const float top=8.0f;
+            renderer.draw_solid_rect(left-2,top-2,map_w+4,map_h+4,
+                                     C2D_Color32(12,12,10,255),0.10f);
+            // The source map tiles are transparent with dark road and
             // location details, so they need a light surface on the 3DS.
-            renderer.draw_solid_rect(left,top,grid.height()*tile,grid.width()*tile,
+            renderer.draw_solid_rect(left,top,map_w,map_h,
                                      C2D_Color32(174,160,130,255),0.12f);
             for(std::size_t i=0;i<world_.map_marker_count();++i) {
                 const auto* marker=world_.map_marker(i);
                 if(!marker || !original_minimap_marker_is_visible(*marker)) continue;
+                if(marker->cell_x<window.origin_y ||
+                   marker->cell_y<window.origin_x) continue;
+                if(marker->cell_x>=window.origin_y+window.rows ||
+                   marker->cell_y>=window.origin_x+window.columns) continue;
                 const auto frame=original_minimap_frame(grid,*marker);
                 (void)renderer.draw_source_sprite_fitted(kOriginalMinimapSprite,
-                    kOriginalMinimapAnimation,frame,left+marker->cell_y*tile,
-                    top+marker->cell_x*tile,tile,tile,0.35f);
+                    kOriginalMinimapAnimation,frame,
+                    left+(marker->cell_y-window.origin_x)*tile,
+                    top+(marker->cell_x-window.origin_y)*tile,tile,tile,0.35f);
             }
             // Original t631 position event: (world X-700, world Y-320)/51
             // at 20 source pixels per tile, so one projected tile is 1020 units.
-            const auto& survivor=player_.state();
-            const float marker_x=left+(survivor.x-minidayz::world_source::kMapgenStartX)*
-                tile/minidayz::world_source::kMapgenStride;
-            const float marker_y=top+(survivor.y-minidayz::world_source::kMapgenStartY)*
-                tile/minidayz::world_source::kMapgenStride;
-            if (marker_x>=left && marker_x<left+grid.height()*tile &&
-                marker_y>=top && marker_y<top+grid.width()*tile)
+            const float marker_x=left+
+                ((survivor.x-minidayz::world_source::kMapgenStartX)/stride-
+                 window.origin_x)*tile;
+            const float marker_y=top+
+                ((survivor.y-minidayz::world_source::kMapgenStartY)/stride-
+                 window.origin_y)*tile;
+            if (marker_x>=left && marker_x<left+map_w &&
+                marker_y>=top && marker_y<top+map_h) {
                 (void)renderer.draw_source_sprite_fitted(631,0,0,
                     marker_x-tile*0.5f,marker_y-tile*0.5f,tile,tile,0.68f);
+                const auto red=C2D_Color32(214,42,34,255);
+                renderer.draw_solid_rect(marker_x-6.0f,marker_y-1.0f,12.0f,2.0f,red,0.82f);
+                renderer.draw_solid_rect(marker_x-1.0f,marker_y-6.0f,2.0f,12.0f,red,0.82f);
+            }
         }
         renderer.draw_text("Y / B  CLOSE",115,222,0.37f);
     }

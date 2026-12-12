@@ -1892,3 +1892,10 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 
 - `0840b60e` connects accepted native tree chops (items 202/204) to the existing fractional held melee wear dispatcher, using original event 2098275646157213 / action 622291358919957 (0.25 condition). Rejected tree contacts do not charge wear; final accepted hit does. Existing equipment wear handles breakage and fractional persistence.
 - The original `perk_wxnj == 1` exception is not represented in the current native perk system; this patch uses the default no-perk branch. The native X interaction adapts the original melee strike; exact source attack cadence/guards and emulator behavior still require verification. No new combat implementation. CI pending.
+
+### December 12 — Step 2 minimap readability
+
+- User report: the map was unreadable. The whole 33 x 16 source grid was fitted into the touchscreen, which shrank every source 20 px tile to about 9 px.
+- `map_overlay::minimap_window` now selects a 15 x 10 cell window at the source 20 px tile size. The window follows the survivor and stays inside the grid. The player marker keeps the source t631 sprite and adds a red cross for contrast; the label and close prompt stay.
+- `source_map_overlay_tests` covers the window clamp at the start, middle, last and small-grid cases. The source Sprite519 atlas test still passes. No map art or world data changed.
+- Inventory additions still open: the original portrait, perk column, ammo row and quick slots are not drawn. The t624 counters found in the source are world HUD counters, not the inventory pane, so they were not reused without a decode.
