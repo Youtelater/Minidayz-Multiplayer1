@@ -646,6 +646,9 @@ jobs:
       - name: Verify original item stat branch coverage
         run: python3 tests/test_original_item_stat_branch_coverage.py
 
+      - name: Verify original throwable and Adrenaline source branches
+        run: python3 tests/test_original_throwable_and_adrenaline_source.py
+
       - name: Verify original Construct bunker lootbox event and frame atlas
         run: python3 tests/test_original_interior_container_contract.py
 
