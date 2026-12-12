@@ -47,6 +47,7 @@
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/source_bleeding_decals.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
+#include "minidayz/source_adrenaline.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
 #include "minidayz/stage1_data_access.hpp"
@@ -187,6 +188,8 @@ public:
             item_use_runtime_.clear();
         if (restored && !source_energy_drink_.restore(restored->source_energy_seconds))
             source_energy_drink_.clear();
+        if (restored && !source_adrenaline_.restore(restored->source_adrenaline_seconds))
+            source_adrenaline_.clear();
         if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
         // Preview-only movement tuning. Source-equivalent values still need
@@ -272,8 +275,11 @@ public:
         if(!loot_timer_.restore(restored->source_loot))return false;
         if(!item_use_runtime_.restore(restored->pending_item_use))return false;
         if(!source_energy_drink_.restore(restored->source_energy_seconds) ||
+           !source_adrenaline_.restore(restored->source_adrenaline_seconds) ||
            !source_survival_.restore(restored->source_survival))return false;
         if(!perks_.restore(restored->perks))return false;
+        saved_terminal_=restored->terminal;
+        saved_terminal_pending_=true;
         pending_craft_recipe_=restored->pending_craft.recipe_index;
         pending_craft_seconds_=restored->pending_craft.seconds_remaining;
         crafting_feedback_=pending_craft_recipe_<minidayz::items::kSourceCraftRecipeCount
@@ -471,6 +477,9 @@ public:
             return equipment_.equip_from_inventory(inventory_,slot,minidayz::items::EquipmentSlot::underlayer);
         }
         if(!secondary && item_id==120)return use_cigarettes(slot);
+        // Root 797144812481933: one Fuel Pack 462 supplies 25 units to the
+        // overlapped terminal 1113. No other item 462 activation exists.
+        if(!secondary && item_id==462 && refuel_source_terminal(slot))return true;
         if(!secondary && item_id==143){
             if(!player_.state().alive)return false;
             auto next_use=item_use_runtime_;
@@ -493,6 +502,11 @@ public:
             if(minidayz::items::source_reload_rule(weapon,item_id))
                 return try_reload_from_inventory(slot,quick);
         }
+        // Root item 45 branch 674154730188204 is not a stat row: it consumes
+        // one syringe, starts Timer mf and locks the player for one second.
+        if(!secondary && item_id==minidayz::items::ItemUseRuntime::kAdrenaline &&
+           use_source_adrenaline(slot))
+            return true;
         const bool used=minidayz::items::use_item_from_inventory(
             inventory_,slot,player_,preview_rules_,secondary,
             perks_.item_use_flags(),&item_use_runtime_);
@@ -543,11 +557,41 @@ public:
         }
     }
 
+    bool use_source_adrenaline(std::size_t slot) noexcept {
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() ||
+           item->item_id!=minidayz::items::ItemUseRuntime::kAdrenaline ||
+           item->count<1 || !player_.state().alive)return false;
+        if(item_use_runtime_.busy())return false;
+        const auto before=inventory_.snapshot();
+        if(!inventory_.remove(slot,1))return false;
+        if(!item_use_runtime_.begin_adrenaline()){
+            (void)inventory_.restore(before);
+            return false;
+        }
+        // The source starts the timer and subtracts 10 resistance before
+        // its one-second Wait. Item 45 is in kSourceResistanceItems with
+        // event 152074196643812, so complete_item applies that exact delta.
+        source_adrenaline_.start();
+        source_survival_.complete_item(minidayz::items::ItemUseRuntime::kAdrenaline,false);
+        return true;
+    }
+
     static bool complete_source_consumption(void* context,std::uint16_t id,
                                               bool secondary) noexcept {
         auto* scene=static_cast<WorldPreviewScene*>(context);
         if(!scene)return false;
         if(!scene->player_.state().alive)return true;
+        // Source Update_Stats after the item's Wait: with perk_mf set, Player
+        // stats event 532637285043609 adds 100 health. Resistance -10 was
+        // already applied when the action began.
+        if(id==minidayz::items::ItemUseRuntime::kAdrenaline){
+            if(!scene->source_adrenaline_.active())return true;
+            scene->player_.heal(
+                minidayz::stage1::SourceAdrenaline::kSourceStatsHealthBonus,
+                scene->preview_rules_.max_health);
+            return true;
+        }
         if(id==minidayz::items::ItemUseRuntime::kCigarettes){
             scene->source_survival_.complete_item(id,false);
             using Sound=minidayz::OriginalWorldSound;
@@ -611,9 +655,15 @@ public:
         if (!minidayz::persistence::write_world_visual_state(world,level,
                 world_visual_save_path(next_slot),"sdmc:/3ds/Minidayz/world_visual.tmp"))
             return false;
+        minidayz::items::SourceRadiationTerminal::Snapshot terminal_snapshot{};
+        // A travel save describes the NEW world before it replaces world_, so
+        // it must not copy the old world's terminal. A new world starts empty.
+        const bool has_terminal=&world==&world_ &&
+            source_terminal_index_<world.placement_count();
+        if(has_terminal)terminal_snapshot=source_terminal_snapshot();
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -779,6 +829,8 @@ public:
                         source_location_creation_retry_count_=ground_loot_.count();
                     }
                 }
+                rebuild_source_terminal();
+                apply_saved_source_terminal();
                 collision_index_.rebuild(world_);
                 visibility_index_.rebuild(world_);
                 rebuild_source_automatic_doors();
@@ -1838,6 +1890,7 @@ public:
         // game tick; original WAV dispatch follows the committed change.
         advance_source_door_waits(dt);
         advance_source_furniture_wait(dt);
+        advance_source_radiation_terminal(dt);
         advance_source_sleep_wait(dt);
         advance_source_bed_dismantle(dt);
         advance_source_bed_build(input,dt);
@@ -1847,7 +1900,8 @@ public:
         if ((input.pressed & KEY_A) && !inventory_a && selected_inventory_slot_ < 0 &&
             !source_bed_build_.active && !source_pump_pending_.runtime_uid &&
             !request_source_manual_door() &&
-            !request_source_car_trunk())
+            !request_source_car_trunk() &&
+            !request_source_radiation_terminal())
             request_source_furniture();
         if ((input.pressed & KEY_X) && !inventory_x && selected_inventory_slot_ < 0 &&
             !source_bed_build_.active && !request_source_bed_dismantle() &&
@@ -1855,6 +1909,7 @@ public:
             chop_facing_tree();
         update_source_automatic_doors();
         if(source_bed_build_.active || source_pump_pending_.runtime_uid ||
+           source_terminal_wait_.active || source_refuel_wait_>0.0f ||
            item_use_runtime_.using_item_animation())movement={};
         // Source PlayerBase193 AltMove MaxSpeed UID156884066447061.
         // Apply only the verified runtime modifiers currently provided by
@@ -1871,9 +1926,21 @@ public:
         // Root PlayerBase variable 4 is +15 only while the original
         // 60-second Edrink timer is active (source UID435941792839578).
         source_energy_drink_.update(dt);
+        // Root item 45 branch 674154730188204: 20s Timer mf. The expiry
+        // event 447763850172505 sets health to 10 and clears perk_mf.
+        if(source_adrenaline_.update(dt) && player_.state().alive){
+            const float health=player_.state().health;
+            if(health>minidayz::stage1::SourceAdrenaline::kSourceExpiryHealth)
+                player_.apply_damage(health-minidayz::stage1::SourceAdrenaline::kSourceExpiryHealth);
+            else if(health<minidayz::stage1::SourceAdrenaline::kSourceExpiryHealth)
+                player_.heal(minidayz::stage1::SourceAdrenaline::kSourceExpiryHealth-health,
+                             preview_rules_.max_health);
+        }
         source_survival_.check_isolation_gear(isolation_gear_ready());
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
+        // Player stats event 140825177422390: perk_mf adds 20 to speed.
+        speed_effects.adrenaline_boost=source_adrenaline_.speed_bonus();
         update_wire_contacts(old_x,old_y,dt);
         speed_effects.damage_slowdown=wire_slowdown_.penalty();
         speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
@@ -1934,6 +2001,11 @@ public:
                 source_weather_exposure_);
             source_survival_.five_second_tick(player_,preview_rules_,
                 selected_difficulty_,perks_,world_.source_random(),false,contamination_mask);
+            // Player stats event 532637285043609: while perk_mf is set, add
+            // 100 to health. The source applies it on this stats cadence.
+            if(source_adrenaline_.active())
+                player_.heal(source_adrenaline_.stats_health_bonus(),
+                             preview_rules_.max_health);
         }
         // Original mask filter wear runs before the one-second exposure
         // event and after the five-second States event. Preserve the
@@ -4326,8 +4398,11 @@ private:
                     if(source_inner_headgear(id))label="Equip";
                     if(id==70)label="Deploy";
                     if(id==120)label="Use";
+                    // Root item 45 has no stat row but a verified activation.
+                    if(id==45)label="Use";
                     if(id==49 || id==116)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
+                    if(id==462 && source_player_overlaps_terminal())label="Refuel";
                     if(is_ammo_box(id))label="Use";
                     if(source_reload_rule(weapon,id))label=active_quick_pistol_?"Load secondary":"Load primary";
                 }else{
@@ -5076,6 +5151,189 @@ private:
             ?"CAR TRUNK: LOOT FOUND":"CAR TRUNK: EMPTY";
         source_furniture_feedback_seconds_=3.0f;
         return true;
+    }
+
+    // Root 737222181568007 places one terminal 1113 on levels >= 4.
+    // Root 797144812481933 is its refuel event and root 770067287012560
+    // its marker736 frame6 interaction. Both guard on PlayerBase181
+    // overlapping the terminal, so the native A action uses the same
+    // authored overlap geometry. No GUI button art is invented.
+    void rebuild_source_terminal() noexcept {
+        source_terminal_index_=0xffffffffu;
+        source_terminal_wait_={};
+        source_refuel_wait_=0.0f;
+        // The terminal, fuel and map_fs mode belong to one generated world;
+        // Continue reapplies its saved values immediately after this call.
+        source_terminal_.reset(0);
+        source_terminal_map_fs_=false;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(p && p->object==minidayz::items::SourceRadiationTerminal::object &&
+               p->source_uid==
+                   minidayz::world_source::kOriginalRadiationTerminalSpawnAction){
+                source_terminal_index_=static_cast<std::uint32_t>(i);
+                break;
+            }
+        }
+    }
+    const minidayz::WorldPlacement* source_terminal_placement() const noexcept {
+        if(source_terminal_index_>=world_.placement_count())return nullptr;
+        return world_.placement(source_terminal_index_);
+    }
+    bool source_player_overlaps_terminal() const noexcept {
+        const auto* p=source_terminal_placement();
+        if(!p || !world_.source_placement_active(*p))return false;
+        return minidayz::world_source::source_player_overlaps_world_sprite(
+            *p,{player_.state().x,player_.state().y},p->origin_x,p->origin_y);
+    }
+    bool source_terminal_guards_clear() const noexcept {
+        // Click group 622335141267763 guards. Player var27 is the original
+        // throwable fuse variable: the native build has no throwable
+        // runtime, so it is always zero. Tutor_hint_moveblock likewise has
+        // no native writer. Neither is fabricated as a new game rule.
+        minidayz::items::SourceTerminalGuards guards{};
+        guards.item_lock=item_use_runtime_.busy() || source_refuel_wait_>0.0f;
+        guards.inventory_reloader=reload_timeline_.busy();
+        guards.building_mode=source_bed_build_.active ||
+            source_bed_dismantle_.runtime_uid!=0;
+        return guards.clear();
+    }
+    minidayz::items::SourceRadiationTerminal::Snapshot
+    source_terminal_snapshot() const noexcept {
+        const auto* p=source_terminal_placement();
+        return source_terminal_.snapshot(source_terminal_map_fs_,p?p->x:0.0f);
+    }
+    void apply_saved_source_terminal() noexcept {
+        if(!saved_terminal_pending_)return;
+        saved_terminal_pending_=false;
+        const auto* p=source_terminal_placement();
+        // An older save has no terminal section and leaves the default
+        // zero snapshot. Never move the generated terminal to x = 0.
+        if(!p || saved_terminal_.x<=0.0f ||
+           !minidayz::items::SourceRadiationTerminal::valid(saved_terminal_))return;
+        // A transition Wait is never resumed across a load. Keep the saved
+        // fuel, mode, frame and x, and restart from the idle phase.
+        auto snapshot=saved_terminal_;
+        snapshot.phase=minidayz::items::SourceRadiationTerminal::Phase::idle;
+        if(!source_terminal_.restore(snapshot))return;
+        source_terminal_map_fs_=snapshot.map_fs;
+        (void)world_.set_placement_x(source_terminal_index_,snapshot.x);
+        (void)world_.set_placement_sprite_state(source_terminal_index_,
+            p->source_animation,source_terminal_.frame(),p->opacity);
+        if(source_terminal_map_fs_)(void)world_.load_source_bunker_spawns(true);
+    }
+    bool request_source_radiation_terminal() noexcept {
+        if(!source_player_overlaps_terminal())return false;
+        const auto* p=source_terminal_placement();
+        if(source_terminal_wait_.active || !source_terminal_guards_clear()){
+            source_furniture_feedback_="TERMINAL: BUSY";
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        // 770067287012560: terminal var1 > 0 and var2 == 0.
+        if(!source_terminal_.begin(6)){
+            source_furniture_feedback_=source_terminal_.fuel()<=0
+                ?"TERMINAL: NO FUEL":"TERMINAL: BUSY";
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        source_terminal_wait_={true,true,p->runtime_uid,
+            source_terminal_index_,
+            minidayz::items::SourceRadiationTerminal::start_wait_seconds};
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::carEngineStart);
+        source_furniture_feedback_="TERMINAL: ENGINE STARTING";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+    // Root 797144812481933 child 584941161199006/737398725858576: one
+    // 25-unit Fuel Pack 462 transfer. The source action subtracts 25 from
+    // the picked fuel source; the native item is that source and carries
+    // no fractional charge of its own.
+    bool refuel_source_terminal(std::size_t slot) noexcept {
+        static constexpr std::uint16_t kFuelPack=462;
+        static constexpr float kRefuelWaitSeconds=3.0f;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->item_id!=kFuelPack || item->count!=1 ||
+           !player_.state().alive || item_use_runtime_.busy() ||
+           reload_timeline_.busy() || source_terminal_wait_.active ||
+           source_refuel_wait_>0.0f)return false;
+        if(!source_player_overlaps_terminal() || !source_terminal_guards_clear())
+            return false;
+        auto next=source_terminal_;
+        const auto result=next.refuel(
+            minidayz::items::SourceRadiationTerminal::refuel_transfer);
+        if(!result.accepted()){
+            source_furniture_feedback_=result.result==
+                minidayz::items::SourceRadiationTerminal::Refuel::tank_full
+                ?"TERMINAL: TANK FULL":"TERMINAL: FUEL SOURCE EMPTY";
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        if(!inventory_.remove(slot,1))return false;
+        source_terminal_=next;
+        source_refuel_wait_=kRefuelWaitSeconds;
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::refuel);
+        source_furniture_feedback_="TERMINAL: REFUELED";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+    void advance_source_radiation_terminal(float dt) noexcept {
+        if(source_refuel_wait_>0.0f && std::isfinite(dt) && dt>0.0f){
+            source_refuel_wait_-=dt;
+            if(source_refuel_wait_<0.0f)source_refuel_wait_=0.0f;
+        }
+        if(!source_terminal_wait_.active || !std::isfinite(dt) || dt<0.0f)return;
+        source_terminal_wait_.seconds-=dt;
+        if(source_terminal_wait_.seconds>0.0f)return;
+        const auto* p=source_terminal_placement();
+        if(!p || p->runtime_uid!=source_terminal_wait_.runtime_uid){
+            source_terminal_wait_={};
+            return;
+        }
+        if(source_terminal_wait_.starting){
+            // Root 912026894127838/368947078411327 after Wait(2):
+            // deduct 5 fuel, set map_fs, dispatch the zed damage table,
+            // shift terminal 610 px, set frame, then Wait(1).
+            if(!source_terminal_.complete_start_wait()){
+                source_terminal_wait_={};
+                return;
+            }
+            source_terminal_map_fs_=source_terminal_.active();
+            (void)world_.load_source_bunker_spawns(source_terminal_map_fs_);
+            (void)world_.set_placement_x(source_terminal_wait_.index,
+                p->x+static_cast<float>(
+                    source_terminal_.terminal_delta_x()));
+            (void)world_.set_placement_sprite_state(
+                source_terminal_wait_.index,p->source_animation,
+                source_terminal_.frame(),p->opacity);
+            source_terminal_wait_.starting=false;
+            source_terminal_wait_.seconds=
+                minidayz::items::SourceRadiationTerminal::stop_wait_seconds;
+            source_furniture_feedback_=source_terminal_map_fs_
+                ?"TERMINAL: ENTERING PASSAGE":"TERMINAL: LEAVING PASSAGE";
+            source_furniture_feedback_seconds_=3.0f;
+            return;
+        }
+        // After Wait(1): player x = terminal.x + 50 entering or - 50 leaving.
+        if(!source_terminal_.complete_stop_wait()){
+            source_terminal_wait_={};
+            return;
+        }
+        const auto* placed=source_terminal_placement();
+        if(placed){
+            float x=placed->x+(source_terminal_.active()?50.0f:-50.0f);
+            if(x<0.0f)x=0.0f;
+            if(x>minidayz::WorldSystem::kSourceMapWidth)
+                x=minidayz::WorldSystem::kSourceMapWidth;
+            player_.state_for_setup().x=x;
+        }
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::carEngineStop);
+        source_terminal_wait_={};
+        source_furniture_feedback_="TERMINAL: ARRIVED";
+        source_furniture_feedback_seconds_=3.0f;
     }
 
     // Called when A is pressed with no inventory selection, after the
@@ -5860,6 +6118,13 @@ private:
         source_bleed_flash_started_=false;
         source_furniture_indices_.clear();
         source_pump_pending_={};
+        source_terminal_={};
+        source_terminal_index_=0xffffffffu;
+        source_terminal_wait_={};
+        source_refuel_wait_=0.0f;
+        source_terminal_map_fs_=false;
+        saved_terminal_={};
+        saved_terminal_pending_=false;
         source_bed_selected_uid_=0;
         source_furniture_feedback_="";
         source_furniture_feedback_seconds_=0.0f;
@@ -6198,6 +6463,20 @@ private:
     std::vector<std::uint32_t> source_furniture_indices_{};
     std::vector<std::uint32_t> source_interior_container_indices_{};
     SourcePumpWait source_pump_pending_{};
+    struct SourceTerminalWait {
+        bool active{};
+        bool starting{};
+        std::uint64_t runtime_uid{};
+        std::uint32_t index{};
+        float seconds{};
+    };
+    minidayz::items::SourceRadiationTerminal source_terminal_{};
+    std::uint32_t source_terminal_index_{0xffffffffu};
+    SourceTerminalWait source_terminal_wait_{};
+    float source_refuel_wait_{};
+    bool source_terminal_map_fs_{};
+    minidayz::items::SourceRadiationTerminal::Snapshot saved_terminal_{};
+    bool saved_terminal_pending_{};
     std::uint64_t source_bed_selected_uid_{};
     const char* source_furniture_feedback_="";
     float source_furniture_feedback_seconds_{};
@@ -6289,6 +6568,7 @@ private:
     minidayz::items::SourceLootTimer loot_timer_{};
     minidayz::items::ItemUseRuntime item_use_runtime_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
+    minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::items::SourceSurvivalState source_survival_{};
     float source_dead_animation_elapsed_{};
     minidayz::items::SourcePerkSystem perks_{};

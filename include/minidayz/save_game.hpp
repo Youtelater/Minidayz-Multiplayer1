@@ -12,7 +12,9 @@
 #include "minidayz/source_loot_timer.hpp"
 #include "minidayz/item_use_runtime.hpp"
 #include "minidayz/source_energy_drink_boost.hpp"
+#include "minidayz/source_adrenaline.hpp"
 #include "minidayz/source_survival_state.hpp"
+#include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/perks.hpp"
 #include <cstdint>
 
@@ -74,6 +76,12 @@ struct BasicSavedGame {
     // durability value. Appended last so every earlier field offset and the
     // fixed serialized body stay byte-compatible.
     minidayz::items::EquipmentLinerSnapshot equipment_liner{};
+    // Root 797144812481933 / 912026894127838 / 368947078411327: terminal
+    // fuel, map_fs mode, frame and displaced x. Optional trailer only.
+    minidayz::items::SourceRadiationTerminal::Snapshot terminal{};
+    // Root item 45 branch 674154730188204 starts the 20s Timer mf.
+    // Appended last so the fixed legacy body stays byte-compatible.
+    float source_adrenaline_seconds{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -92,6 +100,7 @@ struct BasicSavedGame {
         satchel=b.satchel;
         equipment_fraction=b.equipment_fraction;
         equipment_liner=b.equipment_liner;
+        terminal=b.terminal;
         stashes=b.stashes;
         source_time=b.source_time;
         source_rain=b.source_rain;
@@ -100,6 +109,7 @@ struct BasicSavedGame {
         world_level=b.world_level;
         quick_pistol=b.quick_pistol;
         source_energy_seconds=b.source_energy_seconds;
+        source_adrenaline_seconds=b.source_adrenaline_seconds;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -144,7 +154,9 @@ bool write_saved_game(std::uint32_t seed,
                       bool legacy_service_quotas = false,
                       WorldVisualSlot visual_slot = WorldVisualSlot::legacy,
                       bool legacy_service_locations = false,
-                      const items::SourceSurvivalState* survival = nullptr) noexcept;
+                      const items::SourceSurvivalState* survival = nullptr,
+                      const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
+                      const stage1::SourceAdrenaline* source_adrenaline = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -176,6 +188,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       bool legacy_active_location_events = false, const BridgePosition* bridge=nullptr,
                       bool legacy_service_quotas = false,
                       WorldVisualSlot visual_slot = WorldVisualSlot::legacy,
-                      bool legacy_service_locations = false,
-                      const items::SourceSurvivalState* survival = nullptr) noexcept;
+                                                     bool legacy_service_locations = false,
+                               const items::SourceSurvivalState* survival = nullptr,
+                               const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
+                      const stage1::SourceAdrenaline* source_adrenaline = nullptr) noexcept;
 } // namespace minidayz::persistence

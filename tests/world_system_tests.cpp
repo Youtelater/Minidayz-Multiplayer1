@@ -990,6 +990,15 @@ void test_original_radiation_site_world_generation(){
             assert(terminal->width==174.0f && terminal->height==82.0f);
             assert(terminal->source_frame==0);
             assert(terminal->source_variable_0==1);
+            if(level>=4){
+                // 912026894127838 shifts the terminal +610 and back.
+                assert(terminal_world.set_placement_x(i,17901.0f));
+                assert(terminal_world.placement(i)->x==17901.0f);
+                assert(!terminal_world.set_placement_x(i,-1.0f));
+                assert(!terminal_world.set_placement_x(i,40000.0f));
+                assert(terminal_world.set_placement_x(i,
+                    minidayz::world_source::kOriginalRadiationTerminalX));
+            }
             ++terminals;
         }
         assert(terminals==(level>=4?1u:0u));

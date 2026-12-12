@@ -11,7 +11,7 @@ namespace minidayz {
 enum class OriginalWorldSound : std::uint8_t {
     chop1, chop2, chop3, chop4, treefall02, treefall03,
     doorOpen, doorClose, doorMetalOpen, doorMetalClose,
-    carTrunkOpen, drinkSoda0, eatingSoft0, eatingCrunchy0, waterSip, canteenFill, bandage, whiskeyUse, vitaminsUse, nuko, tearFabric, matchStrike, lighter, smoking1, smoking2, plaster
+    carTrunkOpen, drinkSoda0, eatingSoft0, eatingCrunchy0, waterSip, canteenFill, bandage, whiskeyUse, vitaminsUse, nuko, tearFabric, matchStrike, lighter, smoking1, smoking2, plaster, refuel, carEngineStart, carEngineStop
 };
 
 // The original Construct drop actions choose drop1/drop2; successful

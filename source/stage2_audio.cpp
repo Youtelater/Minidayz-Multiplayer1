@@ -338,7 +338,11 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/tear_fabric.wav",
         "romfs:/wav/matchstrike_2.wav", "romfs:/wav/lighter_0.wav",
         "romfs:/wav/smoking_1.wav", "romfs:/wav/smoking_2.wav",
-        "romfs:/wav/plast.wav" // original item118 Audio.Play("Plast",-5)
+        "romfs:/wav/plast.wav", // original item118 Audio.Play("Plast",-5)
+        "romfs:/wav/action_refuel_0.wav", // root 797144812481933, -5 dB
+        // Root 912026894127838/368947078411327, volume 0 dB.
+        "romfs:/wav/car_engine_start_uaz.wav",
+        "romfs:/wav/car_engine_stop_uaz.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

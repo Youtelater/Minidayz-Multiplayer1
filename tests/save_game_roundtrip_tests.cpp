@@ -366,6 +366,61 @@ int main() {
     resumed_energy.update(47.5f);
     assert(resumed_energy.bonus()==0.0f);
 
+    // Root item 45 branch 674154730188204 starts the 20s Timer mf. A
+    // Continue during the effect restores the remaining time, and a save
+    // without the optional section reads the source default of zero.
+    stage1::SourceAdrenaline adrenaline{};
+    adrenaline.start();
+    assert(!adrenaline.update(7.5f));
+    assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
+        tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, 0, nullptr, false, false, false, false, false,
+        false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, nullptr, &adrenaline));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.version==kSaveVersion && restored.seed==48);
+    assert(restored.source_adrenaline_seconds==12.5f);
+    stage1::SourceAdrenaline resumed_adrenaline{};
+    assert(resumed_adrenaline.restore(restored.source_adrenaline_seconds));
+    assert(resumed_adrenaline.remaining()==12.5f &&
+           resumed_adrenaline.speed_bonus()==20.0f);
+    assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
+        tents, kFile, kTemp));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.source_adrenaline_seconds==0.0f);
+
+    // Root 797144812481933 terminal fuel plus map_fs mode, frame and the
+    // displaced x survive Continue. An invalid snapshot must be refused
+    // before the temporary file is touched.
+    SourceRadiationTerminal terminal_model;
+    assert(terminal_model.restore({35,true,true,17901.0f,
+        SourceRadiationTerminal::Phase::idle}));
+    const auto terminal_snapshot=terminal_model.snapshot(true,17901.0f);
+    assert(write_saved_game_to_paths(47, player, inventory, equipment, ground,
+        tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, 0, nullptr, false, false, false, false, false,
+        false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, &terminal_snapshot));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.terminal.fuel==35 && restored.terminal.active &&
+           restored.terminal.map_fs && restored.terminal.x==17901.0f &&
+           restored.terminal.phase==SourceRadiationTerminal::Phase::idle);
+    auto invalid_terminal=terminal_snapshot;
+    invalid_terminal.fuel=51;
+    assert(!write_saved_game_to_paths(47, player, inventory, equipment, ground,
+        tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, 0, nullptr, false, false, false, false, false,
+        false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, &invalid_terminal));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.terminal.fuel==35);
+    // A save without the optional section reads the source defaults.
+    assert(write_saved_game_to_paths(46, player, inventory, equipment, ground,
+        tents, kFile, kTemp));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.terminal.fuel==0 && !restored.terminal.active &&
+           !restored.terminal.map_fs && restored.terminal.x==0.0f);
+
     // Read the exact old v21 file prefix, without a timer field, through
     // the real migration code. Old saves remain playable with no bonus.
     LegacySavedGame old_source_save=restored;

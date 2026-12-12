@@ -5,11 +5,11 @@ The native port has no projectile, explosion or fire runtime, so these items
 must stay inactive. This test records the exact source records so nobody
 invents an effect for them.
 
-Items 20 (Flare), 102 (Molotov Cocktail) and 747 (C-4) have enabled primary
+Items 20 (Flare), 102 (Molotov Cocktail) and 747 (C-4) have primary
 item_activate branches that arm original player variable27 and start a named
 ten-second timer. Items 21 (F1 Grenade), 119 (M18 Smoke Grenade) and 729
-(VOG-25 Khatabka) have the same structure but their branch events are
-disabled in the export, so their use does nothing.
+(VOG-25 Khatabka) have the same structure with flag 2 set on the branch
+event. The native build has no throwable runtime, so no item is activated.
 
 Six original events fire on variable27 plus the matching timer and create
 object 267 on "Buildings_base_top" at the player position, then reset
@@ -150,7 +150,8 @@ assert any(a[:2] == [181, 73] and [5, [2, "Rain"]] in a[5]
            for a in primary[20][7][1][6])
 assert "Match_0" in sound_names(primary[102][7][1])
 
-# Disabled branches: the source itself turns these item uses off.
+# Flag-2 branches. The flag meaning is not decoded here; the point is that
+# no native throw path exists for these items either way.
 DISABLED = {
     21: (2175922693531284, 2, "lei1"),
     119: (330071806134744, 4, "lei2"),
@@ -158,7 +159,7 @@ DISABLED = {
 }
 for item, (uid, value, timer) in DISABLED.items():
     branch = primary[item]
-    assert branch[4] == uid and branch[2] is True, f"item {item} must stay disabled"
+    assert branch[4] == uid and branch[2] is True, f"item {item} flag changed"
     arming = [c for c in children(branch) if timer_start(c)]
     assert len(arming) == 1
     assert var_set(arming[0], 27) == [0, value]

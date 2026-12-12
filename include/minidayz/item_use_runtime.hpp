@@ -42,6 +42,15 @@ public:
     static constexpr std::uint16_t kOriginalMedkitItemId=19;
     static constexpr float kOriginalMedkitSeconds=6.0f;
     static constexpr std::uint16_t kCigarettes = 120;
+    // Root item 45 branch 674154730188204: consume one syringe, then the
+    // source Wait(1) keeps the using-item animation and player var21 lock.
+    static constexpr std::uint16_t kAdrenaline = 45;
+    static constexpr float kAdrenalineSeconds = 1.0f;
+    bool begin_adrenaline() noexcept {
+        if(busy())return false;
+        pending_={kAdrenaline,kAdrenalineSeconds};
+        return true;
+    }
     bool begin_smoking() noexcept {
         if (busy()) return false;
         pending_ = {kCigarettes, 2.0f};
@@ -85,6 +94,7 @@ public:
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
+            pending_.pending_medical_item_id==kAdrenaline ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
@@ -97,7 +107,8 @@ public:
                                               reading_seconds,reading_experience);
         const float duration=reading?reading_seconds:row?row->seconds:
             medical?medical->seconds:
-            pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:kWaterUseSeconds;
+            pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
+            pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
     bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
@@ -196,6 +207,7 @@ public:
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
+            pending_.pending_medical_item_id == kAdrenaline ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)) {
             if (!complete_consume ||

@@ -291,6 +291,10 @@ public:
     // Sprite state and source UID remain unchanged.
     bool set_placement_layer(std::size_t index,
                              std::uint16_t layer) noexcept;
+    // Original terminal 1113 shifts 610 px on each map_fs transition.
+    // Position is not part of WorldSpriteState; the terminal save section
+    // owns this value and re-applies it after generation.
+    bool set_placement_x(std::size_t index,float x) noexcept;
     bool set_source_pump_water(std::size_t index,std::uint64_t water) noexcept;
     bool set_source_pump_water_scaled(std::size_t index,unsigned water) noexcept;
     // Original tree var0: independent HP stored in existing world sprite state.

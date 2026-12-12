@@ -36,6 +36,41 @@ int main() {
         assert(terminal.complete_stop_wait() && !terminal.begin(6));
     }
     {
+        // Root 797144812481933: source < 25 refused, 25..<50 tank fills
+        // to 50, lower tank adds 25, 50 is full.
+        SourceRadiationTerminal refuel;
+        auto low=refuel.refuel(24);
+        assert(!low.accepted() && low.source_debit==0 && refuel.fuel()==0);
+        auto added=refuel.refuel(25);
+        assert(added.accepted() &&
+               added.result==SourceRadiationTerminal::Refuel::added &&
+               added.source_debit==25 && refuel.fuel()==25);
+        auto filled=refuel.refuel(25);
+        assert(filled.accepted() &&
+               filled.result==SourceRadiationTerminal::Refuel::filled_to_capacity &&
+               refuel.fuel()==50);
+        assert(refuel.refuel(50).result==
+               SourceRadiationTerminal::Refuel::tank_full && refuel.fuel()==50);
+        refuel.reset(10);
+        assert(refuel.refuel(25).accepted() && refuel.fuel()==35);
+        const auto snapshot=refuel.snapshot(true,17901.0f);
+        assert(SourceRadiationTerminal::valid(snapshot));
+        SourceRadiationTerminal restored;
+        assert(restored.restore(snapshot));
+        assert(restored.fuel()==35 && !restored.active() &&
+               restored.phase()==SourceRadiationTerminal::Phase::idle);
+        auto bad=snapshot;bad.fuel=51;
+        assert(!SourceRadiationTerminal::valid(bad) && !restored.restore(bad));
+        bad=snapshot;bad.x=-1.0f;
+        assert(!SourceRadiationTerminal::valid(bad));
+        assert(restored.fuel()==35);
+        assert(source_terminal_button_ready(6,{}));
+        assert(!source_terminal_button_ready(5,{}));
+        SourceTerminalGuards guards{};
+        guards.item_lock=true;
+        assert(!source_terminal_button_ready(6,guards));
+    }
+    {
         // Root map_fs exposure: protection and LP suppress effects, not
         // the counter. The original >=11 branch sets bleeding (var22).
         SourceSurvivalState radiation;

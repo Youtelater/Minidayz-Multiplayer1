@@ -202,6 +202,9 @@ jobs:
       - name: Verify root original wuranqu radioactive zone spawn events
         run: python3 tests/test_original_radiation_source.py
 
+      - name: Verify original radiation-terminal refuel and frame-6 guards
+        run: python3 tests/test_original_terminal_refuel_source.py
+
       - name: Verify original reinforced suit liner creation events
         run: python3 tests/test_original_reinforced_suit_liner_source.py
 
@@ -648,6 +651,15 @@ jobs:
 
       - name: Verify original throwable and Adrenaline source branches
         run: python3 tests/test_original_throwable_and_adrenaline_source.py
+
+      - name: Verify complete original item_activate branch inventory
+        run: python3 tests/test_original_item_activate_branches.py
+
+      - name: Test original Adrenaline effect runtime
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_adrenaline_tests.cpp -o source_adrenaline_tests
+          ./source_adrenaline_tests
 
       - name: Verify original Construct bunker lootbox event and frame atlas
         run: python3 tests/test_original_interior_container_contract.py

@@ -2789,6 +2789,13 @@ bool WorldSystem::mark_source_car_trunk_searched(
     return true;
 }
 
+bool WorldSystem::set_placement_x(std::size_t index,float x) noexcept {
+    if(index>=placements_.size() || !std::isfinite(x) ||
+       x<0.0f || x>kSourceMapWidth)return false;
+    placements_[index].x=x;
+    return true;
+}
+
 bool WorldSystem::set_placement_sprite_state(
     std::size_t index, std::uint16_t animation, std::uint32_t frame,
     float opacity) noexcept {
