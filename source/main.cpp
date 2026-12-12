@@ -23,6 +23,7 @@
 #include "minidayz/source_world_layer_depth.hpp"
 #include "minidayz/source_mapgen_geometry.hpp"
 #include "minidayz/source_minimap_frames.hpp"
+#include "minidayz/source_map_overlay.hpp"
 #include "minidayz/generated/ground_floor_source.hpp"
 #include "minidayz/source_world_sprite_visibility.hpp"
 #include "minidayz/generated/source_roof_foundation_animations.hpp"
