@@ -1870,6 +1870,22 @@ public:
                 if (packing ? minidayz::items::pack_ammo_into_box(inventory_, from, to)
                             : inventory_.move(from, to))
                     selected_inventory_slot_ = drag_target_slot_;
+            } else if (drag_source_slot_ >= 0 && drag_moved_ &&
+                       drag_target_slot_ < 0 &&
+                       drag_target_equipment_slot_ < 0 &&
+                       minidayz::items::ui::inventory_drop_zone(
+                           input.touch.px, input.touch.py)) {
+                // The original mobile inventory drops a dragged stack when it
+                // leaves the item grid. Drop at the survivor, like the L key.
+                const auto source = static_cast<std::size_t>(drag_source_slot_);
+                const auto* item = inventory_.slot(source);
+                const std::uint16_t item_id = item ? item->item_id : 0;
+                if (ground_loot_.drop_from_inventory(
+                        inventory_, source, 0, player_.state().x,
+                        player_.state().y)) {
+                    play_original_drop_audio(item_id);
+                    selected_inventory_slot_ = -1;
+                }
             }
             // A stationary tap only selects the item. Consumption requires
             // an explicit submenu row (or the existing physical shortcut).
@@ -4663,8 +4679,11 @@ private:
         const auto head=item_popup_row(box,0);
         renderer.draw_solid_rect(head.x+1,head.y+1,head.w-2,head.h-2,C2D_Color32(52,47,39,255),0.89f);
         const char* name=source_item_name(menu.id);
-        renderer.draw_text("i",head.x+4,head.y+4,0.26f,C2D_Color32(229,224,210,255));
-        if(name)renderer.draw_text(name,head.x+14,head.y+4,0.21f,C2D_Color32(229,224,210,255));
+        // Source popup head carries the small info glyph, not a text letter.
+        // Drawing "i" here read as a stray "I" before every item name.
+        (void)renderer.draw_source_sprite_fitted(292,0,0,head.x+4,head.y+5,
+                                                 9,9,0.91f);
+        if(name)renderer.draw_text(name,head.x+15,head.y+4,0.21f,C2D_Color32(229,224,210,255));
         for(int i=0;i<menu.count;++i){
             const auto row=item_popup_row(box,i+1);
             (void)renderer.draw_source_sprite_fitted(292,0,0,row.x+1,row.y+1,row.w-2,row.h-2,0.89f);

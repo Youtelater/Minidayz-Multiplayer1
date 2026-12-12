@@ -138,6 +138,15 @@ constexpr Rect live_nearby_row(int row) noexcept {
 }
 inline constexpr Rect kLiveNearbyPrevious{11,190,40,12};
 inline constexpr Rect kLiveNearbyNext{54,190,40,12};
+// Drag an inventory stack left of the item grid and release it to drop the
+// stack at the survivor's feet. The Details affordance and the nearby-list
+// paging arrows stay buttons, so they are not part of the drop zone.
+constexpr bool inventory_drop_zone(int x,int y) noexcept {
+    return x>=0 && x<kInventoryCells[0].x && y>=0 && y<kPageNavigation.y &&
+           !kDetails.contains(x,y) &&
+           !kLiveNearbyPrevious.contains(x,y) &&
+           !kLiveNearbyNext.contains(x,y);
+}
 inline constexpr int kNearbyRows=6;
 inline constexpr Rect kNearbyPrevious{12,209,80,22};
 inline constexpr Rect kNearbyClose{120,209,80,22};

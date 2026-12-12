@@ -51,6 +51,20 @@ int main(){
         for(auto gear:kEquipment) assert(!overlaps(b,gear));
         assert(!overlaps(b,kPageNavigation));
     }
+    // Dragging a stack left of the grid drops it. Buttons in that pane
+    // are excluded, and every grid/gear cell is outside the zone.
+    assert(inventory_drop_zone(20,120));
+    assert(inventory_drop_zone(kInventoryCells[0].x-1,10));
+    assert(!inventory_drop_zone(kInventoryCells[0].x,120));
+    assert(!inventory_drop_zone(kDetails.x+2,kDetails.y+2));
+    assert(!inventory_drop_zone(kLiveNearbyPrevious.x+2,kLiveNearbyPrevious.y+2));
+    assert(!inventory_drop_zone(kLiveNearbyNext.x+2,kLiveNearbyNext.y+2));
+    assert(!inventory_drop_zone(-1,120));
+    assert(!inventory_drop_zone(20,240));
+    for(auto cell:kInventoryCells)
+        assert(!inventory_drop_zone(cell.x+cell.w/2,cell.y+cell.h/2));
+    for(auto gear:kEquipment)
+        assert(!inventory_drop_zone(gear.x+gear.w/2,gear.y+gear.h/2));
     assert(action_at(160,160)==-1);
     assert(kPageNavigation.contains(12,230));
     assert(!overlaps(kDetails,kNearby));

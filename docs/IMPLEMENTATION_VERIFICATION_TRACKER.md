@@ -1881,3 +1881,9 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - All world cues share voice 13. On every cue change the old PCM was freed and `load_wav` opened and read the WAV from ROMFS inside that frame. A doorway plays `open_door` then `close_door`, so each pass across the door reread one file and stalled once.
 - `Stage2Audio` now keeps the other door cue in one spare buffer and swaps the two door clips on the open/close alternation. No gameplay state and no sound changed; only the repeated ROMFS read is removed. `shutdown()` frees the spare.
 - Not measured here: the 3DS audio path does not build on the host. The CI 3DS build compiles it; the lag itself needs the user's emulator run.
+
+### December 12 — Step 4B drag-out drop and item popup glyph
+
+- User report: dragging a stack to the left side of the inventory never dropped it. The drag release only handled a valid cell, an equipment card or a move, so any other release silently cancelled. Added `ui::inventory_drop_zone` (left of the item grid, excluding the Details and nearby paging buttons) and a release branch that calls the same `drop_from_inventory` and drop audio as the L key. `inventory_touch_layout_tests` covers the zone.
+- Item popup drew a text `"i"` at the head, which read as `I HATCHET` before every name. It now draws the source info glyph (292:0:0) in that slot.
+- The wider inventory layout still differs from the original mobile screen. This entry fixes the drop gesture and the popup head only; no layout redesign.
