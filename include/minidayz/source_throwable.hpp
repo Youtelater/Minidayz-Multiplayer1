@@ -43,8 +43,9 @@ namespace minidayz::stage1 {
 // Molotov impact (event 687836433584877, condition 899:256, on collision with
 // "Buildings"): sound "bottle_break_0", light t261 Fade 5, and two t900 plus
 // three t901 flames with Fade 5 pinned around the impact. Event 366874236958038
-// calls NPC_get_damage 15 while an NPC overlaps t900/t901/t1389. It has no
-// source cooldown; the 0.25 s repeat in this port is a native interval.
+// calls NPC_get_damage 15 while an NPC overlaps t900/t901/t1389. Its parent
+// event 954764562717655 is the system "Every 0.1 seconds" trigger, so the
+// source repeats the damage check every 0.1 s.
 //
 // The explosion damage value is NOT a single constant in the source: the
 // damage zone instance variable 0 carries the base and the call subtracts a
@@ -123,10 +124,11 @@ public:
     // 900:97 / 901:97 random angle 0..360 and random distance 0..100.
     static constexpr float kSourceFireRadius = 100.0f;
     // Event 366874236958038 calls NPC_get_damage 15 while an NPC overlaps
-    // t900/t901/t1389. The source is an overlap condition, so there is no
-    // source cooldown; 0.25 s is the port's native repeat interval.
+    // t900/t901/t1389. Its parent event 954764562717655 runs the system
+    // "Every 0.1 seconds" trigger (condition -1:77, parameter 0.1), so the
+    // source repeats the damage check every 0.1 s.
     static constexpr float kSourceFireDamage = 15.0f;
-    static constexpr float kSourceFireDamageInterval = 0.25f;
+    static constexpr float kSourceFireDamageInterval = 0.1f;
     // 1024 frame "grenade_smoke_area" is 250 px wide.
     static constexpr float kSourceSmokeRadius = 250.0f;
     // 265:106 Timer "Noise" 3 seconds on a thrown flare.
@@ -362,7 +364,7 @@ private:
 };
 
 // Molotov fire area: t900/t901 flames with Fade 5 and the t1390 damage zone
-// applying NPC_get_damage 10 on the shared "damage_cd" 0.25 s cadence.
+// applying NPC_get_damage 15 on the Every 0.1 seconds event 954764562717655.
 class SourceFireField {
 public:
     static constexpr float kSourceSeconds = SourceThrowable::kSourceFireSeconds;
@@ -392,7 +394,7 @@ public:
         seconds_ = std::max(0.0f, seconds_ - seconds);
         tick_delay_ += seconds;
     }
-    // True once per 0.25 s while the fire burns. The caller applies
+    // True once per 0.1 s while the fire burns. The caller applies
     // kSourceDamage to every target inside kSourceRadius.
     bool take_damage_tick() noexcept {
         if (!active()) return false;

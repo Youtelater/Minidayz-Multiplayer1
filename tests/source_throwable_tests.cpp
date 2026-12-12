@@ -216,9 +216,11 @@ void test_fire_field() {
     check(fire.active(), "fire active");
     near(fire.radius(), 100.0f, 0.001f, "fire field radius");
     check(fire.take_damage_tick(), "immediate first fire damage");
-    check(!fire.take_damage_tick(), "one tick per 0.25 s");
-    fire.update(0.25f);
-    check(fire.take_damage_tick(), "fire damage after 0.25 s");
+    near(SourceFireField::kSourceDamageInterval, 0.1f, 0.001f,
+         "source Every 0.1 seconds cadence");
+    check(!fire.take_damage_tick(), "one tick per 0.1 s");
+    fire.update(0.1f);
+    check(fire.take_damage_tick(), "fire damage after 0.1 s");
     fire.update(0.30f);
     check(fire.take_damage_tick(), "fire damage once per interval");
     fire.update(4.75f);

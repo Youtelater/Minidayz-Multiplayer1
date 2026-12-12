@@ -668,7 +668,8 @@ public:
         if(source_smoke_seconds_>0.0f)
             source_smoke_seconds_=std::max(0.0f,source_smoke_seconds_-step);
         // Molotov flames: source event 366874236958038 calls NPC_get_damage
-        // 15 while an NPC overlaps t900/t901/t1389.
+        // 15 while an NPC overlaps t900/t901/t1389, under its parent event
+        // 954764562717655 Every 0.1 seconds trigger.
         while(source_fire_.take_damage_tick()){
             for(std::size_t i=0;i<npcs_.count();++i){
                 const auto* npc=npcs_.actor(i);
