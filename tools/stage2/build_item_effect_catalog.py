@@ -2,8 +2,12 @@
 """Extract direct item-use stat effects from original Construct activation events.
 
 Only unconditional literal changes to the original player stat variables are
-translated. Perk-dependent expressions and unrelated player variables remain
-in the raw behavior trace until their semantics are ported.
+translated. Perk-dependent expressions and unrelated player variables remain in
+the raw behavior trace until their semantics are ported.
+
+The generator also proves that no unconditional literal stat branch is
+silently dropped: every branch it can see must become a row, a synthetic row,
+or an explicitly reviewed exception below.
 """
 from __future__ import annotations
 import json
@@ -96,6 +100,16 @@ def conditional_perk_effects(event):
         bonuses[key] += float(when_true[1])
     return bonuses
 
+# Unconditional literal stat branches that are deliberately NOT rows. The
+# same original event also runs effects this port does not model yet, so a
+# stat-only row would make the item usable with a wrong effect set.
+UNTRANSLATED_STAT_BRANCHES = {
+    # Stimulants. Event 325165108442283 starts Timer ssxs (120 s) and sets
+    # perk_ssxs before adding 10 health. Keep the item unusable until that
+    # timer and perk are ported rather than adding a silent instant heal.
+    (710, False): "event 325165108442283 starts Timer ssxs (120 s) and sets perk_ssxs",
+}
+
 # Source item_activate branches whose actual stat actions live in a
 # condition-free immediate child of the item-ID selector. Do not flatten
 # arbitrary conditional recipes, weapon activations or sibling branches.
@@ -108,6 +122,52 @@ NESTED_EFFECT_UIDS = {
     # Source intentionally consumes item97 with no stat change.
     97: 337447754208487,
 }
+
+def literal_stat_variable(action):
+    """The original player stat a single add-to-variable action targets, or None."""
+    if not isinstance(action, list) or len(action) != 6 or action[0:2] != [181, 83]:
+        return None
+    params = action[5]
+    if not isinstance(params, list):
+        return None
+    variable = next((p[1] for p in params
+                     if isinstance(p, list) and len(p) > 1 and p[0] == 10), None)
+    value = next((p[1] for p in params
+                  if isinstance(p, list) and len(p) > 1 and p[0] == 7), None)
+    if variable not in STAT_FIELDS:
+        return None
+    if not isinstance(value, list) or len(value) != 2 or value[0] != 0:
+        return None
+    return variable if isinstance(value[1], (int, float)) else None
+
+
+def unconditional_stat_branches(group, secondary):
+    """Branches with a literal stat add that no child condition gates.
+
+    The item-ID selector on the branch event is not a gate. Any condition on a
+    descendant is, including conditions on intermediate children.
+    """
+    found = set()
+
+    def scan(event, item_id, conditional):
+        for action in event[6] if isinstance(event[6], list) else []:
+            if not conditional and literal_stat_variable(action) is not None:
+                found.add((item_id, secondary))
+        for child in children(event):
+            if not isinstance(child, list) or len(child) < 7 or child[0] != 0:
+                continue
+            conditions = child[5] if isinstance(child[5], list) else []
+            scan(child, item_id, conditional or bool(conditions))
+
+    for event in children(group):
+        if not isinstance(event, list) or len(event) < 7 or event[0] != 0:
+            continue
+        item_id = item_parameter(event)
+        if item_id is None:
+            continue
+        scan(event, item_id, False)
+    return found
+
 
 def main():
     if not PROJECT.is_file():
@@ -163,6 +223,27 @@ def main():
     rows.sort(key=lambda row: (row[0], row[1]))
     if len(rows) != 52:
         raise SystemExit(f"Expected 52 source item-use effect rows, found {len(rows)}")
+
+    # A silently skipped branch must fail here instead of disappearing from
+    # the catalog. Item 97 is the deliberate zero-stat consume row.
+    synthetic_rows = {(97, False)}
+    row_keys = {(row[0], row[1]) for row in rows}
+    source_branches = set()
+    for uid, secondary in GROUPS.items():
+        group = find_uid(game[1], uid)
+        if group is None:
+            raise SystemExit(f"Missing original item activation event UID {uid}")
+        source_branches |= unconditional_stat_branches(group, secondary)
+    missing = source_branches - row_keys - set(UNTRANSLATED_STAT_BRANCHES)
+    unexpected = row_keys - source_branches - synthetic_rows
+    if missing or unexpected:
+        raise SystemExit("Original item stat coverage changed: "
+                         f"missing rows {sorted(missing)}, unexpected rows {sorted(unexpected)}")
+    for key, reason in UNTRANSLATED_STAT_BRANCHES.items():
+        if key in row_keys:
+            raise SystemExit(f"Untranslated item branch {key} must not have a stat row: {reason}")
+        if key not in source_branches:
+            raise SystemExit(f"Untranslated item branch {key} no longer exists in the source")
 
     lines = [
         "#pragma once", "#include <cstddef>", "#include <cstdint>",

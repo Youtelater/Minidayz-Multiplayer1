@@ -9,7 +9,7 @@ from build_item_effect_catalog import GROUPS, children, find_uid, item_parameter
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "data/stage1/construct_project_parsed.json"
 OUT = ROOT / "data/stage2/medical_item_source_trace.json"
-MEDICAL_IDS = {18, 19, 26, 28, 29, 34, 35, 39, 46, 122}
+MEDICAL_IDS = {18, 19, 26, 28, 29, 34, 35, 39, 46, 118, 122}
 
 def walk(events):
     for event in events if isinstance(events, list) else ():

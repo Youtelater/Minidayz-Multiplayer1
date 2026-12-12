@@ -89,6 +89,33 @@ int main() {
         auto bonus=source_new_loot_item(152,farmer,1);
         assert(bonus.weapon.loaded.count==4 && farmer.index==3);
     }
+    // Source Spawn_drop 661617938346202 (item 243) writes only var6 and the
+    // literal var3 = 1; 474096681487678 (item 245) also writes var11 from the
+    // same choose list. Neither object's var11 is read by any original event,
+    // so only the draws and the magazine var3 may become native item state.
+    {
+        struct SequenceRandom {
+            std::uint32_t draws[6]{};
+            unsigned index{};
+            std::uint32_t operator()() noexcept {assert(index<6);return draws[index++];}
+        };
+        SequenceRandom flamethrower{{0xc0000000u}};
+        auto flame=source_new_loot_item(243,flamethrower);
+        assert(flame.item_id==243 && flame.condition==75);
+        assert(flame.weapon.loaded.count==0 && flamethrower.index==1);
+        SequenceRandom minigun{{0x80000000u,0u,0u,0xffffffffu}};
+        auto minigun_item=source_new_loot_item(245,minigun);
+        assert(minigun_item.condition==50);
+        assert(minigun_item.weapon.loaded.ammo==138);
+        assert(minigun_item.weapon.loaded.count==200);
+        assert(minigun.index==4);
+        assert(valid_stored_weapon_state(minigun_item.weapon,245,1));
+        SequenceRandom farmer_minigun{{0u,0u,0u,0x80000000u,0xffffffffu}};
+        auto farmer_minigun_item=source_new_loot_item(245,farmer_minigun,1);
+        assert(farmer_minigun_item.weapon.loaded.ammo==138);
+        assert(farmer_minigun_item.weapon.loaded.count==200);
+        assert(farmer_minigun.index==5);
+    }
 
     // Source Spawn_drop default condition pools, including duplicate weights.
     static_assert(source_initial_container_charge(53,0u)==0);
@@ -450,6 +477,30 @@ int main() {
     assert(resumed.remaining() == 3.0f);
     resumed.update(3.0f, player);
     assert(player.state().infection == 0.0f);
+
+    // Original item_activate 778263560963772 child 714293324370001:
+    // Adhesive Plaster (118) is usable only with bleeding var22 == 1,
+    // consumes one item, plays Plast at -5 dB, waits 0.1 seconds, then
+    // clears var22 and the named Bleed timer. No other branch exists.
+    {
+        InventorySystem plaster_inventory;
+        ItemUseRuntime plaster{};
+        player.set_bleeding(2.0f, 10.0f);
+        assert(plaster_inventory.add(118, 1, 0, 55));
+        assert(use_item_from_inventory(plaster_inventory, 0, player, rules,
+                                       false, {}, &plaster));
+        assert(plaster_inventory.count(118) == 0 && plaster.busy());
+        assert(plaster.remaining() == 0.1f && player.state().bleeding == 2.0f);
+        assert(plaster.using_item_animation());
+        plaster.update(0.1f, player);
+        assert(!plaster.busy() && player.state().bleeding == 0.0f);
+        assert(plaster_inventory.add(118, 1));
+        assert(!use_item_from_inventory(plaster_inventory, 0, player, rules,
+                                        false, {}, &plaster));
+        assert(plaster_inventory.count(118) == 1);
+        assert(!plaster.restore({118, 1.0f}));
+        assert(plaster.restore({118, 0.05f}));
+    }
 
     // Exact original Rags x3 -> Rope via item_activate2 and
     // Check_space_inventory. This uses one selected stack, not a guessed

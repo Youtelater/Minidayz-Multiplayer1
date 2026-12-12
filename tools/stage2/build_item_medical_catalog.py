@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Translate only three verified original Construct medical item actions.
+"""Translate only the verified original Construct medical item actions.
 
 Root original sources only: data.deobfuscated.js parsed project and root XML.
-18/26 clear Player instance variable 22 when it is 1 (bleeding).
+18/26/118 clear Player instance variable 22 when it is 1 (bleeding).
 46 clears Player instance variable 35 (infection).
 Their exact Wpn_cooldown calls are also retained as source metadata.
+Item 118 waits only 0.1 seconds, so the generated field is a float.
 """
 from __future__ import annotations
 import json
@@ -22,6 +23,10 @@ EXPECTED = {
     18: ("Bandage", 22, "stop_bleeding", 2),
     26: ("Rags", 22, "stop_bleeding", 5),
     46: ("Tetracycline", 35, "stop_infection", 3),
+    # Original item_activate 778263560963772 child 714293324370001: the
+    # bleeding-only branch consumes one plaster, plays Plast at -5 dB, waits
+    # 0.1 seconds and clears var22 plus the named Bleed timer.
+    118: ("Adhesive Plaster", 22, "stop_bleeding", 0.1),
 }
 
 def walk(events):
@@ -108,12 +113,15 @@ def main():
         "#pragma once", "#include <cstdint>", "#include <cstddef>",
         "namespace minidayz::items {",
         "enum class SourceMedicalAction : std::uint8_t { stop_bleeding, stop_infection };",
-        "struct SourceMedicalRule { std::uint16_t item_id; SourceMedicalAction action; std::uint8_t cooldown_seconds; std::uint64_t event_uid; };",
+        "struct SourceMedicalRule { std::uint16_t item_id; SourceMedicalAction action; float seconds; std::uint64_t event_uid; };",
         f"inline constexpr std::size_t kSourceMedicalRuleCount = {len(rows)};",
         "inline constexpr SourceMedicalRule kSourceMedicalRules[] = {",
     ]
     for item_id, behavior, uid, seconds in rows:
-        lines.append(f"    {{{item_id}, SourceMedicalAction::{behavior}, {seconds}, {uid}ULL}},")
+        seconds_text = f"{float(seconds):g}"
+        if "." not in seconds_text:
+            seconds_text += ".0"
+        lines.append(f"    {{{item_id}, SourceMedicalAction::{behavior}, {seconds_text}f, {uid}ULL}},")
     lines += ["};", "} // namespace minidayz::items", ""]
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text("\n".join(lines), encoding="utf-8")

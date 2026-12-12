@@ -96,7 +96,7 @@ public:
         const bool reading=source_reading_rule(pending_.pending_medical_item_id,
                                               reading_seconds,reading_experience);
         const float duration=reading?reading_seconds:row?row->seconds:
-            medical?static_cast<float>(medical->cooldown_seconds):
+            medical?medical->seconds:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
@@ -134,8 +134,8 @@ public:
 
     bool begin(std::uint16_t item_id) noexcept {
         const auto* rule = medical_rule(item_id);
-        if (!rule || busy() || rule->cooldown_seconds == 0) return false;
-        pending_ = {item_id, static_cast<float>(rule->cooldown_seconds)};
+        if (!rule || busy() || rule->seconds <= 0.0f) return false;
+        pending_ = {item_id, rule->seconds};
         return true;
     }
 
@@ -241,8 +241,7 @@ public:
                                     reading_seconds, reading_experience)
                     ? reading_seconds
                     : medical_rule(saved.pending_medical_item_id)
-                        ? static_cast<float>(
-                            medical_rule(saved.pending_medical_item_id)->cooldown_seconds)
+                        ? medical_rule(saved.pending_medical_item_id)->seconds
                         : source_consume_rule(saved.pending_medical_item_id)
                             ? source_consume_rule(saved.pending_medical_item_id)->seconds
                             : source_water_charge_per_unit(saved.pending_medical_item_id) ||

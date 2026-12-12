@@ -84,6 +84,10 @@ constexpr bool source_new_loot_needs_rng(std::uint16_t id) noexcept {
     return source_spawn_condition_needs_rng(id) || (rule && rule->kind!=5) ||
         source_spawn_magazine_rule(id)!=nullptr || id==164;
 }
+// Source Spawn_drop branch 661617938346202 (item 243, object 1388) sets only
+// var6 = choose(25,25,50,50,75,100), var5 = -1 and the literal var3 = 1.
+// It draws no extra random value, and no event in this export reads an
+// instance variable of object 1388, so the condition draw is the whole state.
 template<class Random>
 inline GroundItem source_new_loot_item(std::uint16_t id,Random& random,
     std::uint8_t farmer_level=0) noexcept {
@@ -98,9 +102,13 @@ inline GroundItem source_new_loot_item(std::uint16_t id,Random& random,
         if(rule->charge)item.condition=static_cast<std::uint8_t>(value);
         else item.count=static_cast<std::uint16_t>(value);
     }
-    // ID245 also samples an independent var11 before its magazine.
-    // Preserve that RNG consumption. The native item representation does
-    // not yet expose this extra source state (see verification tracker).
+    // Source Spawn_drop branch 474096681487678 (item 245, object 1425)
+    // writes var6 and var11 from the same choose(25,25,50,50,75,100) list,
+    // then var5 = -1. Children 451362154700196 and 937072207683970 write the
+    // magazine var3. No original event reads instance variable 11 of object
+    // 1425 ([21,1425,false,null,11] does not occur), so the sampled value has
+    // no proven native meaning. Keep the draw for the original RNG sequence
+    // and do not map it onto native weapon state.
     if(id==245)(void)random();
     if(const auto* rule=source_spawn_magazine_rule(id)){
         unsigned count=0;

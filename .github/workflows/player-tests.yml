@@ -637,6 +637,15 @@ jobs:
       - name: Run Original Item Use Regression Tests
         run: ./item_use_tests
 
+      - name: Verify original Adhesive Plaster activation
+        run: python3 tests/test_original_adhesive_plaster_source.py
+
+      - name: Verify original firearm spawn state
+        run: python3 tests/test_original_firearm_spawn_state.py
+
+      - name: Verify original item stat branch coverage
+        run: python3 tests/test_original_item_stat_branch_coverage.py
+
       - name: Verify original Construct bunker lootbox event and frame atlas
         run: python3 tests/test_original_interior_container_contract.py
 

@@ -337,7 +337,8 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/nuko.wav",
         "romfs:/wav/tear_fabric.wav",
         "romfs:/wav/matchstrike_2.wav", "romfs:/wav/lighter_0.wav",
-        "romfs:/wav/smoking_1.wav", "romfs:/wav/smoking_2.wav"
+        "romfs:/wav/smoking_1.wav", "romfs:/wav/smoking_2.wav",
+        "romfs:/wav/plast.wav" // original item118 Audio.Play("Plast",-5)
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

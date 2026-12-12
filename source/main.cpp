@@ -504,6 +504,9 @@ public:
                 stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::waterSip);
             else if(!secondary && (item_id==18 || item_id==26))
                 stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::bandage);
+            // Original item118 child 714293324370001 plays Plast at -5 dB.
+            else if(!secondary && item_id==118)
+                stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::plaster);
             else if(const auto* row=minidayz::items::source_consume_rule(item_id,secondary)){
                 using Sound=minidayz::OriginalWorldSound;
                 switch(row->sound){
@@ -4316,7 +4319,7 @@ private:
                 }else if(stat)label="Use";
                 if(!secondary){
                     if(source_water_charge_per_unit(id))label="Drink";
-                    if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26?"Apply bandage":"Use";
+                    if(ItemUseRuntime::medical_rule(id))label=id==18 || id==26 || id==118?"Apply bandage":"Use";
                     if(id==19)label="Blood transfusion";
                     if(id==28)label="Saline transfusion";
                     if(source_accessory_slot(id)>=0)label="Equip";
