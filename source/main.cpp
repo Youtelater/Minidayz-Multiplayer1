@@ -5962,6 +5962,15 @@ private:
             world_,trunk,ground_loot_,world_.source_random());
         if (result.outcome==TreeHitOutcome::Rejected) return;
 
+        // The native X chop replaces the original held-tool melee strike.
+        // Root Melee_2_auto event 2098275646157213, action 622291358919957:
+        // subtract 0.25 condition (unless perk_wxnj == 1). That perk is
+        // not currently represented by the native perk system.
+        // Wear only once for an accepted chop, including the final hit.
+        (void)equipment_.apply_verified_wear_action(EquipmentSlot::hands,
+            3528035038609865ULL,2098275646157213ULL,622291358919957ULL,
+            true,false);
+
         constexpr const char* chop_names[]{"chop","chop2","chop3","chop4"};
         constexpr OriginalWorldSound chop_cues[]{
             OriginalWorldSound::chop1,OriginalWorldSound::chop2,
