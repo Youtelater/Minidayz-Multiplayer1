@@ -47,6 +47,13 @@ inline constexpr std::array<Rect,4> kClothingCards{{
     project_rect(-2099,516,182,124), // pants
     project_rect(-2097,646,432,124)  // backpack
 }};
+// The root GUI_layout Rust_layer holds one spare t6 cell beyond the base
+// bag: UID 4663 at source (-1724,706), the seventh cell of the bag row
+// inside card 504 (-2097,646,432,124). The source base capacity is 15 and
+// the visible grid is 9 cells plus 6 in that row, so the seventh cell is
+// not a base slot. Backpack and satchel extra slots arrive through the bag
+// page model. Recorded for reference; never drawn or hit-tested.
+inline constexpr Rect kSourceExtraBagCell=project_rect(-1724,706,60,60);
 inline constexpr int kPageSize=15;
 inline constexpr int kSlotSize=project_length(60);
 // Original GUI_drag ammo readout: Sprite624 (UID 730 and 951) is the one-pixel

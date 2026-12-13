@@ -376,6 +376,63 @@ int main() {
     assert(!broken_outerwear.repair_from_inventory(broken_materials, 1, SourceRepairTarget::outerwear));
     assert(broken_materials.count(39) == 1);
 
+    // Source weapon repairs: Gun Cleaning Kit 36 on the firearm and
+    // Whetstone 110 on the held melee item. Root item_activate
+    // 6728682122612007 / 917573180028711 add 25 while the condition is
+    // below 100, so a single use never passes the clamp.
+    std::uint8_t weapon_gain = 0;
+    assert(source_weapon_repair_gain(36, SourceRepairTarget::firearm, weapon_gain) &&
+           weapon_gain == 25);
+    assert(source_weapon_repair_gain(110, SourceRepairTarget::melee, weapon_gain) &&
+           weapon_gain == 25);
+    assert(!source_weapon_repair_gain(36, SourceRepairTarget::melee, weapon_gain));
+    assert(!source_weapon_repair_gain(110, SourceRepairTarget::firearm, weapon_gain));
+    assert(!source_weapon_repair_gain(35, SourceRepairTarget::firearm, weapon_gain));
+    assert(!source_item_repair_gain(36, SourceRepairTarget::firearm, weapon_gain));
+
+    EquipmentSystem gun_repair;
+    InventorySystem gun_materials;
+    assert(gun_materials.add(158, 1, 0, 40));
+    assert(gun_materials.add(36, 1));
+    assert(gun_repair.equip_from_inventory(gun_materials, 0, EquipmentSlot::weapon));
+    assert(gun_repair.repair_from_inventory(
+        gun_materials, 1, SourceRepairTarget::firearm));
+    assert(gun_repair.snapshot().conditions[
+        static_cast<std::size_t>(EquipmentSlot::weapon)] == 65);
+    assert(gun_materials.count(36) == 0);
+    // A second kit cannot push a worn weapon past the source 100 cap.
+    EquipmentSystem capped_gun;
+    InventorySystem capped_kit;
+    assert(capped_kit.add(158, 1, 0, 90));
+    assert(capped_kit.add(36, 1));
+    assert(capped_gun.equip_from_inventory(capped_kit, 0, EquipmentSlot::weapon));
+    assert(capped_gun.repair_from_inventory(
+        capped_kit, 1, SourceRepairTarget::firearm));
+    assert(capped_gun.snapshot().conditions[
+        static_cast<std::size_t>(EquipmentSlot::weapon)] == 100);
+    assert(capped_kit.count(36) == 0);
+
+    EquipmentSystem axe_repair;
+    InventorySystem axe_materials;
+    assert(axe_materials.add(202, 1, 0, 40));
+    assert(axe_materials.add(110, 1));
+    assert(axe_repair.equip_from_inventory(axe_materials, 0, EquipmentSlot::hands));
+    assert(axe_repair.repair_from_inventory(
+        axe_materials, 1, SourceRepairTarget::melee));
+    assert(axe_repair.snapshot().conditions[
+        static_cast<std::size_t>(EquipmentSlot::hands)] == 65);
+    assert(axe_materials.count(110) == 0);
+    // The whetstone is not a firearm material and leaves the kit untouched.
+    EquipmentSystem wrong_material;
+    InventorySystem wrong_materials;
+    assert(wrong_materials.add(158, 1, 0, 40));
+    assert(wrong_materials.add(110, 1));
+    assert(wrong_material.equip_from_inventory(
+        wrong_materials, 0, EquipmentSlot::weapon));
+    assert(!wrong_material.repair_from_inventory(
+        wrong_materials, 1, SourceRepairTarget::firearm));
+    assert(wrong_materials.count(110) == 1);
+
     // All source repair menu variants route to the proper equipment slot.
     EquipmentSystem helmet_repair;
     InventorySystem helmet_materials;

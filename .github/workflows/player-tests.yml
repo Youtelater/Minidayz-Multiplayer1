@@ -422,6 +422,21 @@ jobs:
           ./inventory_touch_layout_tests
           python3 tests/test_original_inventory_ui.py
 
+      - name: Validate source portrait placement
+        run: python3 tests/validate_portrait_layout.py
+
+      - name: Test wired source item actions
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/item_action_regression_tests.cpp -o item_action_regression_tests
+          ./item_action_regression_tests
+
+      - name: Test source perk menu art
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/perk_menu_art_tests.cpp -o perk_menu_art_tests
+          ./perk_menu_art_tests
+
       - name: Compile Item and Inventory Regression Tests
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \

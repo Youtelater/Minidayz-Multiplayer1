@@ -802,7 +802,7 @@ This is a **work queue**, not a claim that any listed system is 100% complete. T
 - [x] New `tools/stage2/audit_player_item_frame_coordinates.py` reads original `mp_itemtable.js`, decoded Construct sprite frames, and unmodified `assets/gfx`. It records original source object, individual `(x,y,w,h)` frame rectangles, animation and frame indices, and hotspot for **every mapped item** and candidate player skin. The original atlas extractor retains these rectangles/hotspots rather than scaling a whole mixed PNG.
 - [x] [Native CI #45092311997](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/45092311997) passed: all **329 MDZItemTable item IDs** resolve to original Construct sprite objects (0 unresolved); **376** item source PNG sheets contain multiple distinct cropped rectangles; **8,511** source item and player frame references audited; **21 candidate** 8-direction source skin sprite objects reviewed (selectable skin set remains separate).
 - [x] [3DS build #45092312010](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/45092312010) passed for the same coordinate-audit commit.
-- [ ] The item XML contains **405 localized IDs**, including **76 IDs absent from the multiplayer MDZItemTable**; those require original single-player event checks rather than invented icon mappings. Dynamic item visual variants, source item-player interactions, animation and movement parity, and Azahar pixel output remain open; Step 4 is **not** yet 100% complete.
+- [x] The item XML contains **405 localized IDs**. The earlier **"76 IDs without an icon"** figure counted only `MDZItemTable` and was wrong: 400 of the 403 named entries already draw source art, because 70 of them use the original Pickpile inventory-slot frame (`kInventorySlotIconIds`) and 461 uses its decoded backpack card. Only **351 Shirt** has no source object at all (65535), and 66/67 are shop entries, not loot. Corrected December 13 by the icon-coverage regression in `inventory_system_tests`. Dynamic item visual variants, source item-player interactions, animation and movement parity, and Azahar pixel output remain open; Step 4 is **not** yet 100% complete.
 
 
 ### Step 4 — Source PlayerBase hitbox and offset (2026-11-22)
@@ -1909,7 +1909,74 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 
 - Correction to the open-item list: the original `var7` terrain slowdown and the `var6` barbwire slowdown are already wired, so the older "runtime speed parity OPEN" note above does not describe the current code. `source/main.cpp` `source_terrain_movement_penalty` asks `world_.source_ground_frame_at` for the painted ground frame, applies the source frames 13/14 worth 45 only when sand, house-zone and raid guards are clear, and feeds `SourcePlayerAltMoveModifiers::terrain_slowdown`. `update_wire_contacts` tests each object-572 placement with the source PlayerBase polygon, and `SourceWireSlowdown` applies 45 for 1 s on first contact plus 50 for 2 s on a tank hit. `player_system_tests.cpp` covers all of those values.
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
-- Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events; 76 item IDs without a native icon.
+- Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
+
+### December 13 — Portrait drawn (frame, base head, skin rule)
+
+- Added the portrait draw to the bag screen in `source/main.cpp`: frame object 739 frame 1 (the plain background, set by unconditional source event 661579596058218) and the 66x66 head layer 623. Frames 2 and 3 are the seed-run and casual-seed looks.
+- Skin rule decoded from the original: player variable `skin_h` 1 -> frame 29, 2 -> 30, 3 -> 31 on object 623, frame 0 = cleared. Pinned in `source_portrait_layout.hpp` and checked by `tests/validate_portrait_layout.py`, which also re-reads the source events. Passes locally.
+- Scale: the source has no 3DS size, so `kPortraitScale` (0.37) keeps the 16 percent of screen height seen in the user's original screenshot. This is the one number that is a choice, not a source value.
+- Not drawn yet: the jacket 625, vest 626, backpack 627 and mask 992 layers, and their per-item frames (the source sets them inside the equip functions, keyed on the item sprite). Tint comes from player variables through the source `Colors` action and is also pending.
+- The 3DS build is not run locally, so this draw has not been seen on screen.
+
+### December 13 — Portrait placement decoded from the original screenshot
+
+- The user sent the original bag screen. It shows the portrait is **not inside the bag panel**: it is a separate block in the top-left corner of the screen, above the bag window, with the health number under it.
+- The numbers are in the root layout, so no guessing is needed. In `data/stage1/instances.csv`, layouts 0..4 (layers 53..56) hold object **739** (frame, 78x106 at 0,0) and six **66x66** face layers at (40,38) with origin 0.5151515: **623** and **1165** helmet, **625** outerwear, **626** vest, **627** backpack at x=42, **992** mask.
+- `data/stage1/image_refs.csv` gives 33x33 frames per layer, and shows the helmet sheet0 also holds the shared placeholder frame that empty layers use.
+- New `include/minidayz/source_portrait_layout.hpp` records the objects, the 78x106 frame and the 66x66 stack point. New `tests/validate_portrait_layout.py` reads both source tables and fails if any of these numbers or art families change. It passes locally (35 instances checked) and is wired into `player-tests.yml`.
+- Drawing is not done yet: the port does not load the `gui_portrait_*` sheets, and the frame index per equipped helmet, vest, jacket, backpack and mask still has to come from the original events. The portrait will not appear until both are added.
+
+### December 13 — Step 4C item action audit result
+
+- Re-ran the coverage comparison over the 201 items that own a source `item_activate` branch, against the native dispatch (52 stat rows, 52 consume rules, 4 medical rules, 12 clothing repair rows, weapon repair, and the hand-wired specials).
+- Many items that look "unhandled" in a name-only check are already wired by a real path: **IV Saline Bag 28** (6 s silent consume, +25 health), **IV Blood Bag 19** (+50 health), **AI-2 Medkit 708** (2 s, +50), **Newspapers 49** (5 s, +50 XP) and **Scout Handbook 116** (10 s, +200 XP). No change was needed for those.
+- The items that share the same 25/50 health rows are the reason a name lookup alone is not a gap list. The remaining groups are: ammo that loads a weapon (16 IDs, handled by reload), pistols and clothing (equip), magazines and sights (attach), and world placements such as seeds, campfire kit, barbed wire, landmine, bear trap, claymore, searchlight and dog kennel.
+- What is genuinely open: **25 special use items** still have no native action — Radio 75, fishing rods 86/87, lighter 125, matches 24, hacksaw 82, blowtorch 144, frying pan 132, protective case 88, IV Kit 109, map notes 113, fertilizer 123, 9V battery 22, rope 41, knives 42/43/44, arrows 51/52, flare gun 103, spiked collar 716, saddlebag 717, burlap sacks 40/778/779, Romero 77 hatchet 785, Christmas lights 788, and the throwable-adjacent 749/755/762/756/757 group.
+- New `tests/item_action_regression_tests.cpp` pins the amounts that are already wired, so a catalog regeneration cannot silently drop them: food rows, the four medical delays, IV bag/medkit health, newspaper and handbook XP timing, and both repair gain tables. Local run PASSES and it is wired into `player-tests.yml`.
+
+### December 13 — Step 4C weapon repairs (Gun Cleaning Kit, Whetstone)
+
+- Decoded root `item_activate` **6728682122612007** (Gun Cleaning Kit 36) and **917573180028711** (Whetstone 110). Both branches act only when the held item's condition is below 100: they add **25**, then lock the player for `Wpn_cooldown(5)`. Every literal in both branches is 25, so the gain needs no guess.
+- Added `SourceRepairTarget::firearm` and `::melee` plus `source_weapon_repair_gain()` in `item_repair.hpp`. Only the decoded pairs are accepted: 36 repairs the firearm, 110 repairs the held melee item. A whetstone is rejected for the firearm, and vice versa.
+- `EquipmentSystem::repair_from_inventory` now routes those targets to the weapon and hands slots and uses the same atomic consume-one-material, clamp-at-100 path as the clothing repairs. `source/main.cpp` accepts the drag of 36 onto the firearm card and 110 onto the melee card after the equip and attach attempts fail.
+- `tests/equipment_system_tests.cpp` covers the 40→65 gain, the 90→100 clamp, consumption of one material, the swapped-material refusal and the exact gain table. It PASSES locally.
+- Not seen on screen: `main.cpp` cannot compile here without Citro2D, so the drag wiring is CI-only until the 3DS build runs. The 5-unit cooldown lock is not modelled as a native timer; the port has no global weapon cooldown state to hook yet.
+
+### December 13 — Step 4C durability audit
+
+- Source inventory: 142 condition writes across six groups (`firearm`, `alternate`, `melee`, `damage`, `player_damage`, `obstacle`). Starting condition is decoded for **168 items**; 166 start at 100 and two at 0. All 168 exist in the item catalog. Hatchet 202 and Fire Axe 204 both start at 100.
+- Catalog gain: the generator used to drop every event/action UID that a cloned branch reused. It now keeps the key when all clones write the **same** delta and perk flag, because the amount is then unambiguous. Dispatchable wear actions rise from 93 to **102**, and untranslated actions fall from 49 to **28**.
+- The 28 remaining are deliberate: 16 are opcode-88 literal-zero writes (set the condition to 0, not a fractional subtraction), 9 are random or perk-conditional expressions (`random 4..8`, `random 2..4`, 0.2, 0.5) whose values depend on the source RNG order, and 3 belong to one conflicting key (firearm 447737361891129/548177356902014 writes 15, 10 and 15) that stays unresolved rather than guessed.
+- Dispatch audit: the tree chop is the only wear trigger wired today. It applies the source 25 hundredths (0.25 points) per accepted chop for the hatchet and the fire axe, and honours the `perk_wxnj` cancel. Local `source_wear_event_tests` PASSES with new assertions for a resolved clone (delta 40), a resolved damage clone (100) and the unresolved conflict.
+- Why the rest does not wear yet: firing a weapon, melee strikes and taking damage have no native trigger at all, because combat is Step 5 and is not started. Armor, weapons and tools therefore cannot lose condition in play today. That is a missing trigger, not a missing rule; no wear was invented to fill it.
+
+### December 13 — Step 4C bag item sizes and the 16th source cell
+
+- Item size check: the root `GUI_layout` Rust_layer slots are t6 instances of 60x60 with hotspot (0,0), and every t6 frame is 30x30 (766 frames) or 32x32 (23 frames). Construct scales that frame into the 60 px instance, so an icon fills half the slot's authored art and the instance doubles it. The native renderer already does the same: a uniform scale of the frame into the cell, centred on the hotspot, never a non-uniform stretch. No item size was changed, because the port already follows the source rule.
+- Equipment cards were re-read: the four clothing cards (496/502/503/504) and the nine Rust_layer slots are projected from the source rectangles, and each garment icon is drawn inside its own 56x56 source slot, not the whole card. Unchanged.
+- Found one real layout difference: the source has a **16th t6 cell, UID 4663 at (-1724,706)**, the seventh cell of the backpack row inside card 504 (-2097,646,432,124). The native model has a fixed 15 slots, so that cell is neither drawn nor tappable. It is now recorded as `kSourceExtraBagCell` and asserted in `inventory_touch_layout_tests` as deliberately unused.
+- Settled without a screenshot: the source base capacity is 15, and the native screen already shows 9 grid cells plus the hand slot plus 6 bag-row cells = 15 base slots. The seventh row cell is therefore not a base slot, and backpack/satchel extra slots already arrive through the bag page model (`source_backpack_capacity`: 450 +5, 451 +7, 452 +11, 453 +3 … with satchel exclusive slots). Adding a permanent 16th cell would grant a slot the source does not give, so the 15-slot base stays and behaves like the original.
+- `tests/inventory_touch_layout_tests.cpp` also now pins all 15 cells to the decoded source coordinates, so an edit on either side fails. Local run PASSES. Not seen on screen.
+
+### December 13 — Step 4C perk menu source art
+
+- The perks screen drew invented coloured rows and a text `BUY` flag. The source perk menu art was decoded from the root Construct project: object **551** `gui_perk_icon` has 16 frames, one per perk in menu order (90x90); **970** `gui_perk_icon_lvl` has 3 frames (0/1/2 pips, 33x32); **654** is the 95x95 selection ring, **632** the 92x42 panel card and **605** `gui_perk_icon_buy` has 2 frames.
+- `include/minidayz/source_perk_menu_art.hpp` now holds the object ids, frame counts and the two frame rules: `perk_icon_frame(menu_index)` never wraps an unknown index onto perk 0, and `perk_level_frame(level)` clamps to the authored full frame. No fourth pip is drawn.
+- `source/main.cpp` draws the source icon, the level pips and the buy card in each perk row. The dark row rectangle stays only as a readable backdrop; it is not claimed as source art. The 95x95 selection ring and the panel card are decoded but not used, because the native screen has no per-row selection state.
+- New `tests/perk_menu_art_tests.cpp` pins every object id, frame count and frame rule; wired into `player-tests.yml`. Local run PASSES. The native row positions are unchanged, so this proves the art mapping, not the original source grid geometry. No emulator view was taken.
+
+### December 13 — Step 4C bag portrait held for the original screenshot
+
+- User decision: wait for their original bag screenshot before the portrait is placed. The source portrait set and the item-to-frame tables stay decoded but unused, and no portrait position is guessed.
+
+### December 13 — Step 4C item icon coverage audit
+
+- The open list carried "76 item IDs without a native icon". That number came from subtracting the 329 `MDZItemTable` rows from the 405 localized IDs. It ignored the second source path: `kInventorySlotIconIds` (70 IDs) draws the original Pickpile inventory-slot frame from `gui_slot-sheet0.png` with the item ID as frame index, and item 461 uses its decoded Supplies Stash card.
+- Result: **400 of the 403 named items draw source art.** The only real gap is **351 Shirt**, whose `construct_object` is `65535` — the source has no sprite object, frame or atlas entry for it. 66 Build Mode and 67 Experience Shop are shop entries, not loot. No icon was invented for any of them.
+- `tests/inventory_system_tests.cpp` now walks every named item and asserts that it resolves to one of the three source icon paths. It counts the items without an icon and requires exactly 3, each of which must be 66, 67 or 351, so a new gap fails CI instead of hiding. Local run with `source/inventory.cpp` PASSES.
+- User decision (December 13): skip 351 Shirt. It stays without an icon because the original has no artwork for it; no substitute art will be made. Step 4C item icons are closed after this decision: 400 of 403 named entries draw source art, 66/67 are shop entries, and 351 is skipped.
+- Not seen on hardware: the icon draw path itself is unchanged, so this proves icon coverage, not that each icon looks correct on the 3DS screen. Emulator check stays with the user.
 
 ### December 13 — Step 4B inventory ammo row
 

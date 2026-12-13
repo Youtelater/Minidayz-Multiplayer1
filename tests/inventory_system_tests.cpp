@@ -25,6 +25,22 @@ int main() {
         assert(std::binary_search(fallback_begin,fallback_end,id));
     for (const auto id : {0, 1, 66, 67, 351, 461, 999})
         assert(!std::binary_search(fallback_begin,fallback_end,id));
+    // Every named item must resolve to original icon art: its own Construct
+    // sprite, the Supplies Stash card, or the original Pickpile inventory-slot
+    // frame. Only 66/67 (shop entries) and 351 (no source object, 65535) can
+    // be absent. A new gap breaks this loop.
+    std::size_t without_icon = 0;
+    for (std::size_t i = 1; i < kItemDefinitionCount; ++i) {
+        const auto item_id = kItemDefinitions[i].id;
+        if (kItemDefinitions[i].name[0] == '\0') continue;
+        const bool own_sprite = source_sprite_object(item_id) != 65535;
+        const bool stash_card = item_id == 461;
+        const bool slot_frame = std::binary_search(fallback_begin,fallback_end,item_id);
+        if (own_sprite || stash_card || slot_frame) continue;
+        assert(item_id == 66 || item_id == 67 || item_id == 351);
+        ++without_icon;
+    }
+    assert(without_icon == 3);
     static_assert(kSuppliesStashIconFrame == 12);
     assert(kItemSpriteDefinitionCount == 329);
     assert(source_construct_object(1) != 65535);

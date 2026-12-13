@@ -23,6 +23,7 @@
 #include "minidayz/source_world_layer_depth.hpp"
 #include "minidayz/source_mapgen_geometry.hpp"
 #include "minidayz/source_minimap_frames.hpp"
+#include "minidayz/source_portrait_layout.hpp"
 #include "minidayz/source_map_overlay.hpp"
 #include "minidayz/generated/ground_floor_source.hpp"
 #include "minidayz/source_world_sprite_visibility.hpp"
@@ -57,6 +58,7 @@
 #include "minidayz/stage1_data_access.hpp"
 #include "minidayz/inventory.hpp"
 #include "minidayz/inventory_touch_layout.hpp"
+#include "minidayz/source_perk_menu_art.hpp"
 #include "minidayz/source_inventory_gui_icons.hpp"
 #include "minidayz/equipment.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
@@ -1844,6 +1846,15 @@ public:
                     case minidayz::items::EquipmentSlot::pants:
                         repair_target = minidayz::items::SourceRepairTarget::pants;
                         break;
+                    case minidayz::items::EquipmentSlot::weapon:
+                        // Gun Cleaning Kit 36 only; other materials fall through
+                        // to the equip/attach attempts above and change nothing.
+                        repair_target = minidayz::items::SourceRepairTarget::firearm;
+                        break;
+                    case minidayz::items::EquipmentSlot::hands:
+                        // Whetstone 110 only, on the held melee item.
+                        repair_target = minidayz::items::SourceRepairTarget::melee;
+                        break;
                     default:
                         repairable = false;
                         break;
@@ -2687,6 +2698,28 @@ public:
                                      C2D_Color32(70, 60, 48, 255),0.01f);
         }
         (void)inventory_panel;
+        // Original portrait block in the top-left corner. The source layout
+        // puts frame object 739 (78x106) at (0,0) and the 66x66 face stack at
+        // (40,38). The source has no 3DS size, so the scale keeps the share of
+        // screen height seen in the original bag screenshot (about 16 percent).
+        {
+            using namespace minidayz::hud;
+            constexpr float kPortraitScale = 0.37f;
+            const float face = kSourcePortraitWidth * kPortraitScale;
+            // Frame 1 is the plain portrait background: the original sets it
+            // in the unconditional event 661579596058218. Frames 2 and 3 are
+            // the seed-run and casual-seed looks.
+            (void)ui_art({kSourcePortraitFrameObject, 0, 1},
+                kSourcePortraitFrameX * kPortraitScale,
+                kSourcePortraitFrameY * kPortraitScale,
+                kSourcePortraitFrameWidth * kPortraitScale,
+                kSourcePortraitFrameHeight * kPortraitScale, 0.06f);
+            // Skin 1 bare head. Equipment layers are not decoded yet.
+            (void)ui_art({kSourcePortraitHelmetObject, 0,
+                          kSourcePortraitSkinFrames[1]},
+                kSourcePortraitX * kPortraitScale,
+                kSourcePortraitY * kPortraitScale, face, face, 0.061f);
+        }
         // Show the exact source-localized item name above the touch slots.
         // The source is the original root l_eng_items.xml, never a guessed ID
         // or a name from the excluded newer Minidayz folder.
@@ -2882,11 +2915,22 @@ public:
                 renderer.draw_solid_rect(16.0f, y, 288.0f, 28.0f,
                     perks_.can_buy(perk) ? C2D_Color32(65, 95, 64, 255)
                                          : C2D_Color32(49, 56, 49, 255));
+                // Original perk icon, level pips and buy card from the root
+                // Construct project. The source authors no coloured buttons;
+                // the dark row stays only as a readable backdrop.
+                (void)ui_art({minidayz::items::ui::kPerkIconObject,0,
+                    minidayz::items::ui::perk_icon_frame(index)},
+                    19.0f, y + 3.0f, 22.0f, 22.0f, 0.62f);
+                (void)ui_art({minidayz::items::ui::kPerkLevelObject,0,
+                    minidayz::items::ui::perk_level_frame(perks_.level(perk))},
+                    41.0f, y + 6.0f, 17.0f, 16.0f, 0.63f);
                 char label[80]{};
-                std::snprintf(label, sizeof(label), "%s  %u / 2",
-                    minidayz::items::kOriginalPerkMenuLabels[index],
-                    static_cast<unsigned>(perks_.level(perk)));
-                renderer.draw_text(label, 22.0f, y + 7.0f, 0.32f);
+                std::snprintf(label, sizeof(label), "%s",
+                    minidayz::items::kOriginalPerkMenuLabels[index]);
+                renderer.draw_text(label, 61.0f, y + 8.0f, 0.30f);
+                if(perks_.level(perk) < 2 && perks_.can_buy(perk))
+                    (void)ui_art({minidayz::items::ui::kPerkBuyObject,0,0},
+                                190.0f, y + 5.0f, 18.0f, 18.0f, 0.62f);
                 renderer.draw_text(perks_.level(perk) >= 2 ? "MAX" :
                     perks_.can_buy(perk) ? "BUY" : "LOCKED",
                     245.0f, y + 8.0f, 0.24f);

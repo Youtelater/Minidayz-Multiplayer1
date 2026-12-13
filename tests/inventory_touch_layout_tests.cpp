@@ -121,6 +121,30 @@ int main(){
     assert(ammo_readout_text_inset(35.0f)==17.0f);
     assert(ammo_readout_text_inset(22.0f)>9.0f &&
            ammo_readout_text_inset(22.0f)<11.0f);
+    // Every native bag cell is the exact projected original t6 instance.
+    // The coordinates below are the decoded source values, spelled out here
+    // so an edit to either side fails instead of drifting silently.
+    struct SourceCell { int x, y; };
+    constexpr SourceCell source_cells[]{
+        {-2099,445},{-2038,445},{-1976,445},
+        {-2102,574},{-2038,574},{-1976,574},
+        {-2099,316},{-2037,316},{-1975,316},
+        {-2098,706},{-2034,706},{-1972,706},
+        {-1910,706},{-1848,706},{-1786,706}};
+    static_assert(sizeof(source_cells)/sizeof(source_cells[0])==kInventoryCells.size());
+    for(std::size_t i=0;i<kInventoryCells.size();++i){
+        const auto want=project_rect(source_cells[i].x,source_cells[i].y,60,60);
+        assert(kInventoryCells[i].x==want.x);
+        assert(kInventoryCells[i].y==want.y);
+        assert(kInventoryCells[i].w==want.w);
+        assert(kInventoryCells[i].h==want.h);
+    }
+    // The 16th source cell (UID 4663) sits right of the last bag cell in the
+    // backpack row. It is recorded only; the fixed 15-slot model ignores it.
+    assert(kSourceExtraBagCell.y==kInventoryCells[14].y);
+    assert(kSourceExtraBagCell.x>kInventoryCells[14].x);
+    assert(inventory_at(kSourceExtraBagCell.x+2,kSourceExtraBagCell.y+2,0)==-1);
+    for(auto cell:kInventoryCells)assert(!overlaps(cell,kSourceExtraBagCell));
     for(auto anchor:kInventoryCells)for(int rows=0;rows<=5;++rows){
         const auto popup=item_popup(anchor,rows);
         assert(popup.x>=94 && popup.x+popup.w<=320);

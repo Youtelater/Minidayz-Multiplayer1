@@ -474,6 +474,12 @@ bool EquipmentSystem::repair_from_inventory(
         case SourceRepairTarget::pants:
             equipment_slot = EquipmentSlot::pants;
             break;
+        case SourceRepairTarget::firearm:
+            equipment_slot = EquipmentSlot::weapon;
+            break;
+        case SourceRepairTarget::melee:
+            equipment_slot = EquipmentSlot::hands;
+            break;
         case SourceRepairTarget::backpack:
         default:
             return false;
@@ -487,7 +493,8 @@ bool EquipmentSystem::repair_from_inventory(
     if (exact == 0 || exact >= 10000u) return false;
 
     std::uint8_t gain = 0;
-    if (!source_item_repair_gain(material->item_id, target, gain))
+    if (!source_item_repair_gain(material->item_id, target, gain) &&
+        !source_weapon_repair_gain(material->item_id, target, gain))
         return false;
     const auto repaired = std::min(10000u, exact + gain * 100u);
     if (!inventory.remove(inventory_slot, 1)) return false;

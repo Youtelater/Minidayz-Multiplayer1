@@ -54,6 +54,18 @@ int main() {
     SourceFractionalWear restored;
     assert(restored.restore(saved));
     assert(restored.snapshot().condition_hundredths==9800);
+    // Cloned source branches reuse one event/action UID. When every clone
+    // writes the same delta, the key is unambiguous and must dispatch.
+    const auto* cloned = source_wear_action(
+        6904772320561696ULL,2986592486057366ULL,3977513025387071ULL);
+    assert(cloned && cloned->loss_hundredths == 40);
+    const auto* cloned_damage = source_wear_action(
+        811368909310732ULL,261560944341408ULL,850356270882492ULL);
+    assert(cloned_damage && cloned_damage->loss_hundredths == 100);
+    // A genuine conflict (clones writing 15, 10 and 15) stays unresolved so
+    // no arbitrary amount is applied.
+    assert(source_wear_action(
+        6904772320561696ULL,447737361891129ULL,548177356902014ULL)==nullptr);
     // Unknown nonliteral/dynamic original actions stay unsupported.
     assert(source_wear_action(0,0,0)==nullptr);
     return 0;

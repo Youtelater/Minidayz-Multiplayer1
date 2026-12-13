@@ -70,17 +70,21 @@ def main():
             delta,perk=parsed
             rows.append((group,int(entry["uid"]),int(action[3]),delta,perk))
     # Construct exports reuse some event/action UIDs in cloned ACE branches.
-    # Do not collapse them into an ambiguous runtime dispatch key: leave
-    # every such occurrence untranslated until original ancestor identity
-    # is passed with the event.
-    occurrences={}
+    # When every clone writes the SAME delta and perk flag, the dispatch key
+    # is still unambiguous, so keep one row. A genuine conflict (the clones
+    # write different amounts) stays untranslated until the original
+    # ancestor identity is passed with the event.
+    grouped={}
     for row in rows:
-        key=row[:3]
-        occurrences[key]=occurrences.get(key,0)+1
-    ambiguous=sum(1 for row in rows if occurrences[row[:3]]>1)
-    rows=[row for row in rows if occurrences[row[:3]]==1]
-    unsupported+=ambiguous
-    rows.sort()
+        grouped.setdefault(row[:3],set()).add((row[3],row[4]))
+    kept=[]
+    for row in rows:
+        values=grouped[row[:3]]
+        if len(values)==1:
+            kept.append(row)
+    conflicting=sum(1 for row in rows if len(grouped[row[:3]])>1)
+    rows=sorted(set(kept))
+    unsupported+=conflicting
     if len(rows)<80 or unsupported<5:
         raise SystemExit(f"Unexpected original wear extraction {len(rows)} supported, {unsupported} unresolved")
     lines=[
