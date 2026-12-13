@@ -4,8 +4,26 @@
 namespace minidayz::hud {
 // layer: 0 jacket (object 625), 1 vest (626), 2 backpack (627).
 struct SourcePortraitFrame { std::uint16_t item; std::uint8_t layer; std::uint32_t frame; };
-inline constexpr std::size_t kSourcePortraitFrameCount=38;
+inline constexpr std::size_t kSourcePortraitFrameCount=56;
 inline constexpr SourcePortraitFrame kSourcePortraitFrames[]={
+{250,3,17},
+{251,3,2},
+{252,3,1},
+{254,3,5},
+{255,3,8},
+{256,3,4},
+{257,3,7},
+{258,3,6},
+{261,3,11},
+{262,3,12},
+{263,3,15},
+{264,3,14},
+{266,3,18},
+{269,3,21},
+{270,3,22},
+{271,3,23},
+{272,3,24},
+{277,3,32},
 {350,0,11},
 {351,0,9},
 {354,0,8},

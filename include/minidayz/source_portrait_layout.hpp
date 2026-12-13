@@ -42,6 +42,10 @@ inline constexpr float kSourcePortraitFrameSize = 33.0f;
 inline constexpr std::uint8_t kSourcePortraitJacketLayer = 0;
 inline constexpr std::uint8_t kSourcePortraitVestLayer = 1;
 inline constexpr std::uint8_t kSourcePortraitBackpackLayer = 2;
+// Object 623 holds both the bare head and the helmet art, so this row
+// replaces the skin frame instead of stacking on top of it.
+inline constexpr std::uint8_t kSourcePortraitHelmetLayer = 3;
+inline constexpr std::uint8_t kSourcePortraitMaskLayer = 4;
 
 // Worn item -> portrait layer frame, from the original compares. Returns
 // false when the original never sets a frame for that item, so the layer

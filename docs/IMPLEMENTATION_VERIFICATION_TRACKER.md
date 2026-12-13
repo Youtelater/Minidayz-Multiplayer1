@@ -1911,6 +1911,16 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Portrait helmet layer wired
+
+- Object 623 holds the bare head **and** the helmet art. Its rows are now layer 3 in the generator: 18 helmet frames proven.
+- A worn helmet now replaces the bare head frame instead of stacking on it: Gas Mask 17, Army 2, Moto 1, Warm Hat 5, Beret 8, Cap 4, Balaclava 7, Ushanka 6, Cowboy Hat 11, Welding Mask 12, Gorka 15, Police Hat 14, Bandana 18, Altyn 21, Rys-T 22, GP-5 23, Clown 24, NV Altyn 32.
+- New test rule: no helmet frame may sit on 29, 30 or 31, because those are the bare head frames for skin 1 to 3. It passes.
+- Draw order changed to jacket, vest, backpack, then head last, so the face sits over the clothing.
+- Total portrait frames: **56** (14 jacket, 15 vest, 9 backpack, 18 helmet).
+- **Mask layer 992 is still empty:** none of its frame rows carries a name that matches an item, so there is nothing to map. It stays undrawn.
+- **Colour tint still not done:** the original applies a `Colors` action from player variables 23, 24 and 25. The port has no model for those colour variables, so the tint cannot be applied without inventing one.
+
 ### December 13 — Portrait jacket and backpack layers wired
 
 - Fixed the generator: the item-name compare is often on a **parent** event, not the event that sets the frame. The tool now carries ancestor conditions down the tree. That was the reason the jacket and backpack layers produced nothing before.

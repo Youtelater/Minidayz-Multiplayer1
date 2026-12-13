@@ -30,8 +30,10 @@ ITEMS = ROOT / "l_eng_items.xml"
 OUTPUT = ROOT / "include/minidayz/generated/source_portrait_frames.hpp"
 
 # Original portrait layer objects, in draw order.
-LAYERS = {625: 0, 626: 1, 627: 2}
-LAYER_NAMES = ("jacket", "vest", "backpack")
+# Object 623 holds the bare head AND the helmet art, so its rows replace the
+# head frame instead of drawing a new layer.
+LAYERS = {625: 0, 626: 1, 627: 2, 623: 3, 992: 4}
+LAYER_NAMES = ("jacket", "vest", "backpack", "helmet", "mask")
 
 
 def normalised(name: str) -> str:

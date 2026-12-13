@@ -2714,11 +2714,6 @@ public:
                 kSourcePortraitFrameY * kPortraitScale,
                 kSourcePortraitFrameWidth * kPortraitScale,
                 kSourcePortraitFrameHeight * kPortraitScale, 0.06f);
-            // Skin 1 bare head.
-            (void)ui_art({kSourcePortraitHelmetObject, 0,
-                          kSourcePortraitSkinFrames[1]},
-                kSourcePortraitX * kPortraitScale,
-                kSourcePortraitY * kPortraitScale, face, face, 0.061f);
             // Worn gear, in the original draw order: jacket, vest, backpack.
             // The original sets each frame from the traded item name, so an
             // item the source never maps draws nothing.
@@ -2747,6 +2742,18 @@ public:
                     kSourcePortraitBackpackX * kPortraitScale,
                     kSourcePortraitY * kPortraitScale, face, face, 0.063f);
             }
+            // Head last, so the face sits over the clothing. Object 623 holds
+            // the bare head and the helmet art: a mapped helmet replaces the
+            // skin frame, it does not stack on it.
+            std::uint32_t head_frame = kSourcePortraitSkinFrames[1];
+            std::uint32_t helmet_frame = 0;
+            if (source_portrait_frame(
+                    equipment_.equipped(minidayz::items::EquipmentSlot::head),
+                    kSourcePortraitHelmetLayer, helmet_frame))
+                head_frame = helmet_frame;
+            (void)ui_art({kSourcePortraitHelmetObject, 0, head_frame},
+                kSourcePortraitX * kPortraitScale,
+                kSourcePortraitY * kPortraitScale, face, face, 0.064f);
         }
         // Show the exact source-localized item name above the touch slots.
         // The source is the original root l_eng_items.xml, never a guessed ID

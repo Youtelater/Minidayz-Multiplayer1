@@ -25,9 +25,20 @@ int main() {
     assert(source_portrait_frame(458, kSourcePortraitBackpackLayer, frame) && frame == 9);
     // A jacket row is not a vest row.
     assert(!source_portrait_frame(401, kSourcePortraitJacketLayer, frame));
+    // Helmet rows live on object 623, the same object as the bare head.
+    assert(source_portrait_frame(250, kSourcePortraitHelmetLayer, frame) && frame == 17);
+    assert(source_portrait_frame(272, kSourcePortraitHelmetLayer, frame) && frame == 24);
+    assert(source_portrait_frame(277, kSourcePortraitHelmetLayer, frame) && frame == 32);
+    // Helmet frames must never collide with the bare head frames 29 to 31.
+    for (std::size_t i = 0; i < kSourcePortraitFrameCount; ++i)
+        if (kSourcePortraitFrames[i].layer == kSourcePortraitHelmetLayer)
+            assert(kSourcePortraitFrames[i].frame < 29 ||
+                   kSourcePortraitFrames[i].frame > 31);
     // Items the source never maps stay empty on every layer.
     assert(!source_portrait_frame(361, kSourcePortraitJacketLayer, frame));
     assert(!source_portrait_frame(459, kSourcePortraitBackpackLayer, frame));
+    assert(!source_portrait_frame(253, kSourcePortraitHelmetLayer, frame));
+    assert(!source_portrait_frame(250, kSourcePortraitMaskLayer, frame));
     // Items the original never sets must stay empty.
     assert(!source_portrait_frame(400, kSourcePortraitVestLayer, frame));
     assert(!source_portrait_frame(367, kSourcePortraitJacketLayer, frame));
