@@ -1941,6 +1941,13 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - One file stays out: `data/stage1/event_sheet_index.json` is 86 MB and is only a derived index of the project JSON. GitHub rejects files near 100 MB, so it keeps being generated on the machine. Say if you want it split and added.
 - Two stale `tools/**/__pycache__/*.pyc` files were deleted and the deletion is in the commit.
 
+### December 13 — Working rule 2 (user instruction): check the Actions
+
+- Every commit starts GitHub Actions. The user wants those runs checked **before** the work is reported as added.
+- So the order is now: edit, update the tracker, commit, push, wait for the runs on the new commit, read the result, and only then report. If a run has an error, fix it first.
+- First use: `d1b3adc` (portrait vest layer). ``Native System Regression Tests`` and ``Build 3DS Executable`` both completed with success before the change was reported.
+- The check reads the public Actions API with `curl`, and lists run ids, status and conclusion per commit SHA.
+
 ### December 13 — Working rule (user instruction)
 
 - Every edit or new file is committed and pushed to `main` in `Youtelater/Minidayz-Multiplayer1` in the same turn. No work stays local only.
