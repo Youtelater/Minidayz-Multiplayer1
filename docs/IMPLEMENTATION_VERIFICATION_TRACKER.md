@@ -1911,6 +1911,12 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — CI result for the portrait commit
+
+- `8141832` (the full portrait, repair, perk art and generated-data push): **Build 3DS Executable: success**, **Native System Regression Tests: success**, pages build started but was cancelled when the next push replaced it.
+- This is the first proof that the new portrait draw compiles for the 3DS. It does not prove how the portrait looks: that still needs the emulator.
+- `c8adb53` (the tracker-only follow-up) was still building at the time of writing.
+
 ### December 13 — Step 5 checked: audio and item-use animation are wired
 
 - Careful check of step 5 found that most of it already exists, so nothing was added. Recording it so it is not redone.
