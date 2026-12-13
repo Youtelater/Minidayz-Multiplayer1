@@ -824,7 +824,7 @@ This is a **work queue**, not a claim that any listed system is 100% complete. T
 - [x] Original 20 selectable player skins' original idle/run directional animation IDs, frame count, source speed, loop flags and frame rectangles were already sourced from root Construct `assets/gfx` and `stage1_data.hpp`; original PlayerBase193 **2x2** collider/hotspot and AltMove speed events were implemented in preceding commits. No guessed `walk` frame sprites are substituted for original `run_*` animations.
 - [x] Added native **20 skins × 4 directions** timed animation regression to `tests/player_system_tests.cpp`, checking the exact original per-object run animation speed/loop/frame index after 47 × 50ms movement updates and idle reset. Includes earlier source per-skin directional selection and PlayerBase collision/offset regressions. [Native player/world tests #45093931669](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/45093931669) **PASS** for both jobs.
 - [x] Corresponding [Build 3DS Executable #45093931783](https://github.com/Youtelater/Minidayz-Multiplayer1/actions/runs/45093931783) **PASS**, with downloadable `.3dsx` uploaded by workflow. Tested gameplay commit `bc959fe412586813a3da1e6e7f5fd76bd5164f93` on `main`; this regression makes **Step 4A source-backed player engineering complete for the 3DS test handoff**, not an unsupported promise of emulator-pixel equivalence.
-- [ ] The user plans to test the complete **Step 4A + Step 4B + Step 4C** game in Azahar after inventory/item integration. The original runtime may still expose hardware-specific visual/collision issues; source item-use overlays/bonuses, original dead-survivor animation and combat consequences are later cross-system event gates, not falsely marked 100% here.
+- [ ] The user plans to test the complete **Step 4A + Step 4B** game in Azahar after inventory/item integration. The original runtime may still expose hardware-specific visual/collision issues; source item-use overlays/bonuses, original dead-survivor animation and combat consequences are later cross-system event gates, not falsely marked 100% here.
 
 
 ### User Manic Emu screenshot: world-map projection and tree collision/visibility fixes (2026-11-22)
@@ -1941,6 +1941,14 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - One file stays out: `data/stage1/event_sheet_index.json` is 86 MB and is only a derived index of the project JSON. GitHub rejects files near 100 MB, so it keeps being generated on the machine. Say if you want it split and added.
 - Two stale `tools/**/__pycache__/*.pyc` files were deleted and the deletion is in the commit.
 
+### December 13 — Official roadmap adopted (no Step 4C)
+
+- The user supplied the official roadmap. It is now `docs/ROADMAP.md`, which is the single development order. Current stage: **Step 4A and Step 4B**. Step 5 needs approval.
+- There is **no Step 4C**. Every earlier "Step 4C" entry in this tracker is renamed to Step 4B, because item actions, durability, repairs, item sounds and animations all sit in the Step 4B list.
+- Step 4A check against the official list: movement, speed and animations done; health, hunger, thirst and temperature done; bleeding, infection, radiation and chemical protection done; day/night, weather and sleeping done; statistics and perks done; base inventory and equipment done. Open: only the user's emulator checks.
+- Step 4B check against the official list: items, names, icons and descriptions done (400 of 403 icons; 66/67 shop entries, 351 skipped by user decision); 3DS touch inventory done; equipment, clothing, backpacks and portrait partly done — the portrait still lacks the jacket, backpack and mask layers; pickup, drop, stack and storage done; crafting, repairs and durability done; food, drinks, medicine and specialised actions 101 of 201 wired, 75 through another path, 25 still without an action; item sounds and animations done; item effects and equipment bonuses done.
+- So Step 4B is **not** complete. The remaining engineering work is the portrait gear layers and the 25 items that still have no action.
+
 ### December 13 — Working rule 2 (user instruction): check the Actions
 
 - Every commit starts GitHub Actions. The user wants those runs checked **before** the work is reported as added.
@@ -1971,7 +1979,7 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - New `include/minidayz/source_portrait_layout.hpp` records the objects, the 78x106 frame and the 66x66 stack point. New `tests/validate_portrait_layout.py` reads both source tables and fails if any of these numbers or art families change. It passes locally (35 instances checked) and is wired into `player-tests.yml`.
 - Drawing is not done yet: the port does not load the `gui_portrait_*` sheets, and the frame index per equipped helmet, vest, jacket, backpack and mask still has to come from the original events. The portrait will not appear until both are added.
 
-### December 13 — Step 4C item action audit result
+### December 13 — Step 4B item action audit result
 
 - Re-ran the coverage comparison over the 201 items that own a source `item_activate` branch, against the native dispatch (52 stat rows, 52 consume rules, 4 medical rules, 12 clothing repair rows, weapon repair, and the hand-wired specials).
 - Many items that look "unhandled" in a name-only check are already wired by a real path: **IV Saline Bag 28** (6 s silent consume, +25 health), **IV Blood Bag 19** (+50 health), **AI-2 Medkit 708** (2 s, +50), **Newspapers 49** (5 s, +50 XP) and **Scout Handbook 116** (10 s, +200 XP). No change was needed for those.
@@ -1979,7 +1987,7 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - What is genuinely open: **25 special use items** still have no native action — Radio 75, fishing rods 86/87, lighter 125, matches 24, hacksaw 82, blowtorch 144, frying pan 132, protective case 88, IV Kit 109, map notes 113, fertilizer 123, 9V battery 22, rope 41, knives 42/43/44, arrows 51/52, flare gun 103, spiked collar 716, saddlebag 717, burlap sacks 40/778/779, Romero 77 hatchet 785, Christmas lights 788, and the throwable-adjacent 749/755/762/756/757 group.
 - New `tests/item_action_regression_tests.cpp` pins the amounts that are already wired, so a catalog regeneration cannot silently drop them: food rows, the four medical delays, IV bag/medkit health, newspaper and handbook XP timing, and both repair gain tables. Local run PASSES and it is wired into `player-tests.yml`.
 
-### December 13 — Step 4C weapon repairs (Gun Cleaning Kit, Whetstone)
+### December 13 — Step 4B weapon repairs (Gun Cleaning Kit, Whetstone)
 
 - Decoded root `item_activate` **6728682122612007** (Gun Cleaning Kit 36) and **917573180028711** (Whetstone 110). Both branches act only when the held item's condition is below 100: they add **25**, then lock the player for `Wpn_cooldown(5)`. Every literal in both branches is 25, so the gain needs no guess.
 - Added `SourceRepairTarget::firearm` and `::melee` plus `source_weapon_repair_gain()` in `item_repair.hpp`. Only the decoded pairs are accepted: 36 repairs the firearm, 110 repairs the held melee item. A whetstone is rejected for the firearm, and vice versa.
@@ -1987,7 +1995,7 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - `tests/equipment_system_tests.cpp` covers the 40→65 gain, the 90→100 clamp, consumption of one material, the swapped-material refusal and the exact gain table. It PASSES locally.
 - Not seen on screen: `main.cpp` cannot compile here without Citro2D, so the drag wiring is CI-only until the 3DS build runs. The 5-unit cooldown lock is not modelled as a native timer; the port has no global weapon cooldown state to hook yet.
 
-### December 13 — Step 4C durability audit
+### December 13 — Step 4B durability audit
 
 - Source inventory: 142 condition writes across six groups (`firearm`, `alternate`, `melee`, `damage`, `player_damage`, `obstacle`). Starting condition is decoded for **168 items**; 166 start at 100 and two at 0. All 168 exist in the item catalog. Hatchet 202 and Fire Axe 204 both start at 100.
 - Catalog gain: the generator used to drop every event/action UID that a cloned branch reused. It now keeps the key when all clones write the **same** delta and perk flag, because the amount is then unambiguous. Dispatchable wear actions rise from 93 to **102**, and untranslated actions fall from 49 to **28**.
@@ -1995,7 +2003,7 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - Dispatch audit: the tree chop is the only wear trigger wired today. It applies the source 25 hundredths (0.25 points) per accepted chop for the hatchet and the fire axe, and honours the `perk_wxnj` cancel. Local `source_wear_event_tests` PASSES with new assertions for a resolved clone (delta 40), a resolved damage clone (100) and the unresolved conflict.
 - Why the rest does not wear yet: firing a weapon, melee strikes and taking damage have no native trigger at all, because combat is Step 5 and is not started. Armor, weapons and tools therefore cannot lose condition in play today. That is a missing trigger, not a missing rule; no wear was invented to fill it.
 
-### December 13 — Step 4C bag item sizes and the 16th source cell
+### December 13 — Step 4B bag item sizes and the 16th source cell
 
 - Item size check: the root `GUI_layout` Rust_layer slots are t6 instances of 60x60 with hotspot (0,0), and every t6 frame is 30x30 (766 frames) or 32x32 (23 frames). Construct scales that frame into the 60 px instance, so an icon fills half the slot's authored art and the instance doubles it. The native renderer already does the same: a uniform scale of the frame into the cell, centred on the hotspot, never a non-uniform stretch. No item size was changed, because the port already follows the source rule.
 - Equipment cards were re-read: the four clothing cards (496/502/503/504) and the nine Rust_layer slots are projected from the source rectangles, and each garment icon is drawn inside its own 56x56 source slot, not the whole card. Unchanged.
@@ -2003,23 +2011,23 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - Settled without a screenshot: the source base capacity is 15, and the native screen already shows 9 grid cells plus the hand slot plus 6 bag-row cells = 15 base slots. The seventh row cell is therefore not a base slot, and backpack/satchel extra slots already arrive through the bag page model (`source_backpack_capacity`: 450 +5, 451 +7, 452 +11, 453 +3 … with satchel exclusive slots). Adding a permanent 16th cell would grant a slot the source does not give, so the 15-slot base stays and behaves like the original.
 - `tests/inventory_touch_layout_tests.cpp` also now pins all 15 cells to the decoded source coordinates, so an edit on either side fails. Local run PASSES. Not seen on screen.
 
-### December 13 — Step 4C perk menu source art
+### December 13 — Step 4B perk menu source art
 
 - The perks screen drew invented coloured rows and a text `BUY` flag. The source perk menu art was decoded from the root Construct project: object **551** `gui_perk_icon` has 16 frames, one per perk in menu order (90x90); **970** `gui_perk_icon_lvl` has 3 frames (0/1/2 pips, 33x32); **654** is the 95x95 selection ring, **632** the 92x42 panel card and **605** `gui_perk_icon_buy` has 2 frames.
 - `include/minidayz/source_perk_menu_art.hpp` now holds the object ids, frame counts and the two frame rules: `perk_icon_frame(menu_index)` never wraps an unknown index onto perk 0, and `perk_level_frame(level)` clamps to the authored full frame. No fourth pip is drawn.
 - `source/main.cpp` draws the source icon, the level pips and the buy card in each perk row. The dark row rectangle stays only as a readable backdrop; it is not claimed as source art. The 95x95 selection ring and the panel card are decoded but not used, because the native screen has no per-row selection state.
 - New `tests/perk_menu_art_tests.cpp` pins every object id, frame count and frame rule; wired into `player-tests.yml`. Local run PASSES. The native row positions are unchanged, so this proves the art mapping, not the original source grid geometry. No emulator view was taken.
 
-### December 13 — Step 4C bag portrait held for the original screenshot
+### December 13 — Step 4B bag portrait held for the original screenshot
 
 - User decision: wait for their original bag screenshot before the portrait is placed. The source portrait set and the item-to-frame tables stay decoded but unused, and no portrait position is guessed.
 
-### December 13 — Step 4C item icon coverage audit
+### December 13 — Step 4B item icon coverage audit
 
 - The open list carried "76 item IDs without a native icon". That number came from subtracting the 329 `MDZItemTable` rows from the 405 localized IDs. It ignored the second source path: `kInventorySlotIconIds` (70 IDs) draws the original Pickpile inventory-slot frame from `gui_slot-sheet0.png` with the item ID as frame index, and item 461 uses its decoded Supplies Stash card.
 - Result: **400 of the 403 named items draw source art.** The only real gap is **351 Shirt**, whose `construct_object` is `65535` — the source has no sprite object, frame or atlas entry for it. 66 Build Mode and 67 Experience Shop are shop entries, not loot. No icon was invented for any of them.
 - `tests/inventory_system_tests.cpp` now walks every named item and asserts that it resolves to one of the three source icon paths. It counts the items without an icon and requires exactly 3, each of which must be 66, 67 or 351, so a new gap fails CI instead of hiding. Local run with `source/inventory.cpp` PASSES.
-- User decision (December 13): skip 351 Shirt. It stays without an icon because the original has no artwork for it; no substitute art will be made. Step 4C item icons are closed after this decision: 400 of 403 named entries draw source art, 66/67 are shop entries, and 351 is skipped.
+- User decision (December 13): skip 351 Shirt. It stays without an icon because the original has no artwork for it; no substitute art will be made. Step 4B item icons are closed after this decision: 400 of 403 named entries draw source art, 66/67 are shop entries, and 351 is skipped.
 - Not seen on hardware: the icon draw path itself is unchanged, so this proves icon coverage, not that each icon looks correct on the 3DS screen. Emulator check stays with the user.
 
 ### December 13 — Step 4B inventory ammo row
