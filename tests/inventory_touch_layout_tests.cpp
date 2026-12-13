@@ -114,6 +114,13 @@ int main(){
     assert(!storage_at(316,110).valid);
     assert(!storage_at(8,98).valid);
     assert(!storage_at(8,219).valid);
+    // Original GUI_drag ammo readout is Sprite624; its source bar is 35 px
+    // tall and the count lines start 17 px below the top edge.
+    static_assert(kAmmoReadoutObject==624);
+    static_assert(kAmmoReadoutTextInset<kAmmoReadoutSourceHeight);
+    assert(ammo_readout_text_inset(35.0f)==17.0f);
+    assert(ammo_readout_text_inset(22.0f)>9.0f &&
+           ammo_readout_text_inset(22.0f)<11.0f);
     for(auto anchor:kInventoryCells)for(int rows=0;rows<=5;++rows){
         const auto popup=item_popup(anchor,rows);
         assert(popup.x>=94 && popup.x+popup.w<=320);

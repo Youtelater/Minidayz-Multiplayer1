@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 namespace minidayz::items::ui {
 
@@ -48,6 +49,17 @@ inline constexpr std::array<Rect,4> kClothingCards{{
 }};
 inline constexpr int kPageSize=15;
 inline constexpr int kSlotSize=project_length(60);
+// Original GUI_drag ammo readout: Sprite624 (UID 730 and 951) is the one-pixel
+// original bar that the source stretches to 128x35 and 122x35, with the two
+// count lines drawn 17 px below its top edge. The native readout keeps its
+// 3DS height but uses the original bar art and the source text inset.
+inline constexpr std::uint16_t kAmmoReadoutObject=624;
+inline constexpr int kAmmoReadoutSourceHeight=35;
+inline constexpr int kAmmoReadoutTextInset=17;
+constexpr float ammo_readout_text_inset(float height) noexcept {
+    return height*static_cast<float>(kAmmoReadoutTextInset)/
+        static_cast<float>(kAmmoReadoutSourceHeight);
+}
 // Source object 6 slots in Rust_layer. Native save indices are kept
 // unchanged: outerwear 0..2, pants 3..5, vest 6..8, carry 9..14.
 // Extended storage still uses the same physical targets on a bag page.

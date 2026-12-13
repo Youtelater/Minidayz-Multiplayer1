@@ -2831,10 +2831,17 @@ public:
                         static_cast<unsigned>(equipment_.loaded_ammo(i==8).count),
                         static_cast<unsigned>(reload_rule->capacity));
                     const float top=i==7 ? y+h-24.0f : y+h+1.0f;
-                    renderer.draw_solid_rect(bg.x+2,top,bg.w-4,22,
-                                             C2D_Color32(31,28,23,240),0.88f);
+                    // Original GUI_drag ammo readout (Sprite624 UID 730/951).
+                    // Use the source bar art, not a native dark rectangle.
+                    constexpr float bar_height=22.0f;
+                    if(!ui_art({minidayz::items::ui::kAmmoReadoutObject,0,0},
+                               bg.x+2,top,bg.w-4,bar_height,0.88f))
+                        renderer.draw_solid_rect(bg.x+2,top,bg.w-4,bar_height,
+                                                 C2D_Color32(31,28,23,240),0.88f);
                     renderer.draw_text(gear_condition,bg.x+4,top+1,0.21f);
-                    renderer.draw_text(rounds,bg.x+4,top+10,0.24f);
+                    renderer.draw_text(rounds,bg.x+4,
+                        top+minidayz::items::ui::ammo_readout_text_inset(bar_height),
+                        0.24f);
                 }else renderer.draw_text(gear_condition,x+1,y+h-7,0.15f);
             }
             if(!selected_item && (selected_equipment_slot_==7 || selected_equipment_slot_==8)) {
