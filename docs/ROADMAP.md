@@ -79,21 +79,39 @@ There is no Step 4C. Everything previously classified as 4C belongs to 4A or 4B.
 - Achievements and progression.
 - Persistent player, inventory and world states.
 
-## Step 9 — Optimization
+## Step 9 — Multiplayer
+
+- Original multiplayer menu and interface.
+- Server and session architecture; hosting and joining games.
+- World seed synchronization.
+- Synchronize player movement, equipment and animations.
+- Shared loot, inventory transactions and world interactions.
+- Synchronize NPCs, weather and environmental state.
+- Multiplayer combat and player damage.
+- Player connections, disconnections and reconnections.
+- Compatibility between Nintendo 3DS systems.
+- Network performance, synchronization and stability testing.
+
+Use the original mp_menu.js, mp_player.js, mp_worldseed.js and other relevant
+original multiplayer source as the authority. Document necessary Nintendo 3DS
+networking adaptations separately from original gameplay rules. Verify
+multiplayer before public release.
+
+## Step 10 — Optimization
 
 - Frame rate improvements.
 - Memory management.
 - Input latency.
 - Audio and texture performance.
 
-## Step 10 — Final verification
+## Step 11 — Final verification
 
 - Complete original-source parity audit.
 - Emulator testing.
 - Physical Nintendo 3DS testing.
 - Fix all remaining bugs.
 
-## Step 11 — Public release
+## Step 12 — Public release
 
 - Final packaging and distribution.
 
