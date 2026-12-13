@@ -768,6 +768,16 @@ public:
                 scene->preview_rules_.max_health);
             return true;
         }
+        if(id==minidayz::items::ItemUseRuntime::kIVKitItemId){
+            // Source order after the six-second Wait: heal var15 by 50, then
+            // Check_space_inventory(-1, 19) puts the IV Blood Bag in the bag.
+            scene->player_.heal(
+                minidayz::items::ItemUseRuntime::kIVKitHealthGain,
+                scene->preview_rules_.max_health);
+            (void)scene->inventory_.add(
+                minidayz::items::ItemUseRuntime::kIVKitResultItemId,1,0,100);
+            return true;
+        }
         if(id==minidayz::items::ItemUseRuntime::kStimulant){
             // The source Wait(1) only clears player var21 and calls
             // Update_Stats; the health and timer began at activation.

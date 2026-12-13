@@ -1911,6 +1911,15 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — IV Kit 109 implemented, mask and tint decoded
+
+- **IV Kit 109 is now implemented** from its full source tree (branch 388133992845847). It needs no infection (PlayerBase var35), no bleeding (var22) and health (var15) at or below 50. A failed check only writes a log line, so nothing is used. On success it consumes the kit, runs the six-second using_item action, heals 50 and then adds item 19 (IV Blood Bag), in that source order.
+- Constants live in `item_use_runtime.hpp` (`kIVKitItemId`, `kIVKitSeconds`, `kIVKitHealthGain`, `kIVKitResultItemId`). The gate and the consume are in `source/item_use.cpp`; the heal and the bag are in `complete_source_consumption` in `source/main.cpp`.
+- `tests/item_use_tests.cpp` now checks all three refusals, the consume, the six-second action and the completion id. It passes locally.
+- **Portrait mask 992 is not a worn item.** Its three frame events sit under parent event 991:334 with condition `IDDQD`, and they pick frames 1, 2 or 3 from `Player_skin_type` 7 and 20. So it is the IDDQD cheat eye overlay. It cannot be triggered without a cheat system, which no step of the roadmap defines. Left undrawn; documented here instead of faked.
+- **Colour tint**: each portrait layer gets a `Colors` action with two channels. Head 623 takes player vars 23 and 24, jacket 625 and backpack 627 take 25 and 26, and many events reset them to 0 / 100. The values are item-specific colour numbers, not a fixed skin colour, and the two-channel meaning is still undecoded. Not implemented yet; no guessed colour is used.
+- Driver intent recorded: implement the minimum original dependency for an item action (for example the campfire ignition, burn timer, consume and sound so matches and lighters work) instead of waiting for the later step. Related actions that truly need a later step are documented here and stay open.
+
 ### December 13 — Portrait helmet layer wired
 
 - Object 623 holds the bare head **and** the helmet art. Its rows are now layer 3 in the generator: 18 helmet frames proven.

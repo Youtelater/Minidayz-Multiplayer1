@@ -70,6 +70,19 @@ public:
         pending_={kOriginalMedkitItemId,kOriginalMedkitSeconds};
         return true;
     }
+    // Root item 109 branch 388133992845847: consume one IV Kit, wait six
+    // seconds, heal 50 and then add item 19. Only when the survivor has no
+    // infection (var35), no bleeding (var22) and health (var15) at or below 50.
+    static constexpr std::uint16_t kIVKitItemId=109;
+    static constexpr float kIVKitSeconds=6.0f;
+    static constexpr float kIVKitMaxHealth=50.0f;
+    static constexpr float kIVKitHealthGain=50.0f;
+    static constexpr std::uint16_t kIVKitResultItemId=19;
+    bool begin_iv_kit() noexcept {
+        if(busy())return false;
+        pending_={kIVKitItemId,kIVKitSeconds};
+        return true;
+    }
     // Item143 charcoal: original 484317761333424 sets charge to 100,
     // 464658495689433 adds 50. Preserve the chosen branch across the Wait.
     static constexpr std::uint16_t kCharcoalSetFull=143;
@@ -100,6 +113,7 @@ public:
         return pending_.pending_medical_item_id==kOriginalNewspaperItemId ||
             pending_.pending_medical_item_id==kOriginalScoutHandbookItemId ||
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
+            pending_.pending_medical_item_id==kIVKitItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
@@ -118,6 +132,7 @@ public:
         const float duration=reading?reading_seconds:row?row->seconds:
             medical?medical->seconds:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
+            pending_.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
             pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
             pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
@@ -216,6 +231,7 @@ public:
             return;
         }
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
+            pending_.pending_medical_item_id == kIVKitItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||

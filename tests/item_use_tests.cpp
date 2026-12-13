@@ -11,6 +11,55 @@ using namespace minidayz::items;
 
 int main() {
     {
+        // Root item 109 branch 388133992845847: no infection, no bleeding
+        // and health at or below 50, then six seconds and a 50 heal.
+        PlayerState survivor{};
+        survivor.health = 100.0f;
+        PlayerSystem player(survivor);
+        const PlayerRules rules{};
+        const ItemUsePerks perks{};
+        InventorySystem inventory;
+        ItemUseRuntime action;
+        assert(inventory.add(109, 1, 0, 100));
+        std::size_t slot = 0;
+        bool found = false;
+        for (std::size_t i = 0; i < inventory.capacity(); ++i) {
+            const auto* entry = inventory.slot(i);
+            if (entry && !entry->empty() && entry->item_id == 109) {
+                slot = i;
+                found = true;
+                break;
+            }
+        }
+        assert(found);
+        // Full health: the source only logs and consumes nothing.
+        assert(!use_item_from_inventory(inventory, slot, player, rules, false,
+                                        perks, &action));
+        assert(inventory.count(109) == 1 && !action.busy());
+        // Bleeding blocks it as well.
+        player.state_for_setup().health = 40.0f;
+        player.state_for_setup().bleeding = 1.0f;
+        assert(!use_item_from_inventory(inventory, slot, player, rules, false,
+                                        perks, &action));
+        assert(inventory.count(109) == 1 && !action.busy());
+        // Healthy survivor at 40 health: the kit is used for six seconds.
+        player.state_for_setup().bleeding = 0.0f;
+        player.state_for_setup().infection = 0.0f;
+        assert(use_item_from_inventory(inventory, slot, player, rules, false,
+                                       perks, &action));
+        assert(inventory.count(109) == 0);
+        assert(action.busy() && action.using_item_animation());
+        assert(action.remaining() == ItemUseRuntime::kIVKitSeconds);
+        std::uint16_t completed = 0;
+        action.update(ItemUseRuntime::kIVKitSeconds, player, nullptr, nullptr,
+            [](void* context, std::uint16_t id, bool secondary) noexcept {
+                assert(!secondary);
+                *static_cast<std::uint16_t*>(context) = id;
+                return true;
+            }, &completed);
+        assert(completed == 109 && !action.busy());
+    }
+    {
         ItemUseRuntime action;
         assert(action.begin_smoking());
         assert(action.using_item_animation() && !action.begin_smoking());

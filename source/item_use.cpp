@@ -174,6 +174,20 @@ bool use_item_from_inventory(InventorySystem& inventory,
         inventory=next;
         return delayed || apply_source_item_use_effect(85,false,player,rules,perks);
     }
+    // Root item 109 branch 388133992845847 nests three checks before it does
+    // anything: no infection (var35), no bleeding (var22) and health (var15)
+    // at or below 50. A failed check only writes a log line, so nothing is
+    // consumed. On success it consumes the kit, waits six seconds, heals 50
+    // and then calls Check_space_inventory(-1, 19).
+    if(!secondary && item->item_id==ItemUseRuntime::kIVKitItemId && delayed){
+        const auto& survivor=player.state();
+        if(survivor.infection>0.0f || survivor.bleeding>0.0f ||
+           survivor.health>ItemUseRuntime::kIVKitMaxHealth) return false;
+        auto next=inventory;
+        if(!next.remove(inventory_slot,1) || !delayed->begin_iv_kit()) return false;
+        inventory=next;
+        return true;
+    }
     // Medkit 3636204879010892 uses six seconds of the source using_item
     // animation before healing; it contains no Audio.Play action.
     if(!secondary && item->item_id==ItemUseRuntime::kOriginalMedkitItemId && delayed){
