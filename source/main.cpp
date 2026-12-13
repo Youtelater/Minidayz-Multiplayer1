@@ -2283,11 +2283,11 @@ public:
         renderer.draw_solid_rect(0,0,320,240,C2D_Color32(24,25,22,255),0.01f);
         if (grid.width() && grid.height()) {
             // generate_minimap places t519 at 20 * (Array Y, Array X).
-            // Show a 15 x 10 cell window at the source 20 px tile size.
-            // Fitting all 33 x 16 cells made every tile about 9 px, so the
-            // roads and buildings could not be read.
-            constexpr float tile=20.0f;
-            constexpr int columns=15, rows=10;
+            // Fit 33 x 16 cells made every tile about 9 px and unreadable.
+            // Draw a 10 x 7 window at 30 px per cell, so the source art
+            // is 1.5 times its native size and fills the touchscreen width.
+            constexpr float tile=30.0f;
+            constexpr int columns=10, rows=7;
             const auto& survivor=player_.state();
             const auto stride=minidayz::world_source::kMapgenStride;
             const int player_cell_x=static_cast<int>(std::floor(
@@ -2300,7 +2300,7 @@ public:
             const float map_w=window.columns*tile;
             const float map_h=window.rows*tile;
             const float left=std::floor((320.0f-map_w)*0.5f);
-            const float top=8.0f;
+            const float top=4.0f;
             renderer.draw_solid_rect(left-2,top-2,map_w+4,map_h+4,
                                      C2D_Color32(12,12,10,255),0.10f);
             // The source map tiles are transparent with dark road and
@@ -2332,9 +2332,14 @@ public:
                 marker_y>=top && marker_y<top+map_h) {
                 (void)renderer.draw_source_sprite_fitted(631,0,0,
                     marker_x-tile*0.5f,marker_y-tile*0.5f,tile,tile,0.68f);
-                const auto red=C2D_Color32(214,42,34,255);
-                renderer.draw_solid_rect(marker_x-6.0f,marker_y-1.0f,12.0f,2.0f,red,0.82f);
-                renderer.draw_solid_rect(marker_x-1.0f,marker_y-6.0f,2.0f,12.0f,red,0.82f);
+                // The red cross needs a dark edge, because the source map
+                // tiles are dark on light ground and light road details.
+                const auto edge=C2D_Color32(16,14,12,255);
+                const auto red=C2D_Color32(232,46,36,255);
+                renderer.draw_solid_rect(marker_x-9.0f,marker_y-2.0f,18.0f,4.0f,edge,0.80f);
+                renderer.draw_solid_rect(marker_x-2.0f,marker_y-9.0f,4.0f,18.0f,edge,0.80f);
+                renderer.draw_solid_rect(marker_x-8.0f,marker_y-1.0f,16.0f,2.0f,red,0.84f);
+                renderer.draw_solid_rect(marker_x-1.0f,marker_y-8.0f,2.0f,16.0f,red,0.84f);
             }
         }
         renderer.draw_text("Y / B  CLOSE",115,222,0.37f);

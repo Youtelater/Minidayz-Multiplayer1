@@ -1899,3 +1899,8 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - `map_overlay::minimap_window` now selects a 15 x 10 cell window at the source 20 px tile size. The window follows the survivor and stays inside the grid. The player marker keeps the source t631 sprite and adds a red cross for contrast; the label and close prompt stay.
 - `source_map_overlay_tests` covers the window clamp at the start, middle, last and small-grid cases. The source Sprite519 atlas test still passes. No map art or world data changed.
 - Inventory additions still open: the original portrait, perk column, ammo row and quick slots are not drawn. The t624 counters found in the source are world HUD counters, not the inventory pane, so they were not reused without a decode.
+
+### December 13 — Step 2 minimap zoom
+
+- User asked for a better map. The 15 x 10 window still used the native 20 px cells, so a cell stayed small on the 320 px touchscreen, and the red marker cross had no edge. `source/main.cpp` now shows a 10 x 7 window at 30 px per cell: the source art is 1.5 times its native size and the row of cells fills 300 of the 320 px width.
+- The player cross is 16 px long now and has a dark 4 px under-cross, so it stays visible on both the light ground and the dark road tiles. The dark frame and beige map surface stay. The window still follows the survivor and stays inside the grid through `map_overlay::minimap_window`; no map art, marker data or cell positions changed.
