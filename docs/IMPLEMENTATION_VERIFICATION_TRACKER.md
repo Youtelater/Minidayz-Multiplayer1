@@ -1911,6 +1911,12 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Working rule (user instruction)
+
+- Every edit or new file is committed and pushed to `main` in `Youtelater/Minidayz-Multiplayer1` in the same turn. No work stays local only.
+- Every change also gets a tracker entry here, as usual.
+- First use of the rule: `e48efaa` was pushed after it was made. Before that, the portrait, repair and perk changes existed only on the local machine, which is why the user saw no new commit.
+
 ### December 13 — Portrait drawn (frame, base head, skin rule)
 
 - Added the portrait draw to the bag screen in `source/main.cpp`: frame object 739 frame 1 (the plain background, set by unconditional source event 661579596058218) and the 66x66 head layer 623. Frames 2 and 3 are the seed-run and casual-seed looks.
