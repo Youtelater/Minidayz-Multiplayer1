@@ -6,8 +6,8 @@ namespace minidayz::terrain {
 struct OriginalSolidTileVertex { float x,y; };
 struct OriginalSolidTilePolygon {
  std::uint16_t object,tile;std::uint32_t first;std::uint16_t count; };
-inline constexpr std::size_t kOriginalSolidTilePolygonCount=36;
-inline constexpr std::size_t kOriginalSolidTileVertexCount=99;
+inline constexpr std::size_t kOriginalSolidTilePolygonCount=50;
+inline constexpr std::size_t kOriginalSolidTileVertexCount=139;
 inline constexpr OriginalSolidTileVertex kOriginalSolidTileVertices[]={
  {1.0f,0.0f},
  {1.0f,1.0f},
@@ -108,6 +108,46 @@ inline constexpr OriginalSolidTileVertex kOriginalSolidTileVertices[]={
  {0.800000012f,0.0f},
  {0.738332987f,0.685000002f},
  {0.0f,0.726666987f},
+ {1.0f,0.495833009f},
+ {1.0f,1.0f},
+ {0.512500048f,1.0f},
+ {0.0f,0.729165971f},
+ {1.0f,0.725000024f},
+ {1.0f,1.0f},
+ {0.0f,1.0f},
+ {0.0f,0.529165983f},
+ {0.491667002f,1.0f},
+ {0.0f,1.0f},
+ {0.662500024f,0.0f},
+ {1.0f,0.0f},
+ {1.0f,1.0f},
+ {0.654166996f,0.99583298f},
+ {0.0f,0.0f},
+ {0.333333999f,0.0f},
+ {0.320834011f,1.0f},
+ {0.0f,1.0f},
+ {0.5f,0.0f},
+ {1.0f,0.0f},
+ {1.0f,0.554166973f},
+ {0.0f,0.0f},
+ {1.0f,0.0f},
+ {1.0f,0.291667014f},
+ {0.0f,0.287501007f},
+ {0.0f,0.0f},
+ {0.4375f,0.0f},
+ {0.0f,0.395833999f},
+ {0.0f,0.0f},
+ {1.0f,0.0f},
+ {0.0f,1.0f},
+ {0.0f,0.0f},
+ {1.0f,0.0f},
+ {1.0f,1.0f},
+ {0.0f,0.0f},
+ {1.0f,1.0f},
+ {0.0f,1.0f},
+ {1.0f,0.0f},
+ {1.0f,1.0f},
+ {0.0f,1.0f},
 };
 inline constexpr OriginalSolidTilePolygon kOriginalSolidTilePolygons[]={
  {208,0,0,3},
@@ -146,5 +186,19 @@ inline constexpr OriginalSolidTilePolygon kOriginalSolidTilePolygons[]={
  {211,21,87,4},
  {211,22,91,4},
  {211,23,95,4},
+ {418,0,99,3},
+ {418,1,102,4},
+ {418,2,106,3},
+ {418,3,109,4},
+ {418,4,0,0},
+ {418,5,113,4},
+ {418,6,117,3},
+ {418,7,120,4},
+ {418,8,124,3},
+ {418,9,127,3},
+ {418,10,130,3},
+ {418,11,0,0},
+ {418,12,133,3},
+ {418,13,136,3},
 };
 } // namespace minidayz::terrain

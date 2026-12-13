@@ -1911,6 +1911,13 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Generated data is now in git
+
+- The user corrected an earlier assumption: they never asked to keep the regenerated tables and generated headers out of git. They are now committed and pushed with the code, so a clone has the same state as this machine.
+- Committed: 54 files, about 26 MB. That is the regenerated `data/stage1` tables (project JSON, image refs, instances, animations, manifest), the 44 untracked `include/minidayz/generated/*.hpp` catalogues, the `data/stage2` traces and `audit-output/`. Local test scripts do not regenerate before they run, so having the headers in git keeps the local build and the CI build identical.
+- One file stays out: `data/stage1/event_sheet_index.json` is 86 MB and is only a derived index of the project JSON. GitHub rejects files near 100 MB, so it keeps being generated on the machine. Say if you want it split and added.
+- Two stale `tools/**/__pycache__/*.pyc` files were deleted and the deletion is in the commit.
+
 ### December 13 — Working rule (user instruction)
 
 - Every edit or new file is committed and pushed to `main` in `Youtelater/Minidayz-Multiplayer1` in the same turn. No work stays local only.
