@@ -1944,7 +1944,8 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 ### December 13 — Working rule 2 (user instruction): check the Actions
 
 - Every commit starts GitHub Actions. The user wants those runs checked **before** the work is reported as added.
-- So the order is now: edit, update the tracker, commit, push, wait for the runs on the new commit, read the result, and only then report. If a run has an error, fix it first.
+- **Relaxed the same day:** the user said a mandatory wait on every commit takes too long. So the check is no longer required after each push. Look at the runs when the user asks, when a change is risky, or when a failure is likely. Never claim a run passed without reading it.
+- The rest of the rule stays: edit, update the tracker, commit, push, and only report what was really seen.
 - First use: `d1b3adc` (portrait vest layer). ``Native System Regression Tests`` and ``Build 3DS Executable`` both completed with success before the change was reported.
 - The check reads the public Actions API with `curl`, and lists run ids, status and conclusion per commit SHA.
 
