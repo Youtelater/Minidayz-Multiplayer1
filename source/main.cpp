@@ -2714,11 +2714,21 @@ public:
                 kSourcePortraitFrameY * kPortraitScale,
                 kSourcePortraitFrameWidth * kPortraitScale,
                 kSourcePortraitFrameHeight * kPortraitScale, 0.06f);
-            // Skin 1 bare head. Equipment layers are not decoded yet.
+            // Skin 1 bare head.
             (void)ui_art({kSourcePortraitHelmetObject, 0,
                           kSourcePortraitSkinFrames[1]},
                 kSourcePortraitX * kPortraitScale,
                 kSourcePortraitY * kPortraitScale, face, face, 0.061f);
+            // Worn vest. The original sets this frame from the item, so only
+            // items with a decoded frame draw anything.
+            std::uint32_t vest_frame = 0;
+            if (source_portrait_frame(
+                    equipment_.equipped(minidayz::items::EquipmentSlot::vest),
+                    kSourcePortraitVestLayer, vest_frame)) {
+                (void)ui_art({kSourcePortraitVestObject, 0, vest_frame},
+                    kSourcePortraitX * kPortraitScale,
+                    kSourcePortraitY * kPortraitScale, face, face, 0.062f);
+            }
         }
         // Show the exact source-localized item name above the touch slots.
         // The source is the original root l_eng_items.xml, never a guessed ID

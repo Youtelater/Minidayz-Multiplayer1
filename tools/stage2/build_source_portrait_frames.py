@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Map worn gear to the original portrait layers.
+
+Root original only: the parsed Construct project and mp_itemtable.js.
+
+The original portrait is a paper doll in the top-left corner of the screen.
+Three of its layers change with the worn gear:
+
+  object 625  jacket layer
+  object 626  vest layer
+  object 627  backpack layer
+
+Each layer is switched by an event that compares player instance 1030
+variable 10 with the item name, then sets a frame on the layer object.
+The names in those compares are the original item names, so they match the
+MDZItemTable entries that give an item ID its Construct object.
+
+Any layer entry with no matching item is reported, never guessed.
+"""
+from __future__ import annotations
+import json
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "data/stage1/construct_project_parsed.json"
+TABLE = ROOT / "mp_itemtable.js"
+ITEMS = ROOT / "l_eng_items.xml"
+OUTPUT = ROOT / "include/minidayz/generated/source_portrait_frames.hpp"
+
+# Original portrait layer objects, in draw order.
+LAYERS = {625: 0, 626: 1, 627: 2}
+LAYER_NAMES = ("jacket", "vest", "backpack")
+
+
+def normalised(name: str) -> str:
+    return " ".join(name.replace("_", " ").lower().split())
+
+
+def load_items():
+    text = TABLE.read_text(encoding="utf-8-sig")
+    text = re.sub(r"\\u([0-9a-fA-F]{4})",
+                  lambda match: chr(int(match.group(1), 16)), text)
+    start = text.find("MDZItemTable")
+    left = text.find("{", start)
+    right = text.find("}", left)
+    if start < 0 or left < 0 or right < 0:
+        raise SystemExit("Missing original MDZItemTable")
+    return [(int(m.group(1)), json.loads(m.group(2))) for m in
+            re.finditer(r'(\d+)\s*:\s*("(?:[^"\\]|\\.)*")', text[left + 1:right])]
+
+
+def item_art_names(project):
+    """Map item ID to the art names of its original Construct object.
+
+    MDZItemTable gives every item a Construct object name. The sprite image
+    names of that object are what the portrait layer events compare, so this
+    is the only link between an item and a portrait frame.
+    """
+    objects = project["project"][3]
+    by_name = {obj[0]: index for index, obj in enumerate(objects)
+               if isinstance(obj, list) and isinstance(obj[0], str)}
+    art = {}
+    for index, obj in enumerate(objects):
+        if not isinstance(obj, list):
+            continue
+        names = set()
+        animations = obj[7] if len(obj) > 7 and isinstance(obj[7], list) else []
+        for animation in animations:
+            frames = animation[7] if isinstance(animation, list) and \
+                len(animation) > 7 and isinstance(animation[7], list) else []
+            for entry in frames:
+                if isinstance(entry, list) and entry and isinstance(entry[0], str):
+                    stem = Path(entry[0].replace("\\", "/")).stem
+                    stem = re.sub(r"-sheet\d+$", "", stem)
+                    names.add(normalised(stem))
+        if names:
+            art[index] = names
+    mapping = {}
+    for item_id, name in load_items():
+        index = by_name.get(name)
+        if index is None:
+            continue
+        for art_name in art.get(index, ()):
+            mapping.setdefault(art_name, item_id)
+    # Some portrait compares use the English item name instead of the art
+    # name ("press vest" vs Press Vest), so both keys are accepted.
+    if ITEMS.is_file():
+        for row in ET.parse(ITEMS).getroot().findall("item"):
+            item_id = int(row.findtext("id"))
+            display = (row.findtext("name") or "").strip()
+            if display:
+                mapping.setdefault(normalised(display), item_id)
+    return mapping
+
+
+def portrait_table(events):
+    """Return [(layer, frame, item name)] from the original frame events."""
+    rows = []
+    name_pattern = re.compile(
+        r'\[10, \d+\], \[8, 0\], \[7, \[2, "((?:[^"\\]|\\.)*)"\]\]')
+
+    def walk(node):
+        if not isinstance(node, list) or len(node) < 7:
+            return
+        if node[0] == 0:
+            name = None
+            conditions = node[5] if isinstance(node[5], list) else []
+            for condition in conditions:
+                match = name_pattern.search(json.dumps(condition))
+                if match:
+                    name = match.group(1)
+            actions = node[6] if isinstance(node[6], list) else []
+            for action in actions:
+                if (isinstance(action, list) and len(action) > 5 and
+                        action[1] == 72 and action[0] in LAYERS and name):
+                    frame = action[5][0][1][1]
+                    rows.append((LAYERS[action[0]], frame, name))
+            sub = node[7] if len(node) > 7 else []
+            if isinstance(sub, list):
+                for child in sub:
+                    walk(child)
+            return
+        for child in node:
+            if isinstance(child, list):
+                walk(child)
+
+    walk(events)
+    return rows
+
+
+def main():
+    raw = SOURCE.read_text(encoding="utf-8-sig")
+    raw = re.sub(r"(?<![A-Za-z0-9_.])-\s+(?=\d)", "-", raw)
+    project = json.loads(raw)
+    events = dict(project["project"][6])["Game_events"]
+    table = portrait_table(events)
+    if not table:
+        raise SystemExit("No portrait frame events found")
+
+    by_name = item_art_names(project)
+
+    rows = []
+    unmatched = []
+    for layer, frame, name in table:
+        item_id = by_name.get(normalised(name))
+        if item_id is None:
+            unmatched.append((LAYER_NAMES[layer], frame, name))
+            continue
+        rows.append((item_id, layer, frame))
+    rows = sorted(set(rows))
+    if not rows:
+        raise SystemExit("No portrait layer frame matched an item")
+
+    for layer in sorted(set(row[1] for row in rows)):
+        count = sum(1 for row in rows if row[1] == layer)
+        print(f"Original portrait {LAYER_NAMES[layer]} frames: {count}")
+        if not count:
+            raise SystemExit(f"Missing original portrait {LAYER_NAMES[layer]}")
+
+    lines = [
+        "#pragma once", "#include <cstddef>", "#include <cstdint>",
+        "namespace minidayz::hud {",
+        "// layer: 0 jacket (object 625), 1 vest (626), 2 backpack (627).",
+        "struct SourcePortraitFrame { std::uint16_t item; std::uint8_t layer; "
+        "std::uint32_t frame; };",
+        f"inline constexpr std::size_t kSourcePortraitFrameCount={len(rows)};",
+        "inline constexpr SourcePortraitFrame kSourcePortraitFrames[]={",
+    ]
+    lines.extend(f"{{{item},{layer},{frame}}}," for item, layer, frame in rows)
+    lines += ["};", "} // namespace minidayz::hud", ""]
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"Wrote {len(rows)} portrait frames to {OUTPUT.relative_to(ROOT)}")
+    for layer, frame, name in unmatched:
+        print(f"  no item for {layer} frame {frame}: {name}")
+
+
+if __name__ == "__main__":
+    main()

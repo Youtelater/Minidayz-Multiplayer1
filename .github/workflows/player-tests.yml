@@ -422,6 +422,13 @@ jobs:
           ./inventory_touch_layout_tests
           python3 tests/test_original_inventory_ui.py
 
+      - name: Test portrait gear frames
+        run: |
+          python3 tools/stage2/build_source_portrait_frames.py
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/portrait_frame_tests.cpp -o portrait_frame_tests
+          ./portrait_frame_tests
+
       - name: Validate source portrait placement
         run: python3 tests/validate_portrait_layout.py
 

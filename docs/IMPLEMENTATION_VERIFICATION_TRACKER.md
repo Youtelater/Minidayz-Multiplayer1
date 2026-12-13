@@ -1911,6 +1911,15 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Portrait vest layer wired from the original compares
+
+- Decoded how the portrait picks gear art. Each worn layer has an event that compares player instance 1030 variable 10 with the item **name**, then sets a frame on the layer object: 625 jacket, 626 vest, 627 backpack.
+- The names are the item's original art names ("a fanghuafu", "molle_vest") and, for some items, the English name ("press vest"), so the new tool matches both.
+- New `tools/stage2/build_source_portrait_frames.py` resolves item ID -> MDZItemTable object -> its original sprite art names -> portrait frame, and writes `include/minidayz/generated/source_portrait_frames.hpp`. It prints every entry it cannot resolve instead of guessing.
+- Result: **15 vest frames** are proven and now drawn in the bag portrait (items 401 to 415). Items the original never maps stay empty.
+- Jacket (625) and backpack (627) frames are NOT decoded: the jacket rows carry no item name in the same compare, and the backpack rows compare a different value. They stay empty, which is the source state when the original has not set a frame.
+- New `tests/portrait_frame_tests.cpp` pins six vest rows, the empty cases and the bare head frames. It passes locally, and the workflow now regenerates the table and runs the test.
+
 ### December 13 — CI result for the portrait commit
 
 - `8141832` (the full portrait, repair, perk art and generated-data push): **Build 3DS Executable: success**, **Native System Regression Tests: success**, pages build started but was cancelled when the next push replaced it.

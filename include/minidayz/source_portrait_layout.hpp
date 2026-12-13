@@ -1,4 +1,5 @@
 #pragma once
+#include "minidayz/generated/source_portrait_frames.hpp"
 #include <cstddef>
 #include <cstdint>
 namespace minidayz::hud {
@@ -37,6 +38,27 @@ inline constexpr float kSourcePortraitFrameSize = 33.0f;
 // The helmet object 623 also holds the bare head. The original sets it from
 // the player variable skin_h (1..3) inside its load and equip functions:
 // skin_h 1 -> frame 29, 2 -> 30, 3 -> 31. Frame 0 is the cleared state.
+// Portrait gear layer index used by kSourcePortraitFrames.
+inline constexpr std::uint8_t kSourcePortraitJacketLayer = 0;
+inline constexpr std::uint8_t kSourcePortraitVestLayer = 1;
+inline constexpr std::uint8_t kSourcePortraitBackpackLayer = 2;
+
+// Worn item -> portrait layer frame, from the original compares. Returns
+// false when the original never sets a frame for that item, so the layer
+// stays empty instead of showing guessed art.
+inline bool source_portrait_frame(std::uint16_t item, std::uint8_t layer,
+                                  std::uint32_t& frame) noexcept {
+    const auto* begin = kSourcePortraitFrames;
+    const auto* end = begin + kSourcePortraitFrameCount;
+    for (const auto* row = begin; row != end; ++row)
+        if (row->item == item) {
+            if (row->layer != layer) continue;
+            frame = row->frame;
+            return true;
+        }
+    return false;
+}
+
 inline constexpr std::uint32_t kSourcePortraitSkinFrames[] = {0, 29, 30, 31};
 inline constexpr std::size_t kSourcePortraitSkinFrameCount =
     sizeof(kSourcePortraitSkinFrames) / sizeof(kSourcePortraitSkinFrames[0]);
