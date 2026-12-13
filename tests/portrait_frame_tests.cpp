@@ -15,11 +15,22 @@ int main() {
     assert(source_portrait_frame(406, kSourcePortraitVestLayer, frame) && frame == 6);
     assert(source_portrait_frame(409, kSourcePortraitVestLayer, frame) && frame == 9);
     assert(source_portrait_frame(415, kSourcePortraitVestLayer, frame) && frame == 9);
+    // Jacket layer rows (source compares "tshirt", "down jacket", "suolian").
+    assert(source_portrait_frame(350, kSourcePortraitJacketLayer, frame) && frame == 11);
+    assert(source_portrait_frame(363, kSourcePortraitJacketLayer, frame) && frame == 0);
+    assert(source_portrait_frame(368, kSourcePortraitJacketLayer, frame) && frame == 18);
+    // Backpack layer rows ("taloon backpack", "improvised bag", "barsetka").
+    assert(source_portrait_frame(450, kSourcePortraitBackpackLayer, frame) && frame == 1);
+    assert(source_portrait_frame(454, kSourcePortraitBackpackLayer, frame) && frame == 0);
+    assert(source_portrait_frame(458, kSourcePortraitBackpackLayer, frame) && frame == 9);
     // A jacket row is not a vest row.
     assert(!source_portrait_frame(401, kSourcePortraitJacketLayer, frame));
+    // Items the source never maps stay empty on every layer.
+    assert(!source_portrait_frame(361, kSourcePortraitJacketLayer, frame));
+    assert(!source_portrait_frame(459, kSourcePortraitBackpackLayer, frame));
     // Items the original never sets must stay empty.
     assert(!source_portrait_frame(400, kSourcePortraitVestLayer, frame));
-    assert(!source_portrait_frame(354, kSourcePortraitJacketLayer, frame));
+    assert(!source_portrait_frame(367, kSourcePortraitJacketLayer, frame));
     assert(!source_portrait_frame(0, kSourcePortraitVestLayer, frame));
     // The bare head frames stay as decoded.
     assert(kSourcePortraitSkinFrames[1] == 29);

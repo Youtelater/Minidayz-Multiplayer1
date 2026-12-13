@@ -2719,8 +2719,17 @@ public:
                           kSourcePortraitSkinFrames[1]},
                 kSourcePortraitX * kPortraitScale,
                 kSourcePortraitY * kPortraitScale, face, face, 0.061f);
-            // Worn vest. The original sets this frame from the item, so only
-            // items with a decoded frame draw anything.
+            // Worn gear, in the original draw order: jacket, vest, backpack.
+            // The original sets each frame from the traded item name, so an
+            // item the source never maps draws nothing.
+            std::uint32_t jacket_frame = 0;
+            if (source_portrait_frame(
+                    equipment_.equipped(minidayz::items::EquipmentSlot::outerwear),
+                    kSourcePortraitJacketLayer, jacket_frame)) {
+                (void)ui_art({kSourcePortraitOuterwearObject, 0, jacket_frame},
+                    kSourcePortraitX * kPortraitScale,
+                    kSourcePortraitY * kPortraitScale, face, face, 0.0605f);
+            }
             std::uint32_t vest_frame = 0;
             if (source_portrait_frame(
                     equipment_.equipped(minidayz::items::EquipmentSlot::vest),
@@ -2728,6 +2737,15 @@ public:
                 (void)ui_art({kSourcePortraitVestObject, 0, vest_frame},
                     kSourcePortraitX * kPortraitScale,
                     kSourcePortraitY * kPortraitScale, face, face, 0.062f);
+            }
+            std::uint32_t backpack_frame = 0;
+            if (source_portrait_frame(inventory_.equipped_backpack(),
+                    kSourcePortraitBackpackLayer, backpack_frame)) {
+                // The source puts this layer at x=42, two units right of the
+                // other layers.
+                (void)ui_art({kSourcePortraitBackpackObject, 0, backpack_frame},
+                    kSourcePortraitBackpackX * kPortraitScale,
+                    kSourcePortraitY * kPortraitScale, face, face, 0.063f);
             }
         }
         // Show the exact source-localized item name above the touch slots.

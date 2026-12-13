@@ -101,30 +101,28 @@ def portrait_table(events):
     name_pattern = re.compile(
         r'\[10, \d+\], \[8, 0\], \[7, \[2, "((?:[^"\\]|\\.)*)"\]\]')
 
-    def walk(node):
+    def walk(node, inherited=()):
         if not isinstance(node, list) or len(node) < 7:
             return
         if node[0] == 0:
-            name = None
             conditions = node[5] if isinstance(node[5], list) else []
-            for condition in conditions:
-                match = name_pattern.search(json.dumps(condition))
-                if match:
-                    name = match.group(1)
+            texts = tuple(inherited) + tuple(json.dumps(c) for c in conditions)
+            names = [m.group(1) for m in
+                     (name_pattern.search(t) for t in texts) if m]
             actions = node[6] if isinstance(node[6], list) else []
             for action in actions:
                 if (isinstance(action, list) and len(action) > 5 and
-                        action[1] == 72 and action[0] in LAYERS and name):
+                        action[1] == 72 and action[0] in LAYERS and names):
                     frame = action[5][0][1][1]
-                    rows.append((LAYERS[action[0]], frame, name))
+                    rows.append((LAYERS[action[0]], frame, names[-1]))
             sub = node[7] if len(node) > 7 else []
             if isinstance(sub, list):
                 for child in sub:
-                    walk(child)
+                    walk(child, texts)
             return
         for child in node:
             if isinstance(child, list):
-                walk(child)
+                walk(child, inherited)
 
     walk(events)
     return rows

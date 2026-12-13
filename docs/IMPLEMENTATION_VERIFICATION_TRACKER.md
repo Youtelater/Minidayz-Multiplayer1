@@ -1911,6 +1911,22 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Portrait jacket and backpack layers wired
+
+- Fixed the generator: the item-name compare is often on a **parent** event, not the event that sets the frame. The tool now carries ancestor conditions down the tree. That was the reason the jacket and backpack layers produced nothing before.
+- Result: **38 frames** proven — 14 jacket, 15 vest, 9 backpack. The bag portrait now draws jacket (625), vest (626) and backpack (627) over the head, in that order, and the backpack layer keeps the source x=42 offset.
+- Jacket items: 350 T-shirt -> 11, 351 Shirt -> 9, 354 Jacket -> 8, 355 Gorka -> 4, 356 Hoodie -> 2, 357 Hoodie -> 14, 359 Paramedic -> 5, 360 Orel -> 6, 362 Dress -> 1, 363 Down Jacket -> 0, 364 Hunter -> 3, 365 Sweater -> 15, 366 Awesome Hoodie -> 16, 368 Crusader Armor -> 18.
+- Backpack items: 450 Taloon -> 1, 451 Hunting -> 2, 452 Mountain -> 3, 453 School -> 4, 454 Improvised Sling Bag -> 0, 455 Improvised Backpack -> 5, 456 Civilian Tent -> 8, 457 Tortilla -> 6, 458 Satchel -> 9.
+- `tests/portrait_frame_tests.cpp` now pins jacket and backpack rows and the empty cases; it passes locally, as does the placement validator.
+
+#### Portrait parts that cannot be proven from the source
+
+- **Unmatched names.** The source compares a name that matches no item in this project: jacket `tracksuit`, `fire jacks`, `cloak`; backpack `J kuabao`, `Y kuabao`, `fire back`, `Tent`; vest `bulletproof vest`. They are NOT mapped. So items 352, 353, 358, 361, 367 and 400 and backpacks 459 to 462 draw no layer, even if a human would guess the match (for example `tracksuit` -> 361 Tracksuit Jacket).
+- **Generic rows.** `Outerwear`, `Backpack`, `friend_2`, `friend_3`, `frbb1`, `wuping_1..5` are not player gear names and are skipped on purpose.
+- **Draw order.** All portrait layers sit on layer 53 with z=0, so the original order comes from the instance order, not a depth value. I draw jacket, then vest, then backpack. That matches the layer list, but I have not seen a rendered original frame to prove it.
+- **Name source.** Some rows compare the English name ("press vest") and some the art name ("a fanghuafu"). The tool accepts both. A false match is possible if two items share a name; the "hoodie" pair is safe because their art names differ ("hoodie gray", "hoodie red").
+- **Not drawn yet.** Helmet art (objects 623 is only the bare head here, 1165 unused), the mask layer 992, and the colour tint from player variables. The portrait scale 0.37 is still my choice from your screenshot, not a source value.
+
 ### December 13 — Portrait vest layer wired from the original compares
 
 - Decoded how the portrait picks gear art. Each worn layer has an event that compares player instance 1030 variable 10 with the item **name**, then sets a frame on the layer object: 625 jacket, 626 vest, 627 backpack.
