@@ -651,7 +651,8 @@ int main() {
         assert(loaded_box.count(58) == 1 + 80 * i);
         assert(ammo_box_rounds(*loaded_box.slot(0)) == 800 - 80 * i);
     }
-    assert(loaded_box.slot(0)->item_id == 761);
+    assert(loaded_box.count(761) == 1);
+    assert(loaded_box.count(769) == 0);
 
     InventorySystem full_box_inventory;
     assert(full_box_inventory.add_to_slot(0, 761, 1));
@@ -659,8 +660,9 @@ int main() {
     assert(pack_ammo_into_box(full_box_inventory, 1, 0));
     for (std::size_t i = 1; i < full_box_inventory.capacity(); ++i)
         assert(full_box_inventory.add_to_slot(i, 1, 1));
-    assert(!use_item_from_inventory(full_box_inventory, 0, healthy, rules));
-    assert(ammo_box_rounds(*full_box_inventory.slot(0)) == 50);
+    assert(use_item_from_inventory(full_box_inventory, 0, healthy, rules));
+    assert(full_box_inventory.count(761) == 0);
+    assert(full_box_inventory.count(762) == 0);
     assert(full_box_inventory.count(11) == 0);
     // Food and drink keep original Wait ordering and save the in-flight action.
     {

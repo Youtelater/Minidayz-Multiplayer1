@@ -67,6 +67,8 @@
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
 #include "minidayz/source_glove_swap.hpp"
+#include "minidayz/source_ground_place_items.hpp"
+#include "minidayz/source_map_reveal_items.hpp"
 #include "minidayz/source_hacksaw.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
@@ -519,6 +521,76 @@ public:
         return true;
     }
 
+    bool use_source_ground_place_item(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || !source_ground_place_item(item->item_id) ||
+           !player_.state().alive || item_use_runtime_.busy())return false;
+        const auto& actor=player_.state();
+        GroundItem ground{item->item_id,1,item->condition,0};
+        if(!ground_loot_.can_add(ground,actor.x,actor.y))return false;
+        auto next=inventory_;
+        SourcePlacedGroundItem placed{};
+        if(source_place_ground_item(next,slot,false,placed)!=
+           SourceGroundPlaceOutcome::placed)return false;
+        const GroundItem next_ground{placed.item_id,1,placed.condition,0};
+        if(!ground_loot_.add(next_ground,actor.x,actor.y))return false;
+        inventory_=next;
+        play_original_drop_audio(placed.item_id);
+        return true;
+    }
+
+    bool use_source_map_notes(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        if(!player_.state().alive || item_use_runtime_.busy())return false;
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        apply_source_map_notes(source_map_reveal_,
+            static_cast<int>(world_.generation_level()));
+        inventory_=next;
+        return true;
+    }
+
+    bool use_source_radio(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->item_id!=kSourceRadioItemId || item->count!=1 ||
+           !player_.state().alive || item_use_runtime_.busy())return false;
+        struct QueryContext {
+            const minidayz::World* world{};
+            float x{},y{};
+        };
+        const QueryContext context{&world_,player_.state().x,player_.state().y};
+        const RadioMarkerQuery query{&context,
+            [](const void* raw,std::uint16_t object,float range) noexcept {
+                const auto* ctx=static_cast<const QueryContext*>(raw);
+                if(!ctx || !ctx->world)return false;
+                for(std::size_t i=0;i<ctx->world->placement_count();++i){
+                    const auto* placement=ctx->world->placement(i);
+                    if(!placement || placement->object!=object ||
+                       !ctx->world->source_placement_active(*placement))continue;
+                    const float dx=placement->x-ctx->x;
+                    const float dy=placement->y-ctx->y;
+                    if(dx*dx+dy*dy<=range*range)return true;
+                }
+                return false;
+            }};
+        auto next=inventory_;
+        const auto outcome=source_radio_use(
+            item->condition,source_map_reveal_,query,&next);
+        if(outcome.returned_value_numeric && outcome.returned_value>0){
+            if(!next.remove(slot,1) ||
+               !next.add_to_slot(slot,kSourceRadioItemId,1,0,
+                   static_cast<std::uint8_t>(outcome.returned_value)))return false;
+        }else if(outcome.returned_string_zero ||
+                 (outcome.returned_value_numeric &&
+                  outcome.returned_value==0)){
+            if(!next.remove(slot,1))return false;
+        }
+        inventory_=next;
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
@@ -560,6 +632,12 @@ public:
             return equipment_.equip_from_inventory(inventory_,slot,minidayz::items::EquipmentSlot::underlayer);
         }
         if(!secondary && item_id==120)return use_cigarettes(slot);
+        if(!secondary && minidayz::items::source_ground_place_item(item_id))
+            return use_source_ground_place_item(slot);
+        if(!secondary && item_id==minidayz::items::kSourceMapNotesItemId)
+            return use_source_map_notes(slot);
+        if(!secondary && item_id==minidayz::items::kSourceRadioItemId)
+            return use_source_radio(slot);
         // Original campfire items: Campfire Kit 23, matches 24 and lighter 125.
         if(!secondary && (item_id==23 || item_id==24 || item_id==125) &&
            use_source_campfire(slot,item_id))return true;
@@ -7118,6 +7196,7 @@ private:
     minidayz::items::SourceRainTimer rain_timer_{};
     minidayz::items::SourceLootTimer loot_timer_{};
     minidayz::items::ItemUseRuntime item_use_runtime_{};
+    minidayz::items::MapRevealState source_map_reveal_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::stage1::SourceStimulant source_stimulant_{};

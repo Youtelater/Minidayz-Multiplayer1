@@ -2,6 +2,7 @@
 #include "minidayz/generated/item_use_effect_catalog.hpp"
 #include "minidayz/generated/item_medical_catalog.hpp"
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
+#include "minidayz/source_ammo_box_items.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -29,25 +30,6 @@ bool add_loaded_box(InventorySystem& inventory, std::size_t slot,
     const auto whole = static_cast<std::uint8_t>((rounds + 99u) / 100u);
     const auto fraction = static_cast<std::uint8_t>(whole * 100u - rounds);
     return inventory.add_to_slot(slot, item_id, 1, 0, whole, fraction);
-}
-
-bool unpack_ammo_box(InventorySystem& inventory, std::size_t slot,
-                     const InventorySlot& box) noexcept {
-    const auto rounds = ammo_box_rounds(box);
-    if (rounds == 0) return false;
-    const auto ammo_id = kBoxAmmoTypes[box.item_id - kFirstLoadedAmmoBox];
-    const auto releasing = std::min(rounds, source_max_stack(ammo_id));
-    auto candidate = inventory;
-    if (!candidate.remove(slot, 1)) return false;
-    if (rounds > releasing) {
-        if (!add_loaded_box(candidate, slot, box.item_id, rounds - releasing))
-            return false;
-    } else if (!candidate.add(kEmptyAmmoBox, 1)) {
-        return false;
-    }
-    if (!candidate.add(ammo_id, releasing)) return false;
-    inventory = candidate;
-    return true;
 }
 
 } // namespace
@@ -197,7 +179,7 @@ bool use_item_from_inventory(InventorySystem& inventory,
         return true;
     }
     if (is_loaded_ammo_box(item->item_id))
-        return !secondary && unpack_ammo_box(inventory, inventory_slot, *item);
+        return !secondary && apply_source_ammo_box_use(inventory, inventory_slot);
     // Original Newspapers and Scout Handbook item-activate events consume
     // one item, wait 5/10 seconds respectively and award 50/200 XP.
     // Without a scheduler, don't consume an item and discard its source XP.

@@ -698,6 +698,19 @@ jobs:
             tests/source_work_gloves_tests.cpp -o source_work_gloves_tests
           ./source_work_gloves_tests
 
+      - name: Verify and Run Remaining Step 4B Source Items
+        run: |
+          set -e
+          for t in ground_place_items map_reveal_items farming_items \
+                   fishing_items battery_items flare_lights_items rope_sling \
+                   knife_skinning dog_sack_items weapon_case_items ammo_box_items; do
+            python3 tests/test_original_${t}_source.py
+            c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+              source/player.cpp source/inventory.cpp source/item_use.cpp \
+              tests/source_${t}_tests.cpp -o /tmp/source_${t}_tests
+            /tmp/source_${t}_tests
+          done
+
       - name: Verify original Hacksaw 82 source
         run: python3 tests/test_original_hacksaw_source.py
 
