@@ -39,14 +39,14 @@ namespace minidayz::items {
 inline constexpr std::uint16_t kSourceMapNotesItemId = 113;
 inline constexpr std::uint16_t kSourceRadioItemId = 75;
 inline constexpr std::uint16_t kSourceBatteryItemId = 22;
+inline constexpr std::uint64_t kSourceRadioBranchUid = 313155155494256ULL;
+inline constexpr std::uint8_t kSourceRadioScanCost = 10;
 inline constexpr std::uint64_t kSourceMapNotesBranchUid = 845025823057917ULL;
 inline constexpr std::uint64_t kSourceMapNotesActionsUid = 371672079964962ULL;
 inline constexpr std::uint64_t kSourceMapNotesLevelChildUid = 891016014652532ULL;
-inline constexpr std::uint64_t kSourceRadioBranchUid = 313155155494256ULL;
 inline constexpr std::uint64_t kSourceRadioScanFunctionUid = 366744068234562ULL;
 inline constexpr std::uint64_t kSourceMapRevealGenerationUid = 136733379912713ULL;
 inline constexpr float kSourceRadioScanRange = 5000.0f;
-inline constexpr std::uint8_t kSourceRadioScanCost = 10;
 inline constexpr std::uint8_t kSourceMapNotesPadTab = 4;
 inline constexpr std::uint8_t kSourceMapNotesPinFrame = 4;
 inline constexpr std::uint8_t kSourceMapNotesLevelThreshold = 4;

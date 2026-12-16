@@ -342,7 +342,13 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/action_refuel_0.wav", // root 797144812481933, -5 dB
         // Root 912026894127838/368947078411327, volume 0 dB.
         "romfs:/wav/car_engine_start_uaz.wav",
-        "romfs:/wav/car_engine_stop_uaz.wav"
+        "romfs:/wav/car_engine_stop_uaz.wav",
+        "romfs:/wav/radio_noise.wav",
+        "romfs:/wav/flaregun_shot.wav",
+        "romfs:/wav/flare_throw.wav",
+        "romfs:/wav/shengdan.wav",
+        "romfs:/wav/pick_rifle.wav",
+        "romfs:/wav/pick_pistol.wav"
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

@@ -291,6 +291,25 @@ inline SourceFishingCatch source_fishing_complete(
 // and continues after the 0.4 second wait.
 class SourceFishingTimeline {
 public:
+    struct Snapshot {
+        std::uint16_t rod_item{};
+        SourceFishingFishKind pending_kind{SourceFishingFishKind::none};
+        float wait_remaining{};
+        float cooldown_remaining{};
+        bool player_var21{};
+    };
+    Snapshot snapshot() const noexcept {
+        return {rod_item_, pending_kind_, wait_remaining_, cooldown_remaining_,
+                player_var21_};
+    }
+    void restore(const Snapshot& s) noexcept {
+        rod_item_ = s.rod_item;
+        pending_kind_ = s.pending_kind;
+        wait_remaining_ = s.wait_remaining;
+        cooldown_remaining_ = s.cooldown_remaining;
+        player_var21_ = s.player_var21;
+    }
+
     SourceFishingStart begin(std::uint16_t rod_item,
                              std::uint8_t item_condition,
                              bool player_busy_var45,

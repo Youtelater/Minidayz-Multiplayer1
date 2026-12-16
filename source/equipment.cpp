@@ -535,6 +535,22 @@ bool EquipmentSystem::unequip_to_inventory(
 }
 
 
+bool EquipmentSystem::discard_equipped(EquipmentSlot slot) noexcept {
+    const auto index = static_cast<std::size_t>(slot);
+    if (index >= state_.item_ids.size() || state_.item_ids[index] == 0)
+        return false;
+    state_.item_ids[index] = 0;
+    state_.conditions[index] = 100;
+    fractions_.fractional_loss[index] = 0;
+    if (slot == EquipmentSlot::weapon) {
+        loaded_ammo_.primary = {};
+        attachments_[0] = {};
+    } else if (slot == EquipmentSlot::vest) {
+        vest_liner_ = -1;
+    }
+    return true;
+}
+
 bool EquipmentSystem::discard_weapon(bool quick) noexcept {
     if (quick) {
         if (!quick_pistol_.item_id) return false;

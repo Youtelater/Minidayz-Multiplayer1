@@ -66,9 +66,11 @@
 #include "minidayz/item_use.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
+#include "minidayz/source_christmas_presents.hpp"
 #include "minidayz/source_glove_swap.hpp"
 #include "minidayz/source_ground_place_items.hpp"
 #include "minidayz/source_map_reveal_items.hpp"
+#include "minidayz/step4b_runtime.hpp"
 #include "minidayz/source_hacksaw.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
@@ -181,6 +183,13 @@ public:
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (restored && !ground_loot_.restore(restored->ground_loot))
             ground_loot_.clear();
+        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        source_map_reveal_={};
+        if (restored && restored->step4b.initialized &&
+            minidayz::items::valid_step4b_snapshot(restored->step4b)){
+            step4b_=restored->step4b;
+            source_map_reveal_=step4b_.map_reveal;
+        }
         if (restored && !tents_.restore(restored->tents))
             tents_.clear();
         if (restored && !stashes_.restore(restored->stashes))
@@ -293,6 +302,13 @@ public:
            !source_stimulant_.restore(restored->source_stimulant_seconds) ||
            !source_survival_.restore(restored->source_survival))return false;
         if(!perks_.restore(restored->perks))return false;
+        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        source_map_reveal_={};
+        if(restored->step4b.initialized &&
+           minidayz::items::valid_step4b_snapshot(restored->step4b)){
+            step4b_=restored->step4b;
+            source_map_reveal_=step4b_.map_reveal;
+        }
         saved_terminal_=restored->terminal;
         saved_terminal_pending_=true;
         pending_craft_recipe_=restored->pending_craft.recipe_index;
@@ -547,6 +563,9 @@ public:
         if(!next.remove(slot,1))return false;
         apply_source_map_notes(source_map_reveal_,
             static_cast<int>(world_.generation_level()));
+        step4b_.map_pin_x=player_.state().x;
+        step4b_.map_pin_y=player_.state().y;
+        step4b_.map_pin_set=true;
         inventory_=next;
         return true;
     }
@@ -557,7 +576,7 @@ public:
         if(!item || item->item_id!=kSourceRadioItemId || item->count!=1 ||
            !player_.state().alive || item_use_runtime_.busy())return false;
         struct QueryContext {
-            const minidayz::World* world{};
+            const minidayz::WorldSystem* world{};
             float x{},y{};
         };
         const QueryContext context{&world_,player_.state().x,player_.state().y};
@@ -589,6 +608,1401 @@ public:
         }
         inventory_=next;
         return true;
+    }
+
+    // ---- Step 4B live source object helpers ----
+    using Step4bFarm = minidayz::items::Step4bFarmSlot;
+    using Step4bBerry = minidayz::items::Step4bBerrySlot;
+    using Step4bFish = minidayz::items::Step4bFishSlot;
+    using Step4bGenerator = minidayz::items::Step4bGeneratorSlot;
+    using Step4bAirdrop = minidayz::items::Step4bAirdropSlot;
+    using Step4bLight = minidayz::items::Step4bLightSlot;
+    using Step4bCorpse = minidayz::items::Step4bCorpseSlot;
+    using Step4bAnimal = minidayz::items::Step4bAnimalSlot;
+    using Step4bGround = minidayz::items::Step4bGroundItemSlot;
+    using Step4bDogGround = minidayz::items::Step4bDogGroundSlot;
+
+    void step4b_feedback(const char* text) noexcept {
+        source_furniture_feedback_ = text;
+        source_furniture_feedback_seconds_ = 3.0f;
+    }
+
+    bool step4b_player_near_fire() const noexcept {
+        const auto& p=player_.state();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* fire=world_.placement(i);
+            if(fire && fire->object==284 && world_.source_placement_active(*fire) &&
+               minidayz::world_source::source_player_overlaps_world_rect(
+                   *fire,{p.x,p.y},0.5f,0.5f))return true;
+        }
+        return source_campfires_.near_lit(p.x,p.y);
+    }
+
+    bool step4b_player_in_house_zone346() const noexcept {
+        const auto& p=player_.state();
+        const minidayz::WorldPoint point{p.x,p.y};
+        for(const auto index:source_house_wall_indices_){
+            const auto* wall=world_.placement(index);
+            if(wall && world_.source_placement_active(*wall) &&
+               minidayz::world_source::source_player_overlaps_world_sprite(
+                   *wall,point,wall->origin_x,wall->origin_y))
+                return true;
+        }
+        return false;
+    }
+
+    Step4bFarm* step4b_nearest_farm(float x,float y,float radius) noexcept {
+        Step4bFarm* best=nullptr;
+        float best_d=radius*radius;
+        for(auto& slot:step4b_.farms){
+            if(!slot.active)continue;
+            const float dx=slot.x-x,dy=slot.y-y;
+            const float d=dx*dx+dy*dy;
+            if(d<=best_d){best_d=d;best=&slot;}
+        }
+        return best;
+    }
+
+    Step4bBerry* step4b_nearest_berry(float x,float y,float radius) noexcept {
+        Step4bBerry* best=nullptr;
+        float best_d=radius*radius;
+        for(auto& slot:step4b_.berries){
+            if(!slot.active)continue;
+            const float dx=slot.x-x,dy=slot.y-y;
+            const float d=dx*dx+dy*dy;
+            if(d<=best_d){best_d=d;best=&slot;}
+        }
+        return best;
+    }
+
+    Step4bFish* step4b_nearest_fish(float x,float y,float radius) noexcept {
+        Step4bFish* best=nullptr;
+        float best_d=radius*radius;
+        for(auto& slot:step4b_.fish){
+            if(!slot.active)continue;
+            const float dx=slot.x-x,dy=slot.y-y;
+            const float d=dx*dx+dy*dy;
+            if(d<=best_d){best_d=d;best=&slot;}
+        }
+        return best;
+    }
+
+    Step4bGenerator* step4b_nearest_generator(float x,float y,float radius) noexcept {
+        Step4bGenerator* best=nullptr;
+        float best_d=radius*radius;
+        for(auto& slot:step4b_.generators){
+            if(!slot.active)continue;
+            const float dx=slot.x-x,dy=slot.y-y;
+            const float d=dx*dx+dy*dy;
+            if(d<=best_d){best_d=d;best=&slot;}
+        }
+        return best;
+    }
+
+    bool step4b_tent_overlap(float x,float y,float& tx,float& ty,
+                             std::uint64_t& uid) const noexcept {
+        for(std::size_t i=0;i<tents_.tent_count();++i){
+            const auto* tent=tents_.tent(i);
+            if(!tent)continue;
+            const float dx=tent->x-x,dy=tent->y-y;
+            if(dx*dx+dy*dy<=80.0f*80.0f){
+                tx=tent->x;ty=tent->y;uid=static_cast<std::uint64_t>(i+1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void step4b_update_dianli() noexcept {
+        using namespace minidayz::items;
+        source_christmas_lights::DianliInput input{};
+        for(auto& light:step4b_.lights){
+            if(!light.active)continue;
+            bool powered=false;
+            for(const auto& gen:step4b_.generators){
+                if(!gen.active || !source_generator_active(gen.state_var5))continue;
+                const float dx=gen.x-light.x,dy=gen.y-light.y;
+                if(dx*dx+dy*dy<=80.0f*80.0f){powered=true;break;}
+            }
+            source_christmas_lights::DianliTarget target{};
+            target.uid=light.tent_uid;
+            target.x=light.x;target.y=light.y;
+            target.overlaps_powered_generator=powered;
+            input.tent_lights1424.push_back(target);
+        }
+        const auto result=source_christmas_lights::source_dianli(input);
+        for(const auto& frame:result.frames){
+            if(frame.object!=source_christmas_lights::kInstalledLightsObject)continue;
+            for(auto& light:step4b_.lights){
+                if(!light.active || light.tent_uid!=frame.uid)continue;
+                const bool was_on=light.frame==source_christmas_lights::kLightsOnFrame;
+                light.frame=frame.frame;
+                if(!was_on && frame.frame==source_christmas_lights::kLightsOnFrame)
+                    stage2_audio_.play_original_world_sound(
+                        minidayz::OriginalWorldSound::shengdan);
+            }
+        }
+    }
+
+    bool step4b_spawn_ground_item(const minidayz::items::GroundItem& item,
+                                  float x,float y) noexcept {
+        if(item.empty())return false;
+        if(item.item_id==minidayz::items::kSourceWeaponCaseItemId)return false;
+        return ground_loot_.add(item,x,y);
+    }
+
+    bool step4b_drop_case_from_slot(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->item_id!=kSourceWeaponCaseItemId)return false;
+        auto* payload=find_step4b_case_payload(step4b_,slot,kSourceWeaponCaseItemId);
+        const std::uint64_t packed=payload?payload->packed_condition:0;
+        const auto& p=player_.state();
+        auto* ground=minidayz::items::add_step4b_ground_item(
+            step4b_,p.x,p.y+kSourceWeaponCaseDropYOffset,
+            kSourceWeaponCaseGroundObject);
+        if(!ground)return false;
+        ground->packed_payload=packed;
+        ground->item_id=kSourceWeaponCaseItemId;
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        inventory_=next;
+        if(payload)payload->active=false;
+        return true;
+    }
+
+    bool step4b_drop_special_item(std::size_t slot,std::uint16_t amount) noexcept {
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty())return false;
+        if(item->item_id==minidayz::items::kSourceWeaponCaseItemId &&
+           amount>=item->count)
+            return step4b_drop_case_from_slot(slot);
+        return false;
+    }
+
+    bool step4b_slot_has_case(std::size_t slot) const noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        return item && !item->empty() &&
+            item->item_id==kSourceWeaponCaseItemId && item->condition==0;
+    }
+
+    std::uint64_t step4b_case_payload_for_slot(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        if(!step4b_slot_has_case(slot))return 0;
+        for(auto& payload:step4b_.case_payloads){
+            if(payload.active && payload.slot==slot &&
+               payload.item_id==kSourceWeaponCaseItemId)
+                return payload.packed_condition;
+        }
+        // Inventory move moved the case to a new slot. Adopt the single
+        // active payload when it is unambiguous.
+        Step4bCasePayloadSlot* only=nullptr;
+        std::size_t count=0;
+        for(auto& payload:step4b_.case_payloads){
+            if(!payload.active ||
+               payload.item_id!=kSourceWeaponCaseItemId)continue;
+            only=&payload;++count;
+        }
+        if(count==1 && only){
+            only->slot=slot;
+            return only->packed_condition;
+        }
+        return 0;
+    }
+
+    void step4b_clear_stale_case_payloads() noexcept {
+        using namespace minidayz::items;
+        for(auto& payload:step4b_.case_payloads){
+            if(!payload.active)continue;
+            auto slot=static_cast<std::size_t>(payload.slot);
+            if(step4b_slot_has_case(slot))continue;
+            // Re-home a moved case to an unbound case slot before clearing.
+            bool moved=false;
+            for(std::size_t i=0;i<inventory_.capacity();++i){
+                if(!step4b_slot_has_case(i))continue;
+                bool used=false;
+                for(const auto& other:step4b_.case_payloads)
+                    if(other.active && other.slot==i){used=true;break;}
+                if(!used){payload.slot=i;moved=true;break;}
+            }
+            if(!moved)payload.active=false;
+        }
+    }
+
+    int step4b_headgear_var7(std::uint16_t item_id) const noexcept {
+        using namespace minidayz::items;
+        for(const auto& row:kSourceHeadgearMappings)
+            if(row.source_item==item_id || row.legacy_item==item_id)
+                return row.player_var7;
+        return 0;
+    }
+
+    void step4b_sync_headgear_state() noexcept {
+        using namespace minidayz::items;
+        const std::uint16_t head=equipment_.equipped(EquipmentSlot::head);
+        const int var7=step4b_headgear_var7(head);
+        if(head!=step4b_.headgear_item_id){
+            step4b_.headgear_item_id=head;
+            step4b_.headgear_battery=minidayz::items::SourceHeadgearBatteryState{};
+            step4b_.headgear_battery.player_var7=var7;
+        }
+        step4b_.headgear_battery.player_var7=var7;
+        const auto snapshot=equipment_.snapshot();
+        const auto index=static_cast<std::size_t>(EquipmentSlot::head);
+        step4b_.headgear_battery.condition_var6=snapshot.conditions[index];
+        if(!source_headgear_accepts_9v_battery(var7))
+            step4b_.headgear_battery.device_on_var7=false;
+    }
+
+    bool use_source_fertilizer(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        if(auto* farm=step4b_nearest_farm(p.x,p.y,110.0f)){
+            if(!source_farm_fertilizer_eligible(farm->plot))return false;
+            SourceFertilizerEffects fx{};
+            if(!source_apply_fertilizer_farm(inventory_,slot,farm->plot,fx))
+                return false;
+            step4b_lock_seconds_=kSourceFertilizerWaitSeconds;
+            step4b_feedback("FERTILIZED");
+            return true;
+        }
+        if(auto* berry=step4b_nearest_berry(p.x,p.y,110.0f)){
+            if(!source_berry_fertilizer_eligible(berry->bush))return false;
+            SourceFertilizerEffects fx{};
+            if(!source_apply_fertilizer_berry(inventory_,slot,berry->bush,fx))
+                return false;
+            step4b_lock_seconds_=kSourceFertilizerWaitSeconds;
+            step4b_feedback("FERTILIZED");
+            return true;
+        }
+        return false;
+    }
+
+    bool use_source_seed_pack(std::size_t slot,std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        const std::uint16_t crop_object=
+            item_id==47?561:item_id==48?559:item_id==68?560:0;
+        const std::uint8_t crop_type=
+            crop_object==561?kSourceFarmCropTypeOne:
+            crop_object==559?kSourceFarmCropTypeTwo:
+            crop_object==560?kSourceFarmCropTypeThree:0;
+        if(!crop_type)return false;
+        // Source root requires the crop to overlap tilemap 1066 or an
+        // original items_on_ground frame at the plant point.
+        const bool ground_ok=
+            world_.source_ground_frame_at(p.x,p.y+10.0f)>=0;
+        const bool tile_ok=terrain_collision_.tilemap_overlaps(
+            1066,p.x,p.y+10.0f,15.0f);
+        if(!world_ready_ || (!ground_ok && !tile_ok))return false;
+        if(!add_step4b_farm(step4b_,p.x,p.y+10.0f,crop_type)){
+            step4b_feedback("NO ROOM FOR CROPS");
+            return false;
+        }
+        auto next=inventory_;
+        // Seed packs use source condition 189:272 = condition-20, so one
+        // pack allows five plantings before removal.
+        const auto* item=next.slot(slot);
+        if(!item || item->item_id!=item_id)return false;
+        const int next_cond=static_cast<int>(item->condition)-20;
+        if(next_cond<=0){
+            if(!next.remove(slot,1))return false;
+        }else{
+            if(!next.remove(slot,1) ||
+               !next.add_to_slot(slot,item_id,1,0,
+                    static_cast<std::uint8_t>(next_cond)))return false;
+        }
+        inventory_=next;
+        step4b_feedback("PLANTED");
+        return true;
+    }
+
+    bool use_source_rod(std::size_t slot,std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->count!=1)return false;
+        const auto& p=player_.state();
+        auto* fish=step4b_nearest_fish(p.x,p.y,65.0f);
+        SourceFishingTarget target{};
+        if(fish){
+            target.player_overlaps_fish=true;
+            target.fish_var0=fish->kind==1u;
+            target.fish_var1=fish->kind==2u;
+        }
+        SourceFishingTimeline timeline;
+        timeline.restore(step4b_.fishing_timeline);
+        const auto start=timeline.begin(item_id,item->condition,false,target);
+        if(start.log.kind!=SourceFishingLogKind::none){
+            if(start.log.kind==SourceFishingLogKind::busy)
+                step4b_feedback("CANNOT FISH NOW");
+            else if(start.log.kind==SourceFishingLogKind::too_worn)
+                step4b_feedback("ROD IS TOO WORN");
+            else if(start.log.kind==SourceFishingLogKind::no_fish)
+                step4b_feedback("NO FISH HERE");
+            return false;
+        }
+        if(start.caller_removes_item){
+            if(!inventory_.remove(slot,1))return false;
+            if(fish)fish->active=false;
+            step4b_.fishing_timeline=timeline.snapshot();
+            return true;
+        }
+        if(start.pending_catch){
+            auto next=inventory_;
+            if(!next.remove(slot,1))return false;
+            if(!next.add_to_slot(slot,item_id,1,0,start.next_condition))
+                return false;
+            inventory_=next;
+            if(fish)fish->active=false;
+            step4b_.fishing_timeline=timeline.snapshot();
+            step4b_feedback("FISHING...");
+            return true;
+        }
+        return false;
+    }
+
+    bool use_source_battery(std::size_t slot,bool secondary) noexcept {
+        using namespace minidayz::items;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourceBatteryItemId)return false;
+        const auto& p=player_.state();
+        auto* gen=step4b_nearest_generator(p.x,p.y,kSourceGeneratorUseDistance);
+        SourceGeneratorRechargeContext context{};
+        if(gen){
+            context.player_overlaps_generator=true;
+            context.player_generator_distance=std::hypot(gen->x-p.x,gen->y-p.y);
+            context.generator_state_var5=gen->state_var5;
+        }
+        if(secondary || !source_headgear_accepts_9v_battery(step4b_headgear_var7(
+               equipment_.equipped(EquipmentSlot::head)))){
+            if(gen && source_generator_recharge_context_valid(context)){
+                if(secondary && equipment_.equipped(EquipmentSlot::weapon) &&
+                   item->condition>=kSourceBatteryDefaultCondition){
+                    const auto weapon_outcome=
+                        source_generator_recharge_weapon(context,true);
+                    if(weapon_outcome.accepted){
+                        step4b_lock_seconds_=kSourceGeneratorRechargeSeconds;
+                        step4b_.battery_recharge_active=true;
+                        step4b_.battery_recharge_remaining=
+                            kSourceGeneratorRechargeSeconds;
+                        step4b_.battery_recharge_weapon=true;
+                        step4b_feedback("RECHARGING WEAPON...");
+                        return true;
+                    }
+                }
+                if(item->condition>=kSourceBatteryDefaultCondition){
+                    step4b_feedback("BATTERY IS FULL");
+                    return true;
+                }
+                if(!inventory_.remove(slot,1))return false;
+                step4b_lock_seconds_=kSourceGeneratorRechargeSeconds;
+                step4b_.battery_recharge_active=true;
+                step4b_.battery_recharge_remaining=kSourceGeneratorRechargeSeconds;
+                step4b_.battery_recharge_weapon=false;
+                step4b_feedback("RECHARGING...");
+                return true;
+            }
+            step4b_feedback("NO ACTIVE GENERATOR");
+            return false;
+        }
+        step4b_sync_headgear_state();
+        SourceBatteryAttachOutcome outcome=source_attach_9v_battery(
+            step4b_.headgear_battery,item->condition);
+        if(outcome.accepted){
+            if(!inventory_.remove(slot,1)){
+                step4b_.headgear_battery.battery_present_var20=false;
+                step4b_.headgear_battery.battery_charge_var3=0;
+                return false;
+            }
+            step4b_feedback("BATTERY INSTALLED");
+            return true;
+        }
+        if(outcome.already_charged)step4b_feedback("BATTERY ALREADY INSTALLED");
+        else if(outcome.mismatch_log_39)step4b_feedback("HEADGEAR DOES NOT TAKE A 9V BATTERY");
+        return false;
+    }
+
+    bool step4b_eject_headgear_battery() noexcept {
+        using namespace minidayz::items;
+        step4b_sync_headgear_state();
+        if(!step4b_.headgear_battery.battery_present_var20)return false;
+        const bool space=inventory_.add(kSourceBatteryItemId,1,0,
+            step4b_.headgear_battery.battery_charge_var3);
+        auto next=step4b_.headgear_battery;
+        const auto outcome=source_eject_9v_battery(next,space);
+        if(!outcome.attempted)return false;
+        step4b_.headgear_battery=next;
+        return true;
+    }
+
+    bool step4b_toggle_headgear_device() noexcept {
+        using namespace minidayz::items;
+        step4b_sync_headgear_state();
+        auto next=step4b_.headgear_battery;
+        const auto outcome=source_toggle_equipped_device(next);
+        if(outcome==SourceDeviceToggleOutcome::refused)return false;
+        step4b_.headgear_battery=next;
+        step4b_feedback(outcome==SourceDeviceToggleOutcome::turned_on?
+            "DEVICE ON":"DEVICE OFF");
+        return true;
+    }
+
+    bool use_source_generator_item(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourceGeneratorItemId)return false;
+        if(step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        if(!add_step4b_generator(step4b_,p.x,p.y)){
+            step4b_feedback("NO ROOM FOR GENERATOR");
+            return false;
+        }
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        inventory_=next;
+        play_original_drop_audio(kSourceGeneratorItemId);
+        return true;
+    }
+
+    bool use_source_flashlight_item(std::size_t slot,std::uint16_t item_id,bool quick) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id)return false;
+        if(quick && !equipment_.quick_pistol())return false;
+        if(item_id==kSourceUnderbarrelFlashlightItemId){
+            if(equipment_.equipped(EquipmentSlot::weapon)==0)return false;
+            step4b_.weapon_device.selector_var20=kSourceUnderbarrelLightMin;
+        }else if(item_id==kSourcePistolFlashlightItemId){
+            if(!equipment_.quick_pistol())return false;
+            step4b_.weapon_device.selector_var20=kSourcePistolLightSelector;
+        }else return false;
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        inventory_=next;
+        return true;
+    }
+
+    bool use_source_flare_gun(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=source_airdrop::kFlareGunItemId)return false;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        Step4bAirdrop* dest=nullptr;
+        for(auto& drop:step4b_.airdrops)if(!drop.active){dest=&drop;break;}
+        if(!dest){step4b_feedback("SKY IS BUSY");return false;}
+        source_airdrop::SourceAirdropCall call;
+        source_airdrop::RequestContext context{};
+        context.player_near_fire=step4b_player_near_fire();
+        context.in_raid=false;
+        context.player_overlaps_house_zone346=step4b_player_in_house_zone346();
+        const auto result=call.request(context);
+        if(!result.accepted){
+            if(result.reject==source_airdrop::RequestReject::near_fire)
+                step4b_feedback("TOO CLOSE TO FIRE");
+            else if(result.reject==source_airdrop::RequestReject::inside_house_zone346)
+                step4b_feedback("CANNOT USE INSIDE");
+            else if(result.reject==source_airdrop::RequestReject::busy)
+                step4b_feedback("SKY IS BUSY");
+            return false;
+        }
+        const auto& p=player_.state();
+        call.set_marker_position(p.x,p.y);
+        dest->active=true;
+        dest->call=call.snapshot();
+        dest->crate_spawned=false;
+        dest->falling_active=false;
+        if(result.consumes_flare_gun){
+            if(!inventory_.remove(slot,1)){
+                dest->active=false;
+                return false;
+            }
+            dest->call=call.snapshot();
+        }
+        if(result.plays_flaregun_shot)
+            stage2_audio_.play_original_world_sound(
+                minidayz::OriginalWorldSound::flaregunShot);
+        step4b_feedback("FLARE FIRED");
+        return true;
+    }
+
+    bool use_source_christmas_lights(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=
+           source_christmas_lights::kChristmasLightsItemId)return false;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        float tx=p.x,ty=p.y;std::uint64_t uid=0;
+        const bool overlap=step4b_tent_overlap(p.x,p.y,tx,ty,uid);
+        source_christmas_lights::SourceChristmasLightsState state;
+        state.restore(step4b_.lights_state);
+        const auto result=state.request(step4b_player_near_fire(),overlap,uid,tx,ty);
+        if(!result.accepted){
+            if(result.reject==source_christmas_lights::InstallReject::near_fire)
+                step4b_feedback("TOO CLOSE TO FIRE");
+            else if(result.reject==source_christmas_lights::InstallReject::no_overlapping_tent397)
+                step4b_feedback("NEED A TENT");
+            else if(result.reject==source_christmas_lights::InstallReject::busy)
+                step4b_feedback("NOT NOW");
+            return false;
+        }
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        inventory_=next;
+        step4b_.lights_state=state.snapshot();
+        step4b_lock_seconds_=result.wait_seconds;
+        step4b_feedback("HANGING LIGHTS...");
+        return true;
+    }
+
+    bool use_source_rope_item(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        SourceRopeUseResult result{};
+        auto next=inventory_;
+        auto next_sling=step4b_.sling;
+        if(!source_use_rope(next,slot,next_sling,result))return false;
+        const auto& p=player_.state();
+        if(result.unequipped_existing && result.drop.spawn_drop_called &&
+           result.drop.item_id!=0 &&
+           !ground_loot_.can_add(GroundItem{result.drop.item_id,1},p.x,p.y)){
+            step4b_feedback("NO ROOM ON GROUND");
+            return false;
+        }
+        inventory_=next;
+        step4b_.sling=next_sling;
+        if(result.drop.spawn_drop_called && result.drop.item_id!=0)
+            (void)ground_loot_.add(GroundItem{result.drop.item_id,1},p.x,p.y);
+        step4b_feedback(result.equipped?"ROPE READY":"ROPE UNEQUIPPED");
+        return true;
+    }
+
+    bool step4b_store_melee_in_sling() noexcept {
+        using namespace minidayz::items;
+        if(!step4b_.sling.rope_equipped)return false;
+        const std::uint16_t id=equipment_.equipped(EquipmentSlot::hands);
+        if(!id){
+            // Rope qiehuangjz path: restore a slung melee back to hands.
+            if(step4b_.sling.slung_item_id==0)return false;
+            auto next=inventory_;
+            const auto slot=step4b_.sling.slung_item_id;
+            const auto cond=step4b_.sling.slung_condition;
+            if(!next.add(slot,1,0,cond))return false;
+            std::size_t added=next.capacity();
+            for(std::size_t i=0;i<next.capacity();++i){
+                const auto* it=next.slot(i);
+                if(it && !it->empty() && it->item_id==slot && it->condition==cond){
+                    added=i;break;
+                }
+            }
+            if(added==next.capacity() ||
+               !equipment_.equip_from_inventory(next,added,EquipmentSlot::hands))
+                return false;
+            inventory_=next;
+            step4b_.sling.slung_item_id=0;
+            step4b_.sling.slung_condition=0;
+            active_held_slot_=EquipmentSlot::hands;
+            stage2_audio_.play_item_pickup();
+            return true;
+        }
+        SourceHeldMelee held{};
+        held.object_exists=true;
+        held.item_id=id;
+        const auto snapshot=equipment_.snapshot();
+        held.condition=snapshot.conditions[static_cast<std::size_t>(EquipmentSlot::hands)];
+        const char* held_name=source_item_name(id);
+        held.source_weapon_name=held_name?held_name:"";
+        SourceMeleeUnequipResult result{};
+        auto next_sling=step4b_.sling;
+        auto temp=inventory_;
+        const auto& p=player_.state();
+        result=source_unequip_melee(next_sling,held,false);
+        if(result.refused_restricted_category || result.refused_in_vehicle){
+            step4b_feedback("CANNOT SLING THAT");
+            return false;
+        }
+        if(result.old_slung_dropped && result.drop.item_id!=0 &&
+           ground_loot_.can_add(GroundItem{result.drop.item_id,1},p.x,p.y))
+            (void)ground_loot_.add(GroundItem{result.drop.item_id,1},p.x,p.y);
+        if(result.active_stored){
+            (void)temp;
+            if(!equipment_.discard_equipped(EquipmentSlot::hands))return false;
+            step4b_.sling=next_sling;
+            active_held_slot_=EquipmentSlot::hands;
+            stage2_audio_.play_equipment_drop();
+            step4b_feedback("MELEE SLUNG");
+            return true;
+        }
+        return false;
+    }
+
+    bool use_source_knife(std::size_t slot,std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id)return false;
+        if(step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        Step4bCorpse* best=nullptr;
+        float best_d=75.0f*75.0f;
+        for(auto& corpse:step4b_.corpses){
+            if(!corpse.active)continue;
+            const float dx=corpse.x-p.x,dy=corpse.y-p.y;
+            const float d=dx*dx+dy*dy;
+            if(d<=best_d){best_d=d;best=&corpse;}
+        }
+        if(!best){
+            step4b_feedback("NO CORPSE TO SKIN");
+            return true;
+        }
+        const auto* rule=best->rule_index<
+            sizeof(kSourceKnifeCorpseRules)/sizeof(kSourceKnifeCorpseRules[0])
+            ? &kSourceKnifeCorpseRules[best->rule_index]:nullptr;
+        if(!rule)return false;
+        SourceKnifeSkinInput input{};
+        input.in_vehicle=false;
+        input.has_corpse=true;
+        input.corpse_object=best->corpse_object;
+        input.corpse_animation=rule->required_animation?rule->required_animation:"";
+        input.seed_run_is_zero=true;
+        input.perk_hunter=static_cast<std::uint8_t>(perks_.level(SourcePerk::hunter));
+        input.bonus_random_draw=world_.source_random()();
+        struct DropContext { InventorySystem* inventory; } ctx{&inventory_};
+        const auto result=source_skin_corpse(input,
+            [](void* raw,const SourceKnifeDrop& drop) noexcept {
+                auto* ctx=static_cast<DropContext*>(raw);
+                if(!ctx || !ctx->inventory)return false;
+                const std::uint8_t condition=drop.has_third_argument
+                    ? static_cast<std::uint8_t>(drop.third_argument)
+                    : static_cast<std::uint8_t>(kUseSourceItemCondition);
+                return ctx->inventory->add(drop.item_id,1,0,condition);
+            },&ctx);
+        if(result.outcome!=SourceKnifeSkinOutcome::skinned)return true;
+        best->active=false;
+        if(result.leftover_object){
+            if(auto* ground=add_step4b_ground_item(
+                   step4b_,p.x,p.y,result.leftover_object)){
+                (void)ground;
+            }else{
+                (void)ground_loot_.add(GroundItem{result.leftover_object,1},p.x,p.y);
+            }
+        }
+        step4b_lock_seconds_=result.wait_seconds;
+        step4b_feedback("SKINNED");
+        return true;
+    }
+
+    bool use_source_dog_item(std::size_t slot,std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id)return false;
+        if(step4b_lock_seconds_>0.0f)return false;
+        if(item_id==kSourceSpikedCollarItemId || item_id==kSourceSaddlebagItemId){
+            SourceDogEquipOutcome outcome=source_install_dog_item(
+                inventory_,slot,step4b_.dog);
+            if(outcome.result==SourceDogEquipResult::installed){
+                step4b_feedback(item_id==kSourceSpikedCollarItemId?
+                    "COLLAR INSTALLED":"SADDLEBAG INSTALLED");
+                return true;
+            }
+            if(outcome.log_code==kSourceDogAlreadyInstalledLogCode)
+                step4b_feedback("ALREADY INSTALLED");
+            else if(outcome.log_code==kSourceDogMissingDogLogCode)
+                step4b_feedback("NEED A DOG");
+            return false;
+        }
+        if(item_id==kSourceKennelItemId){
+            if(step4b_.dog.perk_dog){
+                step4b_feedback("DOG ALREADY OUT");
+                return false;
+            }
+            auto next=inventory_;
+            if(!next.remove(slot,1))return false;
+            inventory_=next;
+            step4b_.dog.perk_dog=true;
+            step4b_.dog.dog_item=false;
+            step4b_.dog.dog_item1=0;
+            step4b_.dog.dog_item10=0;
+            const auto& p=player_.state();
+            step4b_.dog_x=p.x+20.0f;
+            step4b_.dog_y=p.y;
+            step4b_feedback("DOG FOLLOWS YOU");
+            return true;
+        }
+        return false;
+    }
+
+    bool use_source_sack(std::size_t slot,std::uint16_t item_id,bool secondary) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id)return false;
+        if(step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        if(item_id==kSourceEmptyBurlapSackItemId){
+            Step4bAnimal* best=nullptr;
+            const std::uint8_t wanted=secondary?1u:0u;
+            float best_d=100.0f*100.0f;
+            for(auto& animal:step4b_.animals){
+                if(!animal.active || animal.captured)continue;
+                if(animal.species!=wanted)continue;
+                const float dx=animal.x-p.x,dy=animal.y-p.y;
+                const float d=dx*dx+dy*dy;
+                if(d<=best_d){best_d=d;best=&animal;}
+            }
+            if(!best){step4b_feedback("NO ANIMAL NEARBY");return false;}
+            SourceSackTarget target{};
+            target.species=secondary?SourceSackSpecies::pig:SourceSackSpecies::chicken;
+            target.x=best->x;target.y=best->y;
+            target.visual_linked=best->visual_linked;
+            target.spawn_marker_uid=best->spawn_marker_uid;
+            const auto outcome=source_capture_animal_with_sack(inventory_,slot,
+                secondary?SourceSackUseChannel::secondary:SourceSackUseChannel::primary,
+                p.x,p.y,&target,1);
+            if(outcome.outcome==SourceSackCaptureOutcome::captured){
+                best->active=false;
+                step4b_lock_seconds_=outcome.lock_seconds;
+                step4b_feedback("ANIMAL CAPTURED");
+                return true;
+            }
+            step4b_feedback("NO ANIMAL NEARBY");
+            return false;
+        }
+        if(item_id==kSourceChickenSackItemId || item_id==kSourcePigSackItemId){
+            const auto outcome=source_release_captured_sack(inventory_,slot);
+            if(outcome.outcome!=SourceSackReleaseOutcome::released)return false;
+            const std::uint8_t species=outcome.animal.species==SourceSackSpecies::pig?1u:0u;
+            if(!add_step4b_animal(step4b_,p.x+20.0f,p.y,species,0)){
+                step4b_feedback("NO ROOM FOR ANIMAL");
+                return false;
+            }
+            step4b_feedback(species?"PIG RELEASED":"CHICKEN RELEASED");
+            return true;
+        }
+        return false;
+    }
+
+    static std::uint16_t step4b_reload_ammo_for_weapon(
+        std::uint16_t weapon) noexcept {
+        using namespace minidayz::items;
+        for(const auto& rule:kSourceReloadRules)
+            if(rule.weapon==weapon)return rule.ammo;
+        return 0;
+    }
+
+    minidayz::items::SourceFirearmState step4b_primary_firearm() noexcept {
+        using namespace minidayz::items;
+        SourceFirearmState state{};
+        state.item_id=equipment_.equipped(EquipmentSlot::weapon);
+        const auto snapshot=equipment_.snapshot();
+        const auto index=static_cast<std::size_t>(EquipmentSlot::weapon);
+        state.condition=snapshot.conditions[index];
+        const auto w=equipment_.weapon_state(false);
+        state.loaded_ammo=w.loaded.count;
+        state.attachment_var17=w.scope;
+        state.attachment_var18=w.silencer;
+        state.attachment_var19=w.belt;
+        state.attachment_var20=w.grip;
+        state.attachment_var21=w.launcher_loaded;
+        return state;
+    }
+
+    bool use_source_weapon_case(std::size_t slot,bool secondary) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourceWeaponCaseItemId)
+            return false;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        if(!secondary){
+            const auto firearm=step4b_primary_firearm();
+            const int primary_type=firearm.item_id?1:0;
+            const auto result=source_weapon_case_store(primary_type,1,
+                firearm.item_id!=0,1,firearm);
+            if(result.status!=SourceWeaponCaseStoreStatus::stored){
+                step4b_feedback("NO PRIMARY FIREARM");
+                return false;
+            }
+            auto next=inventory_;
+            if(!next.remove(slot,1) ||
+               !next.add_to_slot(slot,kSourceWeaponCaseItemId,1,0,0))
+                return false;
+            (void)next;
+            if(!equipment_.discard_weapon(false))
+                return false;
+            auto* payload=find_step4b_case_payload(step4b_,slot,
+                kSourceWeaponCaseItemId);
+            if(!payload)return false;
+            payload->packed_condition=result.packed_condition;
+            inventory_=next;
+            active_held_slot_=EquipmentSlot::hands;
+            step4b_lock_seconds_=result.lock_seconds;
+            step4b_feedback("WEAPON STORED");
+            return true;
+        }
+        const std::uint64_t packed=step4b_case_payload_for_slot(slot);
+        if(packed==0){
+            step4b_feedback("CASE IS EMPTY");
+            return false;
+        }
+        const auto result=source_weapon_case_retrieve(packed);
+        auto next=inventory_;
+        if(!next.remove(slot,1) ||
+           !next.add_to_slot(slot,kSourceWeaponCaseItemId,1,0,0))
+            return false;
+        for(auto& payload:step4b_.case_payloads)
+            if(payload.active && payload.slot==slot)payload.active=false;
+        inventory_=next;
+        const auto& p=player_.state();
+        step4b_.pending_retrieve={};
+        step4b_.pending_retrieve.active=true;
+        step4b_.pending_retrieve.remaining=result.wait_seconds;
+        step4b_.pending_retrieve.x=p.x;
+        step4b_.pending_retrieve.y=p.y;
+        step4b_.pending_retrieve.firearm=result.restored_firearm;
+        step4b_.pending_retrieve.is_holster=false;
+        step4b_feedback("WEAPON RETRIEVED");
+        return true;
+    }
+
+    bool use_source_pistol_holster(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourcePistolHolsterItemId)
+            return false;
+        if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
+        auto next=inventory_;
+        auto next_holster=step4b_.holster;
+        const auto result=source_holster_activate(&next,next_holster);
+        if(!next.remove(slot,1))return false;
+        inventory_=next;
+        step4b_.holster=next_holster;
+        if(result.unequip.stored_pistol_dropped){
+            const auto& p=player_.state();
+            auto* ground=add_step4b_ground_item(step4b_,p.x,p.y,
+                kSourcePistolHolsterGroundObject);
+            if(ground){
+                ground->is_firearm=true;
+                ground->item_id=static_cast<std::uint16_t>(
+                    result.unequip.dropped_pistol.item_id);
+                ground->condition=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.condition);
+                ground->loaded_ammo=result.unequip.dropped_pistol.loaded_ammo;
+                ground->scope=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.attachment_var17);
+                ground->silencer=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.attachment_var18);
+                ground->belt=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.attachment_var19);
+                ground->grip=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.attachment_var20);
+                ground->launcher_loaded=static_cast<std::uint8_t>(
+                    result.unequip.dropped_pistol.attachment_var21);
+            }
+        }
+        step4b_feedback("HOLSTER EQUIPPED");
+        return true;
+    }
+
+    bool step4b_holster_toggle_quick() noexcept {
+        using namespace minidayz::items;
+        if(!step4b_.holster.equipped || step4b_lock_seconds_>0.0f)return false;
+        if(equipment_.quick_pistol()){
+            const auto id=equipment_.quick_pistol();
+            const auto q=equipment_.quick_pistol_snapshot();
+            const auto w=equipment_.weapon_state(true);
+            SourceFirearmState held{};
+            held.item_id=id;
+            held.condition=q.condition;
+            held.loaded_ammo=w.loaded.count;
+            held.attachment_var17=w.scope;
+            held.attachment_var18=w.silencer;
+            held.attachment_var19=w.belt;
+            held.attachment_var20=w.grip;
+            held.attachment_var21=w.launcher_loaded;
+            auto next_holster=step4b_.holster;
+            const auto stored=source_holster_store_quick_pistol(
+                next_holster,held);
+            (void)stored;
+            if(!equipment_.discard_weapon(true))return false;
+            step4b_.holster=next_holster;
+            active_quick_pistol_=false;
+            active_held_slot_=EquipmentSlot::hands;
+            step4b_feedback("PISTOL HOLSTERED");
+            return true;
+        }
+        const auto& stored=step4b_.holster.stored;
+        if(!stored.present())return false;
+        const auto restored=source_holster_restore_dropped_pistol(stored);
+        const auto weapon_id=static_cast<std::uint16_t>(restored.item_id);
+        WeaponItemState weapon{};
+        std::uint16_t ammo_type=0;
+        for(const auto& rule:kSourceReloadRules){
+            if(rule.weapon==weapon_id &&
+               (restored.loaded_ammo==0 || restored.loaded_ammo<=rule.capacity)){
+                ammo_type=rule.ammo;break;
+            }
+        }
+        if(restored.loaded_ammo && ammo_type)
+            weapon.loaded={ammo_type,static_cast<std::uint16_t>(restored.loaded_ammo)};
+        weapon.scope=static_cast<std::uint8_t>(restored.attachment_var17);
+        weapon.silencer=static_cast<std::uint8_t>(restored.attachment_var18);
+        weapon.belt=static_cast<std::uint8_t>(restored.attachment_var19);
+        weapon.grip=static_cast<std::uint8_t>(restored.attachment_var20);
+        weapon.launcher_loaded=static_cast<std::uint8_t>(restored.attachment_var21);
+        // The source restores the stored six fields on the quick pistol.
+        auto next=inventory_;
+        if(!next.add(weapon_id,1,0,
+               static_cast<std::uint8_t>(restored.condition),0,weapon))
+            return false;
+        std::size_t added=next.capacity();
+        for(std::size_t i=0;i<next.capacity();++i){
+            const auto* it=next.slot(i);
+            if(it && !it->empty() && it->item_id==restored.item_id &&
+               it->condition==restored.condition){
+                added=i;break;
+            }
+        }
+        if(added==next.capacity() ||
+           !equipment_.equip_quick_pistol_from_inventory(next,added))
+            return false;
+        auto drawn=source_holster_draw_stored_pistol(step4b_.holster,1,
+            source_item_name(static_cast<std::uint16_t>(restored.item_id)));
+        (void)drawn;
+        inventory_=next;
+        active_quick_pistol_=true;
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::pickPistol);
+        step4b_feedback("PISTOL DRAWN");
+        return true;
+    }
+
+    bool step4b_harvest_interact() noexcept {
+        using namespace minidayz::items;
+        if(step4b_lock_seconds_>0.0f)return false;
+        const auto& p=player_.state();
+        if(auto* farm=step4b_nearest_farm(p.x,p.y,110.0f);
+           farm && source_farm_harvest_ready(farm->plot)){
+            const auto result=source_farm_harvest(farm->plot);
+            if(!result.harvested)return false;
+            for(std::uint8_t i=0;i<result.yield_calls;++i)
+                (void)inventory_.add(result.yield_item,result.yield_count);
+            farm->fade_seconds=3.0f;
+            step4b_lock_seconds_=result.wait_seconds;
+            stage2_audio_.play_item_pickup();
+            step4b_feedback("HARVESTED");
+            return true;
+        }
+        if(auto* berry=step4b_nearest_berry(p.x,p.y,110.0f)){
+            if(berry->bush.frame!=kSourceBerryFrameRipe)return false;
+            const auto result=source_berry_harvest(berry->bush);
+            if(!result.harvested)return false;
+            (void)inventory_.add(result.yield_item,result.yield_count);
+            berry->fade_seconds=0.0f;
+            step4b_lock_seconds_=result.wait_seconds;
+            stage2_audio_.play_item_pickup();
+            step4b_feedback("HARVESTED");
+            return true;
+        }
+        return false;
+    }
+
+    bool step4b_open_airdrop_crate() noexcept {
+        using namespace minidayz::items;
+        const auto& p=player_.state();
+        for(auto& drop:step4b_.airdrops){
+            if(!drop.active || !drop.crate_spawned)continue;
+            const float dx=drop.crate_x-p.x,dy=drop.crate_y-p.y;
+            if(dx*dx+dy*dy>80.0f*80.0f)continue;
+            source_airdrop::SourceAirdropCall call;
+            call.restore(drop.call);
+            const auto open=call.open_crate(world_.source_random()());
+            if(!open.opened)return false;
+            drop.call=call.snapshot();
+            for(std::size_t i=0;i<open.count;++i){
+                const auto& row=open.first[i];
+                const GroundItem item=source_airdrop_tier_item(
+                    row,world_.source_random(),
+                    perks_.level(SourcePerk::farmer));
+                (void)ground_loot_.add(item,drop.crate_x+row.dx,
+                    drop.crate_y+row.dy);
+            }
+            drop.active=false;
+            stage2_audio_.play_item_pickup();
+            step4b_feedback("AIRDROP OPENED");
+            return true;
+        }
+        return false;
+    }
+
+    bool step4b_pickup_runtime_ground() noexcept {
+        using namespace minidayz::items;
+        const auto& p=player_.state();
+        for(auto& ground:step4b_.ground_items){
+            if(!ground.active)continue;
+            const float dx=ground.x-p.x,dy=ground.y-p.y;
+            if(dx*dx+dy*dy>70.0f*70.0f)continue;
+            if(ground.object==kSourceWeaponCaseGroundObject){
+                auto next=inventory_;
+                std::size_t target=next.capacity();
+                for(std::size_t i=0;i<next.capacity();++i){
+                    const auto* it=next.slot(i);
+                    if(it && (it->empty() ||
+                       (it->item_id==kSourceWeaponCaseItemId && it->count<1))){
+                        target=i;break;
+                    }
+                }
+                if(target==next.capacity()){
+                    step4b_feedback("BAG IS FULL");return true;
+                }
+                if(!next.add_to_slot(target,kSourceWeaponCaseItemId,1,0,0))
+                    return true;
+                auto* payload=find_step4b_case_payload(step4b_,target,
+                    kSourceWeaponCaseItemId);
+                if(!payload)return true;
+                payload->packed_condition=ground.packed_payload;
+                inventory_=next;
+                ground.active=false;
+                stage2_audio_.play_item_pickup();
+                return true;
+            }
+            if(ground.is_firearm){
+                WeaponItemState weapon{};
+                weapon.loaded.ammo=step4b_reload_ammo_for_weapon(
+                    ground.item_id);
+                weapon.loaded.count=static_cast<std::uint16_t>(ground.loaded_ammo);
+                weapon.scope=ground.scope;weapon.silencer=ground.silencer;
+                weapon.belt=ground.belt;weapon.grip=ground.grip;
+                weapon.launcher_loaded=ground.launcher_loaded;
+                if(inventory_.add(ground.item_id,1,0,ground.condition,
+                   ground.fractional_loss,weapon)){
+                    ground.active=false;
+                    stage2_audio_.play_item_pickup();
+                    return true;
+                }
+                return true;
+            }
+            if(ground.object==kSourcePistolHolsterGroundObject){
+                if(inventory_.add(kSourcePistolHolsterItemId,1,0,0))
+                    ground.active=false;
+                return true;
+            }
+            if(ground.item_id && ground.object==0){
+                GroundItem item{ground.item_id,1,ground.condition,
+                    ground.fractional_loss};
+                if(inventory_.add(item.item_id,1,0,item.condition,
+                   item.fractional_loss)){
+                    ground.active=false;
+                    stage2_audio_.play_item_pickup();
+                    return true;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void step4b_update(float dt) noexcept {
+        using namespace minidayz::items;
+        if(!(dt>0.0f))return;
+        step4b_lock_seconds_=std::max(0.0f,step4b_lock_seconds_-dt);
+        step4b_clear_stale_case_payloads();
+        // Farm grow and 2-second field growth timers.
+        for(auto& farm:step4b_.farms){
+            if(!farm.active)continue;
+            if(farm.plot.grow_timer_running){
+                farm.grow_timer_remaining-=dt;
+                while(farm.grow_timer_remaining<=0.0f &&
+                      farm.plot.grow_timer_running && !farm.plot.mature){
+                    farm.grow_timer_remaining+=20.0f;
+                    const auto roll=static_cast<std::uint8_t>(
+                        1u+source_fishing_choose_index(
+                            world_.source_random()(),4u));
+                    const auto result=source_farm_growth_tick(farm.plot,roll);
+                    if(result.withered){farm.fade_seconds=3.0f;break;}
+                    if(result.matured)break;
+                    if(result.ran==false)break;
+                }
+            }
+            if(farm.plot.grow_timer_running){
+                farm.field_tick_remaining-=dt;
+                while(farm.field_tick_remaining<=0.0f){
+                    farm.field_tick_remaining+=2.0f;
+                    bool field_overlap=false;
+                    for(const auto& ground:step4b_.ground_items){
+                        if(!ground.active || ground.object!=1176)continue;
+                        const float dx=ground.x-farm.x,dy=ground.y-farm.y;
+                        if(dx*dx+dy*dy<=80.0f*80.0f){field_overlap=true;break;}
+                    }
+                    (void)source_farm_field_tick(farm.plot,field_overlap);
+                    if(farm.plot.growth>=kSourceFarmMatureProgress &&
+                       farm.plot.grow_timer_running){
+                        farm.plot.frame=kSourceFarmFrameMature;
+                        farm.plot.mature=true;
+                        source_farm_stop_grow_timer(farm.plot);
+                    }
+                }
+            }
+            if(farm.plot.dead && farm.fade_seconds>0.0f){
+                farm.fade_seconds-=dt;
+                if(farm.fade_seconds<=0.0f)farm.active=false;
+            }
+        }
+        // Fishing wait and 20-second ocean fish group.
+        {
+            SourceFishingTimeline timeline;
+            timeline.restore(step4b_.fishing_timeline);
+            timeline.advance(dt);
+            if(timeline.ready_to_resolve()){
+                const auto result=timeline.resolve(inventory_,
+                    world_.source_random()(),world_.source_random()());
+                if(result.nothing_caught)step4b_feedback("NOTHING CAUGHT");
+                else if(result.catch_attempted){
+                    step4b_feedback("CAUGHT A FISH");
+                    if(result.pickup_sound)stage2_audio_.play_item_pickup();
+                }
+            }
+            step4b_.fishing_timeline=timeline.snapshot();
+        }
+        step4b_.ocean_fish_timer+=dt;
+        while(step4b_.ocean_fish_timer>=kSourceFishingOceanPeriodSeconds){
+            step4b_.ocean_fish_timer-=kSourceFishingOceanPeriodSeconds;
+            for(auto& fish:step4b_.fish)
+                if(fish.active && fish.kind==2u)fish.active=false;
+            const auto& p=player_.state();
+            const auto tick=source_fishing_ocean_tick(true,false,p.x,p.y,
+                world_.source_random()());
+            if(tick.spawned)
+                (void)add_step4b_fish(step4b_,tick.x,tick.y,2u,0);
+        }
+        // Peapod/berry fade is immediate frame0; nothing to age.
+        // Christmas lights install wait and cooldown, plus dianli frames.
+        {
+            source_christmas_lights::SourceChristmasLightsState state;
+            state.restore(step4b_.lights_state);
+            const auto completion=state.advance(dt);
+            step4b_.lights_state=state.snapshot();
+            if(completion.spawned){
+                if(add_step4b_light(step4b_,completion.x,completion.y,
+                       completion.tent_uid)){
+                    step4b_update_dianli();
+                    step4b_feedback("LIGHTS HUNG");
+                }
+            }
+        }
+        // Generator battery/weapon 5-second recharge completion.
+        if(step4b_.battery_recharge_active){
+            step4b_.battery_recharge_remaining-=dt;
+            if(step4b_.battery_recharge_remaining<=0.0f){
+                step4b_.battery_recharge_active=false;
+                if(step4b_.battery_recharge_weapon){
+                    step4b_.weapon_device.charge_var11=100;
+                }else{
+                    (void)inventory_.add(kSourceBatteryItemId,1,0,
+                        kSourceBatteryDefaultCondition);
+                }
+                stage2_audio_.play_item_pickup();
+            }
+        }
+        // Airdrop landing, falling drop, and impact crate.
+        for(auto& drop:step4b_.airdrops){
+            if(!drop.active)continue;
+            source_airdrop::SourceAirdropCall call;
+            call.restore(drop.call);
+            if(call.phase()==source_airdrop::Phase::landing_wait){
+                const auto update=call.advance(dt,nullptr,0u);
+                drop.call=call.snapshot();
+                if(update.plays_flare_throw_sound)
+                    stage2_audio_.play_original_world_sound(
+                        minidayz::OriginalWorldSound::flareThrow);
+                if(update.spawns_falling_drop){
+                    drop.fall_y=update.falling_y;
+                    drop.fall_landing_y=call.marker_y();
+                    drop.fall_remaining=1.0f;
+                    drop.falling_active=true;
+                }
+            }else if(call.phase()==source_airdrop::Phase::falling &&
+                     !drop.crate_spawned){
+                if(drop.falling_active){
+                    drop.fall_remaining-=dt;
+                    const float t=1.0f-std::max(0.0f,drop.fall_remaining);
+                    drop.fall_y=drop.call.falling_y+
+                        (drop.fall_landing_y-drop.call.falling_y)*t;
+                    // Keep current y in snapshot for rendering.
+                    drop.call.falling_y=drop.fall_y;
+                    if(drop.fall_remaining<=0.0f){
+                        drop.falling_active=false;
+                        call.restore(drop.call);
+                        const auto crate=call.drop_crate_on_impact(
+                            drop.call.falling_x,drop.fall_landing_y,false,0u);
+                        drop.call=call.snapshot();
+                        if(crate.spawned){
+                            drop.crate_spawned=true;
+                            drop.crate_x=crate.x;
+                            drop.crate_y=crate.y;
+                            drop.active=true;
+                        }
+                    }
+                }else{
+                    const auto crate=call.drop_crate_on_impact(
+                        drop.call.falling_x,drop.fall_landing_y,false,0u);
+                    drop.call=call.snapshot();
+                    if(crate.spawned){
+                        drop.crate_spawned=true;
+                        drop.crate_x=crate.x;drop.crate_y=crate.y;
+                    }
+                }
+            }
+        }
+        // Pending 0.05s ground firearm restore (weapon case / holster).
+        if(step4b_.pending_retrieve.active){
+            step4b_.pending_retrieve.remaining-=dt;
+            if(step4b_.pending_retrieve.remaining<=0.0f){
+                const auto& pending=step4b_.pending_retrieve;
+                if(auto* ground=add_step4b_ground_item(step4b_,pending.x,
+                       pending.y,step4b_.pending_retrieve.is_holster?
+                       kSourcePistolHolsterGroundObject:0)){
+                    ground->is_firearm=true;
+                    ground->item_id=static_cast<std::uint16_t>(
+                        pending.firearm.item_id);
+                    ground->condition=static_cast<std::uint8_t>(
+                        pending.firearm.condition);
+                    ground->loaded_ammo=pending.firearm.loaded_ammo;
+                    ground->scope=static_cast<std::uint8_t>(
+                        pending.firearm.attachment_var17);
+                    ground->silencer=static_cast<std::uint8_t>(
+                        pending.firearm.attachment_var18);
+                    ground->belt=static_cast<std::uint8_t>(
+                        pending.firearm.attachment_var19);
+                    ground->grip=static_cast<std::uint8_t>(
+                        pending.firearm.attachment_var20);
+                    ground->launcher_loaded=static_cast<std::uint8_t>(
+                        pending.firearm.attachment_var21);
+                }
+                stage2_audio_.play_original_world_sound(
+                    minidayz::OriginalWorldSound::pickRifle);
+                step4b_.pending_retrieve.active=false;
+            }
+        }
+        // Dog follow and simple source ground-item pickup/saddlebag carry.
+        if(step4b_.dog.perk_dog){
+            const auto& p=player_.state();
+            const float dx=p.x-step4b_.dog_x,dy=p.y-step4b_.dog_y;
+            const float dist=std::hypot(dx,dy);
+            if(dist>40.0f){
+                const float step=std::min(dist-40.0f,100.0f*dt);
+                if(dist>0.001f){
+                    step4b_.dog_x+=dx/dist*step;
+                    step4b_.dog_y+=dy/dist*step;
+                }
+            }
+            // Mirror nearby native ground drops into source dog ground slots.
+            for(std::size_t gi=0;gi<ground_loot_.count();++gi){
+                const auto* e=ground_loot_.entry(gi);
+                if(!e || e->item.empty())continue;
+                const float ex=e->x-step4b_.dog_x;
+                const float ey=e->y-step4b_.dog_y;
+                if(ex*ex+ey*ey>160.0f*160.0f)continue;
+                bool exists=false;
+                for(const auto& dg:step4b_.dog_ground)
+                    if(dg.active && dg.item.item_id==e->item.item_id &&
+                       dg.item.count==e->item.count &&
+                       std::fabs(dg.item.x-e->x)<0.01f &&
+                       std::fabs(dg.item.y-e->y)<0.01f){exists=true;break;}
+                if(exists)continue;
+                if(auto* dg=add_step4b_dog_ground(step4b_,e->x,e->y,0)){
+                    dg->item.count=e->item.count;
+                    dg->item.item_id=e->item.item_id;
+                    dg->item.visible=true;
+                }
+            }
+            for(auto& ground:step4b_.dog_ground){
+                if(!ground.active)continue;
+                const float gx=ground.item.x-step4b_.dog_x;
+                const float gy=ground.item.y-step4b_.dog_y;
+                const bool overlaps=gx*gx+gy*gy<=40.0f*40.0f;
+                if(source_dog_pickup_first(step4b_.dog,ground.item,
+                       overlaps,ground.item.visible,false)){
+                    const auto carried=source_dog_carried_ground_item(
+                        step4b_.dog,ground.item);
+                    (void)carried;
+                    // The source hides the picked ground object; remove the
+                    // matching native drop so it cannot be taken twice.
+                    const auto snap=ground_loot_.snapshot();
+                    GroundLootSnapshot filtered{};
+                    for(std::size_t i=0;i<snap.count && i<snap.entries.size();++i){
+                        const auto& e=snap.entries[i];
+                        if(filtered.count<filtered.entries.size() &&
+                           !(e.item.item_id==ground.item.item_id &&
+                             e.item.count==ground.item.count &&
+                             std::fabs(e.x-ground.item.x)<0.01f &&
+                             std::fabs(e.y-ground.item.y)<0.01f)){
+                            filtered.entries[filtered.count++]=e;
+                        }
+                    }
+                    (void)ground_loot_.restore(filtered);
+                }
+                const float sx=p.x-step4b_.dog_x;
+                const float sy=p.y-step4b_.dog_y;
+                const bool nearest=sx*sx+sy*sy<=40.0f*40.0f;
+                if(source_dog_saddlebag_collect(step4b_.dog,ground.item,
+                       step4b_.dog_x,step4b_.dog_y,nearest,false,false))
+                    ground.active=false;
+            }
+        }
+        // Capture animals that remain live are stationary sidecar actors.
+    }
+
+    void step4b_initialize_world_entities() noexcept {
+        using namespace minidayz::items;
+        if(step4b_.initialized)return;
+        step4b_.initialized=true;
+        if(step4b_.next_runtime_uid==0)step4b_.next_runtime_uid=1;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || !world_.source_placement_active(*p))continue;
+            if(p->object==kSourceFishingPondLocationObject &&
+               p->source_variable_0==kSourceFishingPondLocationCode){
+                const auto spawn=source_spawn_pond_fish(p->x,p->y,
+                    static_cast<std::uint16_t>(p->runtime_uid),
+                    world_.source_random()(),world_.source_random()());
+                if(spawn.spawned)
+                    (void)add_step4b_fish(step4b_,spawn.x,spawn.y,1u,
+                        spawn.source_location_id);
+            }else if(p->object==kSourceBerryBushObject){
+                SourceBerryColor color=SourceBerryColor::red;
+                if(source_berry_color_for_category(
+                       static_cast<std::uint8_t>(p->source_variable_2),color))
+                    (void)add_step4b_berry(step4b_,p->x,p->y,color);
+            }else{
+                for(std::size_t r=0;r<sizeof(kSourceKnifeCorpseRules)/
+                    sizeof(kSourceKnifeCorpseRules[0]);++r){
+                    if(kSourceKnifeCorpseRules[r].corpse_object==p->object){
+                        (void)add_step4b_corpse(step4b_,p->x,p->y,
+                            p->object,static_cast<std::uint8_t>(r));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    void step4b_reset_world_for_travel() noexcept {
+        using namespace minidayz::items;
+        Step4bRuntimeSnapshot fresh{};
+        fresh.map_reveal=step4b_.map_reveal;
+        fresh.sling=step4b_.sling;
+        fresh.holster=step4b_.holster;
+        fresh.dog=step4b_.dog;
+        fresh.dog_x=step4b_.dog_x;
+        fresh.dog_y=step4b_.dog_y;
+        fresh.headgear_battery=step4b_.headgear_battery;
+        fresh.headgear_item_id=step4b_.headgear_item_id;
+        fresh.weapon_device=step4b_.weapon_device;
+        fresh.next_runtime_uid=1;
+        step4b_=fresh;
     }
 
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
@@ -638,6 +2052,42 @@ public:
             return use_source_map_notes(slot);
         if(!secondary && item_id==minidayz::items::kSourceRadioItemId)
             return use_source_radio(slot);
+        if(step4b_lock_seconds_>0.0f)return false;
+        if(!secondary && item_id==minidayz::items::kSourceFertilizerItemId)
+            return use_source_fertilizer(slot);
+        if(!secondary && (item_id==47 || item_id==48 || item_id==68))
+            return use_source_seed_pack(slot,item_id);
+        if(!secondary && (item_id==minidayz::items::kSourceFishingRodSpinning ||
+                          item_id==minidayz::items::kSourceFishingRodSimple))
+            return use_source_rod(slot,item_id);
+        if(item_id==minidayz::items::kSourceBatteryItemId)
+            return use_source_battery(slot,secondary);
+        if(!secondary && item_id==minidayz::items::kSourceGeneratorItemId)
+            return use_source_generator_item(slot);
+        if(!secondary && item_id==minidayz::items::kSourceUnderbarrelFlashlightItemId)
+            return use_source_flashlight_item(slot,item_id,false);
+        if(!secondary && item_id==minidayz::items::kSourcePistolFlashlightItemId)
+            return use_source_flashlight_item(slot,item_id,true);
+        if(!secondary && item_id==minidayz::items::source_airdrop::kFlareGunItemId)
+            return use_source_flare_gun(slot);
+        if(!secondary && item_id==minidayz::items::source_christmas_lights::kChristmasLightsItemId)
+            return use_source_christmas_lights(slot);
+        if(!secondary && item_id==minidayz::items::kSourceRopeItemId)
+            return use_source_rope_item(slot);
+        if(!secondary && (item_id==42 || item_id==43 || item_id==44))
+            return use_source_knife(slot,item_id);
+        if(item_id==minidayz::items::kSourceSpikedCollarItemId ||
+           item_id==minidayz::items::kSourceSaddlebagItemId ||
+           item_id==minidayz::items::kSourceKennelItemId)
+            return use_source_dog_item(slot,item_id);
+        if(item_id==minidayz::items::kSourceEmptyBurlapSackItemId ||
+           item_id==minidayz::items::kSourceChickenSackItemId ||
+           item_id==minidayz::items::kSourcePigSackItemId)
+            return use_source_sack(slot,item_id,secondary);
+        if(item_id==minidayz::items::kSourceWeaponCaseItemId)
+            return use_source_weapon_case(slot,secondary);
+        if(!secondary && item_id==minidayz::items::kSourcePistolHolsterItemId)
+            return use_source_pistol_holster(slot);
         // Original campfire items: Campfire Kit 23, matches 24 and lighter 125.
         if(!secondary && (item_id==23 || item_id==24 || item_id==125) &&
            use_source_campfire(slot,item_id))return true;
@@ -1091,9 +2541,15 @@ public:
         const bool has_terminal=&world==&world_ &&
             source_terminal_index_<world.placement_count();
         if(has_terminal)terminal_snapshot=source_terminal_snapshot();
+        auto step4b_snapshot=step4b_;
+        if(&world==&world_){
+            step4b_snapshot.map_reveal=source_map_reveal_;
+            step4b_snapshot.initialized=true;
+            if(step4b_snapshot.next_runtime_uid==0)step4b_snapshot.next_runtime_uid=1;
+        }
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -1189,6 +2645,7 @@ public:
                         return;
                     }
                     if (traveling) {
+                        step4b_reset_world_for_travel();
                         const minidayz::items::TentStorageSystem empty_tents{};
                         if (!write_survivor_save(generating,survivor,*generated_initial_loot,
                                 empty_tents,nullptr,false)) {
@@ -1271,6 +2728,7 @@ public:
                 wire_slowdown_={};
                 source_bleeding_decals_.clear();
                 rebuild_source_furniture();
+                step4b_initialize_world_entities();
                 rebuild_source_interior_containers();
                 npc_ready_ = npcs_.initialize(world_);
                 new_game_generation_ = false;
@@ -1650,7 +3108,11 @@ public:
             const auto* drop_item = inventory_.slot(
                 static_cast<std::size_t>(selected_inventory_slot_));
             const std::uint16_t item_id = drop_item ? drop_item->item_id : 0;
-            if (ground_loot_.drop_from_inventory(
+            const bool dropped_special=drop_item &&
+                step4b_drop_special_item(
+                    static_cast<std::size_t>(selected_inventory_slot_),
+                    drop_item->count);
+            if (dropped_special || ground_loot_.drop_from_inventory(
                     inventory_, static_cast<std::size_t>(selected_inventory_slot_),
                     0, player_.state().x, player_.state().y)) {
                 play_original_drop_audio(item_id);
@@ -1851,7 +3313,23 @@ public:
                 }
                 if(action==4 || action==5)(void)change_accessory(action-4,-1);
             }
+            if(selected_inventory_slot_<0 && selected_equipment_slot_==0){
+                if(action==4)(void)step4b_toggle_headgear_device();
+                if(action==5 && step4b_eject_headgear_battery()){
+                    selected_equipment_slot_=-1;
+                }
+            }
+            if(action==5 && selected_inventory_slot_<0 &&
+               selected_equipment_slot_==4 && step4b_.sling.rope_equipped){
+                (void)step4b_store_melee_in_sling();
+            }
+            if(action==5 && selected_inventory_slot_<0 &&
+               selected_equipment_slot_==8 && step4b_.holster.equipped){
+                (void)step4b_holster_toggle_quick();
+            }
             if(action==5 && selected_inventory_slot_<0 && selected_equipment_slot_==0 &&
+               step4b_headgear_var7(equipment_.equipped(
+                   minidayz::items::EquipmentSlot::head))==0 &&
                !item_use_runtime_.busy() && equipment_.stow_underlayer(inventory_)){
                 selected_equipment_slot_=-1;
                 stage2_audio_.play_equipment_drop();
@@ -1881,7 +3359,9 @@ public:
                         (void)collect_source_filter_water(selected);
                     } else if (action == 2) {
                         const std::uint16_t item_id = item->item_id;
-                        if (ground_loot_.drop_from_inventory(
+                        const bool dropped_special=step4b_drop_special_item(
+                            selected,item->count);
+                        if (dropped_special || ground_loot_.drop_from_inventory(
                                 inventory_, selected, 0, player_.state().x,
                                 player_.state().y))
                             play_original_drop_audio(item_id);
@@ -2141,7 +3621,9 @@ public:
                 const auto source = static_cast<std::size_t>(drag_source_slot_);
                 const auto* item = inventory_.slot(source);
                 const std::uint16_t item_id = item ? item->item_id : 0;
-                if (ground_loot_.drop_from_inventory(
+                const bool dropped_special=item &&
+                    step4b_drop_special_item(source,item->count);
+                if (dropped_special || ground_loot_.drop_from_inventory(
                         inventory_, source, 0, player_.state().x,
                         player_.state().y)) {
                     play_original_drop_audio(item_id);
@@ -2368,7 +3850,9 @@ public:
         update_source_automatic_doors();
         if(source_bed_build_.active || source_pump_pending_.runtime_uid ||
            source_terminal_wait_.active || source_refuel_wait_>0.0f ||
-           item_use_runtime_.using_item_animation())movement={};
+           item_use_runtime_.using_item_animation() ||
+           step4b_lock_seconds_>0.0f ||
+           step4b_.fishing_timeline.player_var21)movement={};
         // Source PlayerBase193 AltMove MaxSpeed UID156884066447061.
         // Apply only the verified runtime modifiers currently provided by
         // their original event subsystems. Remaining original damage,
@@ -2514,6 +3998,7 @@ public:
         }
         smoke_age_=std::min(1.2f,smoke_age_+std::max(0.0f,dt));
         source_campfires_.update(dt);
+        step4b_update(dt);
         const auto pending_medical=item_use_runtime_.snapshot().pending_medical_item_id;
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
@@ -2589,6 +4074,19 @@ public:
             const float marker_y=top+
                 ((survivor.y-minidayz::world_source::kMapgenStartY)/stride-
                  window.origin_y)*tile;
+            if(step4b_.map_pin_set && source_map_reveal_.pin_689_spawned){
+                const float pin_x=left+
+                    ((step4b_.map_pin_x-minidayz::world_source::kMapgenStartX)/stride-
+                     window.origin_x)*tile;
+                const float pin_y=top+
+                    ((step4b_.map_pin_y-minidayz::world_source::kMapgenStartY)/stride-
+                     window.origin_y)*tile;
+                if(pin_x>=left && pin_x<left+map_w &&
+                   pin_y>=top && pin_y<top+map_h)
+                    (void)renderer.draw_source_sprite_fitted(689,0,
+                        source_map_reveal_.pin_689_frame,
+                        pin_x-tile*0.5f,pin_y-tile*0.5f,tile,tile,0.60f);
+            }
             if (marker_x>=left && marker_x<left+map_w &&
                 marker_y>=top && marker_y<top+map_h) {
                 (void)renderer.draw_source_sprite_fitted(631,0,0,
@@ -4301,6 +5799,131 @@ public:
                     C2D_Color32(226,120,40,255),depth);
         }
 
+        // Step 4B runtime source objects (farm crops, berries, fish, generators,
+        // airdrops, lights, corpses, animals, dog, ground cases/firearms).
+        {
+            using namespace minidayz::items;
+            auto depth_slot=[&](std::size_t i,std::size_t count){
+                return minidayz::world_source::source_dynamic_layer_depth(18,i,count+1);
+            };
+            for(std::size_t i=0;i<kStep4bMaxFarms;++i){
+                const auto& farm=step4b_.farms[i];
+                if(!farm.active)continue;
+                if(farm.x<camera_x-32.0f || farm.x>camera_x+view_w+32.0f ||
+                   farm.y<camera_y-32.0f || farm.y>camera_y+view_h+32.0f)continue;
+                const std::uint16_t crop=farm.plot.crop_type==kSourceFarmCropTypeOne?561u:
+                    farm.plot.crop_type==kSourceFarmCropTypeTwo?559u:560u;
+                (void)renderer.draw_source_sprite(crop,0,
+                    static_cast<std::uint32_t>(std::max(0,static_cast<int>(farm.plot.frame))),
+                    farm.x,farm.y,1.0f,1.0f,depth_slot(i,kStep4bMaxFarms));
+            }
+            for(std::size_t i=0;i<kStep4bMaxBerries;++i){
+                const auto& berry=step4b_.berries[i];
+                if(!berry.active)continue;
+                if(berry.x<camera_x-32.0f || berry.x>camera_x+view_w+32.0f ||
+                   berry.y<camera_y-32.0f || berry.y>camera_y+view_h+32.0f)continue;
+                (void)renderer.draw_source_sprite(kSourceBerryBushObject,
+                    static_cast<std::uint16_t>(berry.bush.color),berry.bush.frame,
+                    berry.x,berry.y,1.0f,1.0f,depth_slot(i,kStep4bMaxBerries));
+            }
+            for(std::size_t i=0;i<kStep4bMaxFish;++i){
+                const auto& fish=step4b_.fish[i];
+                if(!fish.active)continue;
+                if(fish.x<camera_x-48.0f || fish.x>camera_x+view_w+48.0f ||
+                   fish.y<camera_y-48.0f || fish.y>camera_y+view_h+48.0f)continue;
+                (void)renderer.draw_source_sprite(kSourceFishingFishObject,0,0,
+                    fish.x,fish.y,1.0f,1.0f,depth_slot(i,kStep4bMaxFish));
+            }
+            for(std::size_t i=0;i<kStep4bMaxGenerators;++i){
+                const auto& gen=step4b_.generators[i];
+                if(!gen.active)continue;
+                if(gen.x<camera_x-32.0f || gen.x>camera_x+view_w+32.0f ||
+                   gen.y<camera_y-32.0f || gen.y>camera_y+view_h+32.0f)continue;
+                (void)renderer.draw_source_sprite(1179,
+                    0,source_generator_active(gen.state_var5)?1u:0u,
+                    gen.x,gen.y,1.0f,1.0f,depth_slot(i,kStep4bMaxGenerators));
+            }
+            for(std::size_t i=0;i<kStep4bMaxAirdrops;++i){
+                const auto& drop=step4b_.airdrops[i];
+                if(!drop.active)continue;
+                if(drop.crate_spawned){
+                    (void)renderer.draw_source_sprite(796,0,0,
+                        drop.crate_x,drop.crate_y,1.0f,1.0f,
+                        depth_slot(i,kStep4bMaxAirdrops));
+                }else if(drop.call.phase==source_airdrop::Phase::falling &&
+                         drop.falling_active){
+                    (void)renderer.draw_source_sprite(711,0,0,
+                        drop.call.falling_x,drop.fall_y,1.0f,1.0f,
+                        depth_slot(i,kStep4bMaxAirdrops));
+                }else if(drop.call.phase==source_airdrop::Phase::landing_wait){
+                    (void)renderer.draw_source_sprite(987,0,0,
+                        drop.call.marker_x,drop.call.marker_y,1.0f,1.0f,
+                        depth_slot(i,kStep4bMaxAirdrops));
+                }
+            }
+            for(std::size_t i=0;i<kStep4bMaxLights;++i){
+                const auto& light=step4b_.lights[i];
+                if(!light.active)continue;
+                if(light.x<camera_x-48.0f || light.x>camera_x+view_w+48.0f ||
+                   light.y<camera_y-48.0f || light.y>camera_y+view_h+48.0f)continue;
+                (void)renderer.draw_source_sprite(1424,0,light.frame,
+                    light.x,light.y,1.0f,1.0f,
+                    depth_slot(i,kStep4bMaxLights));
+            }
+            for(std::size_t i=0;i<kStep4bMaxCorpses;++i){
+                const auto& corpse=step4b_.corpses[i];
+                if(!corpse.active)continue;
+                (void)renderer.draw_source_sprite(corpse.corpse_object,0,0,
+                    corpse.x,corpse.y,1.0f,1.0f,
+                    depth_slot(i,kStep4bMaxCorpses));
+            }
+            for(std::size_t i=0;i<kStep4bMaxAnimals;++i){
+                const auto& animal=step4b_.animals[i];
+                if(!animal.active)continue;
+                (void)renderer.draw_source_sprite(1222,0,animal.species?5u:0u,
+                    animal.x,animal.y,1.0f,1.0f,
+                    depth_slot(i,kStep4bMaxAnimals));
+            }
+            if(step4b_.dog.perk_dog){
+                (void)renderer.draw_source_sprite(895,0,0,
+                    step4b_.dog_x,step4b_.dog_y,1.0f,1.0f,0.40f);
+                if(step4b_.dog.dog_zb1)
+                    (void)renderer.draw_source_sprite(1074,0,0,
+                        step4b_.dog_x,step4b_.dog_y,1.0f,1.0f,0.41f);
+                if(step4b_.dog.dog_zb2)
+                    (void)renderer.draw_source_sprite(1075,0,0,
+                        step4b_.dog_x,step4b_.dog_y,1.0f,1.0f,0.42f);
+            }
+            for(std::size_t i=0;i<kStep4bMaxGroundItems;++i){
+                const auto& ground=step4b_.ground_items[i];
+                if(!ground.active)continue;
+                if(ground.x<camera_x-32.0f || ground.x>camera_x+view_w+32.0f ||
+                   ground.y<camera_y-32.0f || ground.y>camera_y+view_h+32.0f)continue;
+                const float depth=depth_slot(i,kStep4bMaxGroundItems);
+                if(ground.object==1160 || ground.object==1180 ||
+                   ground.is_firearm || ground.item_id){
+                    const std::uint16_t item=ground.is_firearm?ground.item_id:
+                        ground.object==1160?kSourceWeaponCaseItemId:
+                        ground.object==1180?kSourcePistolHolsterItemId:
+                        static_cast<std::uint16_t>(ground.object);
+                    if(!renderer.draw_item_icon(item,ground.x,ground.y,
+                          18.0f,18.0f,depth,0.0f,true))
+                        (void)renderer.draw_source_sprite(ground.object?ground.object:1160,
+                            0,0,ground.x,ground.y,1.0f,1.0f,depth);
+                }else if(ground.object){
+                    (void)renderer.draw_source_sprite(ground.object,0,0,
+                        ground.x,ground.y,1.0f,1.0f,depth);
+                }
+            }
+            for(std::size_t i=0;i<kStep4bMaxDogGround;++i){
+                const auto& ground=step4b_.dog_ground[i];
+                if(!ground.active || !ground.item.visible ||
+                   ground.item.opacity<=0 || !ground.item.item_id)continue;
+                (void)renderer.draw_item_icon(ground.item.item_id,
+                    ground.item.x,ground.item.y,18.0f,18.0f,0.40f,0.0f,true);
+            }
+        }
+
         if(!p.alive)draw_player(false);
         draw_world_through(29);
         draw_npcs();
@@ -5016,6 +6639,22 @@ private:
                     // Root item 45 has no stat row but a verified activation.
                     if(id==45)label="Use";
                     if(id==49 || id==82 || id==116 || id==749)label="Use";
+                    if(id==123)label="Fertilize";
+                    if(id==47 || id==48 || id==68)label="Plant";
+                    if(id==86 || id==87)label="Fish";
+                    if(id==22)label="Use";
+                    if(id==214)label="Place generator";
+                    if(id==146 || id==723)label="Attach light";
+                    if(id==103)label="Fire flare";
+                    if(id==788)label="Hang lights";
+                    if(id==41)label="Equip rope";
+                    if(id==42 || id==43 || id==44)label="Skin";
+                    if(id==716 || id==717)label="Install on dog";
+                    if(id==709)label="Call dog";
+                    if(id==40)label="Capture chicken";
+                    if(id==778 || id==779)label="Release animal";
+                    if(id==755)label="Store primary";
+                    if(id==756)label="Equip holster";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(id==462 && source_player_overlaps_terminal())label="Refuel";
                     if(is_ammo_box(id))label="Use";
@@ -5024,6 +6663,9 @@ private:
                     if(source_water_charge_per_unit(id))label="Fill with water";
                     if(id==kOriginalCivilianTentItemId || id==kOriginalSuppliesStashItemId)label="Deploy";
                     if(id==26 && item->count>=3)label="Craft rope";
+                    if(id==40)label="Capture pig";
+                    if(id==22)label="Charge at generator";
+                    if(id==755)label="Retrieve primary";
                 }
                 if(label)menu.add(secondary,label);
             }
@@ -5045,10 +6687,26 @@ private:
                 if(source_survival_.accessory(0).item)menu.add(4,"Remove gloves");
                 if(source_survival_.accessory(1).item)menu.add(5,"Remove boots");
             }
-            if(card==0 && equipment_.equipped(EquipmentSlot::underlayer))
+            if(card==0 && equipment_.equipped(EquipmentSlot::underlayer) &&
+               step4b_headgear_var7(equipment_.equipped(EquipmentSlot::head))==0)
                 menu.add(5,equipment_.source_mask_filter_charge()>=0 ? "Remove mask" : "Remove liner");
+            if(card==0 && step4b_headgear_var7(equipment_.equipped(EquipmentSlot::head))!=0){
+                menu.add(4,"Toggle device");
+                if(step4b_.headgear_battery.battery_present_var20)
+                    menu.add(5,"Eject battery");
+            }
+            if(card==4 && step4b_.sling.rope_equipped){
+                menu.add(5,step4b_.sling.slung_item_id!=0 &&
+                    !equipment_.equipped(EquipmentSlot::hands)?
+                    "Draw slung melee":"Sling melee");
+            }
             if(card<2 && equipment_.can_tear_equipped(gear))
                 menu.add(1,"Tear into rags");
+        }else if(selected_equipment_slot_==8 && step4b_.holster.equipped){
+            menu.id=equipment_.quick_pistol()?equipment_.quick_pistol():
+                minidayz::items::kSourcePistolHolsterItemId;
+            anchor=kEquipment[8];
+            menu.add(5,equipment_.quick_pistol()?"Store in holster":"Draw holster pistol");
         }
         if(menu.id)menu.rect=item_popup(anchor,menu.count);
         return menu;
@@ -6004,8 +7662,44 @@ private:
 
     void request_source_furniture() noexcept {
         using namespace minidayz::world_source;
+        if(step4b_lock_seconds_>0.0f || item_use_runtime_.busy())return;
         const auto chosen=nearest_overlapping_furniture();
-        if(chosen==world_.placement_count())return;
+        if(chosen==world_.placement_count()){
+            const auto& p=player_.state();
+            if(step4b_.dog.perk_dog &&
+               std::hypot(step4b_.dog_x-p.x,step4b_.dog_y-p.y)<=60.0f){
+                const auto outcome=minidayz::items::source_recall_dog(
+                    step4b_.dog,inventory_);
+                (void)outcome;
+                step4b_feedback("DOG RECALLED");
+                return;
+            }
+            if(step4b_harvest_interact())return;
+            if(step4b_open_airdrop_crate())return;
+            if(step4b_pickup_runtime_ground())return;
+            if(auto* gen=step4b_nearest_generator(p.x,p.y,40.0f)){
+                gen->state_var5=minidayz::items::source_generator_toggle_state(
+                    gen->state_var5);
+                step4b_update_dianli();
+                step4b_feedback(minidayz::items::source_generator_active(
+                    gen->state_var5)?"GENERATOR ON":"GENERATOR OFF");
+                return;
+            }
+            const std::uint16_t held=equipment_.equipped(
+                minidayz::items::EquipmentSlot::hands);
+            if((held==201 || held==206 || held==207) &&
+               !step4b_player_in_house_zone346()){
+                if(auto* field=minidayz::items::add_step4b_ground_item(
+                       step4b_,p.x,p.y,1176)){
+                    (void)field;
+                    (void)ground_loot_.add(minidayz::items::GroundItem{728,1},
+                        p.x,p.y);
+                    step4b_lock_seconds_=2.0f;
+                    step4b_feedback("FIELD READY");
+                }
+            }
+            return;
+        }
         const auto* p=world_.placement(chosen);
         if(p->object==kFurnitureBed){
             // Root event 948724703580895 chooses bed Sprite951 frame1
@@ -6735,6 +8429,9 @@ private:
         rain_timer_.reset();
         loot_timer_.reset();
         item_use_runtime_.clear();
+        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        source_map_reveal_={};
+        step4b_lock_seconds_=0.0f;
         source_dead_animation_elapsed_=0.0f;
         source_energy_drink_.clear();
         source_survival_.clear();
@@ -7197,6 +8894,8 @@ private:
     minidayz::items::SourceLootTimer loot_timer_{};
     minidayz::items::ItemUseRuntime item_use_runtime_{};
     minidayz::items::MapRevealState source_map_reveal_{};
+    minidayz::items::Step4bRuntimeSnapshot step4b_{};
+    float step4b_lock_seconds_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::stage1::SourceStimulant source_stimulant_{};

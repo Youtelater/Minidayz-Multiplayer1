@@ -711,6 +711,15 @@ jobs:
             /tmp/source_${t}_tests
           done
 
+      - name: Compile and Run Step 4B Runtime Sidecar and Save Trailer Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/player.cpp source/inventory.cpp source/equipment.cpp \
+            source/ground_loot.cpp source/tent_storage.cpp source/stash_storage.cpp \
+            source/save_game.cpp source/perks.cpp \
+            tests/source_step4b_runtime_tests.cpp -o source_step4b_runtime_tests
+          ./source_step4b_runtime_tests
+
       - name: Verify original Hacksaw 82 source
         run: python3 tests/test_original_hacksaw_source.py
 

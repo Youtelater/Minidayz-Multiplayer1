@@ -198,6 +198,33 @@ struct OpenResult {
 // per active flare.
 class SourceAirdropCall {
 public:
+    struct Snapshot {
+        Phase phase{Phase::idle};
+        float elapsed{};
+        float marker_x{}, marker_y{};
+        float falling_x{}, falling_y{};
+        std::uint8_t falling_var0{};
+        bool noise_emitted{};
+        bool throw_sound_emitted{};
+        CrateState crate{};
+    };
+    Snapshot snapshot() const noexcept {
+        return {phase_, elapsed_, marker_x_, marker_y_, falling_x_, falling_y_,
+                falling_var0_, noise_emitted_, throw_sound_emitted_, crate_};
+    }
+    void restore(const Snapshot& s) noexcept {
+        phase_ = s.phase;
+        elapsed_ = s.elapsed;
+        marker_x_ = s.marker_x;
+        marker_y_ = s.marker_y;
+        falling_x_ = s.falling_x;
+        falling_y_ = s.falling_y;
+        falling_var0_ = s.falling_var0;
+        noise_emitted_ = s.noise_emitted;
+        throw_sound_emitted_ = s.throw_sound_emitted;
+        crate_ = s.crate;
+    }
+
     RequestResult request(const RequestContext& context) noexcept {
         RequestResult result{};
         if (phase_ != Phase::idle) {
@@ -425,6 +452,28 @@ struct InstallCompletion {
 // no 189:272 return action, so the item_activate caller removes one item 788.
 class SourceChristmasLightsState {
 public:
+    struct Snapshot {
+        bool installing{};
+        bool player_var21{};
+        float elapsed{};
+        float cooldown_remaining{};
+        std::uint64_t tent_uid{};
+        float tent_x{}, tent_y{};
+    };
+    Snapshot snapshot() const noexcept {
+        return {installing_, player_var21_, elapsed_, cooldown_remaining_,
+                tent_uid_, tent_x_, tent_y_};
+    }
+    void restore(const Snapshot& s) noexcept {
+        installing_ = s.installing;
+        player_var21_ = s.player_var21;
+        elapsed_ = s.elapsed;
+        cooldown_remaining_ = s.cooldown_remaining;
+        tent_uid_ = s.tent_uid;
+        tent_x_ = s.tent_x;
+        tent_y_ = s.tent_y;
+    }
+
     InstallRequestResult request(bool player_near_fire,
                                  bool player_overlaps_tent397,
                                  std::uint64_t tent_uid,

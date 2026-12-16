@@ -1,5 +1,6 @@
 #pragma once
 
+#include "minidayz/source_map_reveal_items.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -80,8 +81,6 @@ namespace minidayz::items {
 //   also writes it for other weapon states, so this header records the exact
 //   writes and does not assign an invented drain rule.
 
-inline constexpr std::uint16_t kSourceBatteryItemId = 22;
-inline constexpr std::uint16_t kSourceRadioItemId = 75;
 inline constexpr std::uint16_t kSourceUnderbarrelFlashlightItemId = 146;
 inline constexpr std::uint16_t kSourceGeneratorItemId = 214;
 inline constexpr std::uint16_t kSourceLegacyHeadlampItemId = 260;
@@ -100,7 +99,6 @@ inline constexpr std::uint64_t kSourceEjectBatteryUid = 2291753330891572ULL;
 inline constexpr std::uint64_t kSourceToggleNvgFunctionUid = 6284485061111712ULL;
 inline constexpr std::uint64_t kSourceToggleNvgOnUid = 451945293055055ULL;
 inline constexpr std::uint64_t kSourceToggleNvgOffUid = 172197390706351ULL;
-inline constexpr std::uint64_t kSourceRadioBranchUid = 313155155494256ULL;
 inline constexpr std::uint64_t kSourceUnderbarrelFlashlightBranchUid = 4384671249684069ULL;
 inline constexpr std::uint64_t kSourcePistolFlashlightBranchUid = 624868649661750ULL;
 inline constexpr std::uint64_t kSourcePrimaryLightStatsUid = 327322555400006ULL;
@@ -113,7 +111,6 @@ inline constexpr std::uint64_t kSourceGeneratorRechargeInactiveUid = 75071810600
 inline constexpr std::uint64_t kSourceGeneratorRechargeWeaponUid = 135918728267131ULL;
 
 inline constexpr std::uint8_t kSourceBatteryDefaultCondition = 100;
-inline constexpr std::uint8_t kSourceRadioScanCost = 10;
 inline constexpr std::uint8_t kSourceUnderbarrelLightMin = 7;
 inline constexpr std::uint8_t kSourceUnderbarrelLightMax = 8;
 inline constexpr std::uint8_t kSourcePistolLightSelector = 1;
