@@ -662,6 +662,12 @@ jobs:
       - name: Run Original Item Use Regression Tests
         run: ./item_use_tests
 
+      - name: Compile and Run Original Campfire Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_campfire_tests.cpp -o source_campfire_tests
+          ./source_campfire_tests
+
       - name: Verify original Adhesive Plaster activation
         run: python3 tests/test_original_adhesive_plaster_source.py
 

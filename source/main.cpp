@@ -64,6 +64,7 @@
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 #include "minidayz/satchel_source.hpp"
 #include "minidayz/item_use.hpp"
+#include "minidayz/source_campfire.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
 #include "minidayz/crafting.hpp"
@@ -382,6 +383,7 @@ public:
                 break;
             }
         }
+        if (!near_fire) near_fire = source_campfires_.near_lit(player.x, player.y);
         auto next = inventory_;
         if (!next.remove(slot,1)) return false;
         if (!near_fire) {
@@ -400,6 +402,39 @@ public:
         }
         if (!item_use_runtime_.begin_smoking()) return false;
         inventory_=next;
+        return true;
+    }
+
+    // Original campfire object 262. Root item 23 subevent 309928188204689
+    // deploys it after Wait 3 with var0=0 and var1=3; items 24 and 125
+    // subevents 3911002517680915 and 275024665338449 light an overlapped
+    // unlit 262, consume one item and start Timer "Burn" 180. Objects 261
+    // and 670 (night glow and dynamic light) are Step 7 and are recorded in
+    // the tracker.
+    bool use_source_campfire(std::size_t slot, std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        if(!player_.state().alive || item_use_runtime_.busy()) return false;
+        const auto& survivor=player_.state();
+        if(item_id==ItemUseRuntime::kCampfireKitItemId){
+            // Subevent 466961906289935: near a burning fire only logs.
+            if(source_campfires_.near_lit(survivor.x,survivor.y)) return false;
+            auto next_use=item_use_runtime_;
+            auto next_inventory=inventory_;
+            if(!next_use.begin_campfire_deploy() ||
+               !next_inventory.remove(slot,1)) return false;
+            item_use_runtime_=next_use;
+            inventory_=next_inventory;
+            return true;
+        }
+        const int index=source_campfires_.find_unlit_overlapping(survivor.x,survivor.y);
+        if(index<0) return false;
+        auto next_inventory=inventory_;
+        if(!next_inventory.remove(slot,1)) return false;
+        if(!source_campfires_.light(index)) return false;
+        inventory_=next_inventory;
+        stage2_audio_.play_original_world_sound(item_id==24 ?
+            minidayz::OriginalWorldSound::matchStrike :
+            minidayz::OriginalWorldSound::lighter);
         return true;
     }
 
@@ -486,6 +521,9 @@ public:
             return equipment_.equip_from_inventory(inventory_,slot,minidayz::items::EquipmentSlot::underlayer);
         }
         if(!secondary && item_id==120)return use_cigarettes(slot);
+        // Original campfire items: Campfire Kit 23, matches 24 and lighter 125.
+        if(!secondary && (item_id==23 || item_id==24 || item_id==125) &&
+           use_source_campfire(slot,item_id))return true;
         // Root 797144812481933: one Fuel Pack 462 supplies 25 units to the
         // overlapped terminal 1113. No other item 462 activation exists.
         if(!secondary && item_id==462 && refuel_source_terminal(slot))return true;
@@ -766,6 +804,15 @@ public:
             scene->player_.heal(
                 minidayz::stage1::SourceAdrenaline::kSourceStatsHealthBonus,
                 scene->preview_rules_.max_health);
+            return true;
+        }
+        if(id==minidayz::items::ItemUseRuntime::kCampfireKitItemId){
+            // After Wait 3, create object 262 at the survivor's position.
+            const auto& survivor=scene->player_.state();
+            if(!scene->source_campfires_.deploy(survivor.x,survivor.y)){
+                // No campfire can be placed: return the kit, never lose it.
+                (void)scene->inventory_.add(id,1,0,100);
+            }
             return true;
         }
         if(id==minidayz::items::ItemUseRuntime::kIVKitItemId){
@@ -2274,6 +2321,7 @@ public:
                 [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
         }
         smoke_age_=std::min(1.2f,smoke_age_+std::max(0.0f,dt));
+        source_campfires_.update(dt);
         const auto pending_medical=item_use_runtime_.snapshot().pending_medical_item_id;
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
@@ -4041,6 +4089,24 @@ public:
                     renderer.draw_solid_rect(loot->x-3,loot->y-3,6,6,
                                              C2D_Color32(218,184,114,255),depth);
             }
+        }
+
+        // Original object 262 campfires: animation "on" (15 fps, 4 frames)
+        // while burning and static frame 0 of "off" when unlit.
+        for(int i=0;i<source_campfires_.count();++i){
+            const auto* fire=source_campfires_.at(i);
+            if(!fire || fire->x<camera_x-24.0f || fire->x>camera_x+view_w+24.0f ||
+               fire->y<camera_y-32.0f || fire->y>camera_y+view_h+32.0f) continue;
+            const auto base=source_bleeding_decals_.size()+stashes_.count()+ground_loot_.count();
+            const float depth=minidayz::world_source::source_dynamic_layer_depth(
+                18,base+static_cast<std::size_t>(i),
+                base+static_cast<std::size_t>(source_campfires_.count()));
+            if(!renderer.draw_source_animation(
+                    minidayz::items::SourceCampfire::kObject,fire->lit?"on":"off",
+                    source_campfires_.source_frame(*fire),fire->x,fire->y,
+                    1.0f,1.0f,depth))
+                renderer.draw_solid_rect(fire->x-5.0f,fire->y-5.0f,10.0f,10.0f,
+                    C2D_Color32(226,120,40,255),depth);
         }
 
         if(!p.alive)draw_player(false);
@@ -6955,6 +7021,7 @@ private:
     float throw_drag_start_x_{},throw_drag_start_y_{};
     float source_smoke_x_{},source_smoke_y_{},source_smoke_seconds_{};
     minidayz::items::SourceSurvivalState source_survival_{};
+    minidayz::items::CampfireSystem source_campfires_{};
     float source_dead_animation_elapsed_{};
     minidayz::items::SourcePerkSystem perks_{};
     minidayz::Stage2Audio stage2_audio_{};

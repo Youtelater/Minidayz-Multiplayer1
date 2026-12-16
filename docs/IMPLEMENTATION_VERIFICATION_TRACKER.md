@@ -1911,6 +1911,16 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 13 — Campfire ignition from the original branch
+
+- New `include/minidayz/source_campfire.hpp` ports the minimum campfire behaviour from Game_events for items 23, 24 and 125. Constants match the source: object 262, 3 uses (var1), Timer "Burn" 180 s, animation "on" 15 fps over 4 frames, animation "off" frame 0.
+- Campfire Kit 23: when the survivor is not near a burning fire, the kit is removed, the item use runtime waits 3 s (root subevent 309928188204689), and then object 262 is deployed unlit at the survivor's position. If the list is full the kit is returned.
+- Matches 24 and Lighter 125: when the survivor overlaps an unlit 262, one item is consumed, the campfire burns for 180 s, and the existing original cues play (`matchStrike` / `lighter`). The source branch plays `match_burn`; the 3DS audio set has no `match_burn` wave yet, so that is a recorded gap.
+- Burn timer: after 180 s the fire goes out and loses one use. After the third burn object 262 is removed (subevent 23219075287337). A lit campfire now also counts as fire for cigarettes (player var45).
+- The campfire draws with `draw_source_animation(262, "on" or "off", ...)`; a solid marker is the fallback if the sprite fails.
+- Tests: `tests/source_campfire_tests.cpp` covers deploy, overlap, light, 15 fps frame, 180 s burn, use loss and removal. `tests/item_use_tests.cpp` covers the 3 s deploy runtime. Both pass locally.
+- Still open in Step 4B: objects 261 (night glow) and 670 (Color_effect light) are the dynamic lighting system of Step 7 and are not created yet. The source plays the `fireplace_loop` loop on 262 and stops it when the fire goes out; the 3DS audio set has no such wave yet. Campfire state is not in the save file yet.
+
 ### December 13 — IV Kit 109 implemented, mask and tint decoded
 
 - **IV Kit 109 is now implemented** from its full source tree (branch 388133992845847). It needs no infection (PlayerBase var35), no bleeding (var22) and health (var15) at or below 50. A failed check only writes a log line, so nothing is used. On success it consumes the kit, runs the six-second using_item action, heals 50 and then adds item 19 (IV Blood Bag), in that source order.

@@ -83,6 +83,15 @@ public:
         pending_={kIVKitItemId,kIVKitSeconds};
         return true;
     }
+    // Root item 23 subevent 309928188204689: lock the player, Wait 3, then
+    // create object 262 (campfire) on the ground with three uses.
+    static constexpr std::uint16_t kCampfireKitItemId=23;
+    static constexpr float kCampfireDeploySeconds=3.0f;
+    bool begin_campfire_deploy() noexcept {
+        if(busy())return false;
+        pending_={kCampfireKitItemId,kCampfireDeploySeconds};
+        return true;
+    }
     // Item143 charcoal: original 484317761333424 sets charge to 100,
     // 464658495689433 adds 50. Preserve the chosen branch across the Wait.
     static constexpr std::uint16_t kCharcoalSetFull=143;
@@ -232,6 +241,7 @@ public:
         }
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kIVKitItemId ||
+            pending_.pending_medical_item_id == kCampfireKitItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||
@@ -277,6 +287,8 @@ public:
             std::uint32_t reading_experience = 0;
             const float max_seconds =
                 saved.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
+                saved.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
+                saved.pending_medical_item_id==kCampfireKitItemId?kCampfireDeploySeconds:
                 saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,
                                     reading_seconds, reading_experience)
