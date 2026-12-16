@@ -1,0 +1,117 @@
+#pragma once
+
+#include "minidayz/world.hpp"
+#include "minidayz/generated/source_family_members.hpp"
+
+#include <cmath>
+#include <cstdint>
+
+namespace minidayz::items {
+
+// Original Game_events for C-4 item 747.
+//
+// Primary item_activate branch 392360777349598:
+//   player var45 (in vehicle) -> 189:272 return with log 90.
+//   Otherwise placement child 730408513847531: player var21 = 1,
+//   Wpn_cooldown(2), Wait(2), player var21 = 0, create object 1337 on
+//   "items_on_ground" at the player. The branch has no 189:272 return
+//   action, so the item_activate caller consumes one C-4.
+//
+// Detonation (not a timer):
+//   Event 403403437085613 sets global avalible_interaction = 14 while
+//   PlayerBase 181 overlaps object 1337.
+//   Event 548433580906377: interact button 512 var0 == 14 and player
+//   overlaps 1337 -> create object 1338 on "items_on_ground" at 1337,
+//   play "c4_boom" at -5 dB on 1338, destroy 1337.
+//
+// Object 1338 creation event 803724165956294:
+//   set var0 = -1.
+//   If 1338 overlaps family 1048 or 1051: call c4_boom.
+//   If 1338 overlaps family 1057: call c4_boom.
+//   Event 858279677552508: create visual objects 263, 268, 271, 269,
+//   821 at 1338; play "f1_explode" at +10 dB; call noice(x, y, 500);
+//   call c4_boom; Wait 0.05; call c4_boom; Wait 0.05; call c4_boom;
+//   destroy 1338.
+//
+// c4_boom function 891620771582973 -> 642117158215346:
+//   while 1338 var0 == -1, create 15 objects 273 ("mosin_bullet") on the
+//   player layer at 1338, set each var1 = player UID, random angle 0..360.
+struct SourceC4 {
+    static constexpr std::uint16_t kItemId = 747;
+    static constexpr std::uint16_t kGroundObject = 1337;
+    static constexpr std::uint16_t kExplosionObject = 1338;
+    static constexpr std::uint16_t kFragmentObject = 273;
+    static constexpr std::uint16_t kPlayerObject = 181;
+    static constexpr std::uint16_t kInteractButtonObject = 512;
+    static constexpr std::uint16_t kInteractionId = 14;
+
+    // Branch 730408513847531: player var21 lock and Wait(2).
+    static constexpr float kPlaceSeconds = 2.0f;
+
+    // Object 1337 frame c4-sheet1 is 12 x 19 with hotspot 0.5 / 0.5.
+    static constexpr float kFrameWidth = 12.0f;
+    static constexpr float kFrameHeight = 19.0f;
+    // PlayerBase 181 collision frame is 30 x 30, hotspot 0.5 / 0.5.
+    static constexpr float kPlayerHalfWidth = 15.0f;
+    static constexpr float kPlayerHalfHeight = 15.0f;
+
+    // c4_boom: 15 fragments per call, baseline three calls in 858279.
+    static constexpr int kFragmentsPerBurst = 15;
+    static constexpr int kBaselineBursts = 3;
+    static constexpr float kBurstIntervalSeconds = 0.05f;
+
+    // Event 858279 plays f1_explode at +10 dB; 548433 plays c4_boom at -5 dB.
+    static constexpr float kC4BoomGain = 0.56234133f;   // -5 dB
+    static constexpr float kF1ExplodeGain = 3.16227766f; // +10 dB
+
+    // [1338,178] family overlap checks in 803724165956294.
+    static constexpr std::uint16_t kBuildingFamilyA = 1048;
+    static constexpr std::uint16_t kBuildingFamilyB = 1051;
+    static constexpr std::uint16_t kBuildingFamilyC = 1057;
+
+    // PlayerBase 181 and object 1337 both use full-frame rectangle masks.
+    static bool overlaps_player(float x, float y, float player_x,
+                                float player_y) noexcept {
+        if (!std::isfinite(x) || !std::isfinite(y) ||
+            !std::isfinite(player_x) || !std::isfinite(player_y))
+            return false;
+        return std::fabs(x - player_x) <=
+                   kFrameWidth * 0.5f + kPlayerHalfWidth &&
+               std::fabs(y - player_y) <=
+                   kFrameHeight * 0.5f + kPlayerHalfHeight;
+    }
+
+    // Object 1338 full-frame rectangle (12 x 19) against another source
+    // placement's full-frame rectangle, including its rotation and mirror.
+    static bool overlaps_placement(float x, float y,
+                                   const WorldPlacement& p) noexcept {
+        if (!std::isfinite(x) || !std::isfinite(y) ||
+            !std::isfinite(p.x) || !std::isfinite(p.y) ||
+            !std::isfinite(p.angle) || !std::isfinite(p.width) ||
+            !std::isfinite(p.height) || !(p.width > 0.0f) ||
+            !(p.height > 0.0f))
+            return false;
+        const float a = p.angle * 0.01745329251994329577f;
+        const float sn = std::sin(a), cs = std::cos(a);
+        const float dx = x - p.x, dy = y - p.y;
+        float local_x = dx * cs + dy * sn;
+        const float local_y = -dx * sn + dy * cs;
+        const bool mirrored = p.scale_x < 0.0f;
+        if (mirrored) local_x = -local_x;
+        const float sign = mirrored ? -1.0f : 1.0f;
+        const float center_x = (0.5f - p.origin_x) * p.width * sign;
+        const float center_y = (0.5f - p.origin_y) * p.height;
+        const float half_x = 0.5f * kFrameWidth * std::fabs(cs) +
+                             0.5f * kFrameHeight * std::fabs(sn);
+        const float half_y = 0.5f * kFrameWidth * std::fabs(sn) +
+                             0.5f * kFrameHeight * std::fabs(cs);
+        return std::fabs(local_x - center_x) <= 0.5f * p.width + half_x &&
+               std::fabs(local_y - center_y) <= 0.5f * p.height + half_y;
+    }
+
+    static int extra_bursts(bool overlaps_a, bool overlaps_c) noexcept {
+        return (overlaps_a ? 1 : 0) + (overlaps_c ? 1 : 0);
+    }
+};
+
+} // namespace minidayz::items

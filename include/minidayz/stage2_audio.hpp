@@ -12,7 +12,8 @@ enum class OriginalWorldSound : std::uint8_t {
     chop1, chop2, chop3, chop4, treefall02, treefall03,
     doorOpen, doorClose, doorMetalOpen, doorMetalClose,
     carTrunkOpen, drinkSoda0, eatingSoft0, eatingCrunchy0, waterSip, canteenFill, bandage, whiskeyUse, vitaminsUse, nuko, tearFabric, matchStrike, lighter, smoking1, smoking2, plaster, refuel, carEngineStart, carEngineStop,
-    radioNoise, flaregunShot, flareThrow, shengdan, pickRifle, pickPistol
+    radioNoise, flaregunShot, flareThrow, shengdan, pickRifle, pickPistol,
+    adrenalineUse, matchBurn, c4Boom, f1Explode, actionRepair
 };
 
 // The original Construct drop actions choose drop1/drop2; successful
@@ -57,6 +58,10 @@ public:
     void stop_environment_ambience() noexcept;
     void start_rain_loop(bool blizzard=false) noexcept;
     void stop_rain_loop() noexcept;
+    // Original campfire item branches play fireplace_loop at -5 dB on
+    // object 262 and stop it when Timer Burn expires. Keep one dedicated
+    // looping voice; active=false stops and frees it.
+    void set_campfire_loop(bool active) noexcept;
     // Original House_transparenting mutes outdoor rain and unmutes
     // rain_roof when PlayerBase enters wall-zone 346.
     void set_rain_sheltered(bool sheltered) noexcept;
@@ -73,7 +78,7 @@ private:
         std::uint32_t sample_rate{};
         std::uint16_t channels{};
     };
-    static constexpr std::size_t kClipCount = 16;
+    static constexpr std::size_t kClipCount = 18;
     bool load_wav(const char* path, Clip& destination) noexcept;
     void play(std::size_t clip) noexcept;
     void stop_voice(std::size_t clip) noexcept;
@@ -101,6 +106,7 @@ private:
     int weather_sample_variant_{-1};
     void set_weather_sample_variant(int variant) noexcept;
     int loaded_world_cue_{-1};
+    int loaded_c4_cue_{-1};
     // A door pass plays open then close. Both cues use the shared world
     // voice, so the other door cue is kept resident here instead of being
     // reread from ROMFS in the frame that changes it.
@@ -110,6 +116,8 @@ private:
     int loaded_reload_cue_{-1};
     int reload_voice_{-1};
     float reload_gain_{1.0f};
+    bool campfire_loop_playing_{};
+    bool campfire_loop_attempted_{};
 };
 
 } // namespace minidayz

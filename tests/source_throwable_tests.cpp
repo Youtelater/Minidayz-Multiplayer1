@@ -62,9 +62,9 @@ void test_specs() {
     check_spec(729, SourceThrowable::Kind::vog25, 267, 919,
                SourceThrowable::kSourceVog25Mode,
                SourceThrowable::kSourceFuseSeconds, 0.0f, "VOG-25 729");
-    check_spec(747, SourceThrowable::Kind::c4, 1337, 1338,
+    check_spec(747, SourceThrowable::Kind::c4, 267, 919,
                SourceThrowable::kSourceC4Mode,
-               SourceThrowable::kSourceFuseSeconds, 0.0f, "C-4 747");
+               SourceThrowable::kSourceFuseSeconds, 0.0f, "C-4 747 secondary");
 
     check(SourceThrowable::throwable_item(21), "21 throwable");
     check(!SourceThrowable::throwable_item(45), "45 not throwable");
@@ -192,22 +192,23 @@ void test_flare_and_smoke() {
     near(smoke_impact.radius, 250.0f, 0.001f, "smoke radius 250");
 }
 
-void test_c4_plant() {
+void test_c4_secondary_throw() {
     SourceThrowable c4;
-    check(!c4.plant(10.0f, 20.0f), "cannot plant without arming");
-    check(c4.arm(747), "arm C-4");
-    check(c4.plant(400.0f, 500.0f), "plant C-4");
-    check(c4.planted(), "C-4 planted");
-    near(c4.fuse_remaining(), 2.0f, 0.001f, "C-4 fuse 2 s");
+    check(c4.arm(747), "arm C-4 secondary");
+    check(c4.throw_at(400.0f, 500.0f, 410.0f, 500.0f), "throw C-4 secondary");
+    // Secondary throw uses body 267 Timer "zapal" 2 s; primary placement
+    // is in source_c4.hpp and has no fuse.
+    near(c4.fuse_remaining(), 2.0f, 0.001f, "C-4 secondary fuse 2 s");
     SourceThrowable::Impact impact{};
     c4.update(1.0f, false);
-    check(!c4.take_impact(impact), "C-4 not yet");
+    check(!c4.take_impact(impact), "C-4 secondary not yet");
     c4.update(1.0f, false);
-    check(c4.take_impact(impact), "C-4 detonates");
+    check(c4.take_impact(impact), "C-4 secondary detonates");
     check(impact.type == SourceThrowable::Impact::Type::explosion,
-          "C-4 explosion");
-    near(impact.x, 400.0f, 0.001f, "C-4 x");
-    near(impact.y, 500.0f, 0.001f, "C-4 y");
+          "C-4 secondary explosion");
+    const auto* spec = SourceThrowable::spec_for_item(747);
+    check(spec && std::string(spec->effect_sound) == "c4_boom",
+          "C-4 secondary c4_boom cue");
 }
 
 void test_fire_field() {
@@ -249,7 +250,7 @@ int main() {
     test_grenade_fuse_explosion();
     test_molotov_fire();
     test_flare_and_smoke();
-    test_c4_plant();
+    test_c4_secondary_throw();
     test_fire_field();
     test_flare_light();
     if (failures != 0) {

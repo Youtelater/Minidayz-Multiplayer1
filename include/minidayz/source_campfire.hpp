@@ -33,10 +33,16 @@ struct SourceCampfire {
     static constexpr float kAnimationFps = 15.0f;
     static constexpr int kAnimationFrames = 4;
     static constexpr float kInteractionReach = 16.0f;
+    // Items 24 (matches) and 125 (lighter): player var21 lock, Wait(3),
+    // then set object 262 var0=1, start Timer Burn 180 and play
+    // fireplace_loop at -5 dB.
+    static constexpr float kLightSeconds = 3.0f;
+    static constexpr float kLoopGain = 0.56234133f; // -5 dB
 };
 
 class CampfireSystem {
 public:
+    static constexpr int kMaxCampfires = 8;
     struct Campfire {
         float x{};
         float y{};
@@ -44,8 +50,10 @@ public:
         bool lit{};
         float burn_remaining{};
     };
-
-    static constexpr int kMaxCampfires = 8;
+    struct Snapshot {
+        Campfire fires[kMaxCampfires]{};
+        int count{};
+    };
 
     // Root item 23 Wait 3 then object 262 var1=3, var0=0.
     bool deploy(float x, float y) noexcept {
@@ -118,6 +126,51 @@ public:
     }
 
     int count() const noexcept { return count_; }
+
+    bool any_lit() const noexcept {
+        for (int i = 0; i < count_; ++i)
+            if (fires_[static_cast<std::size_t>(i)].lit) return true;
+        return false;
+    }
+
+    Snapshot snapshot() const noexcept {
+        Snapshot out{};
+        out.count = count_;
+        for (int i = 0; i < count_; ++i)
+            out.fires[static_cast<std::size_t>(i)] =
+                fires_[static_cast<std::size_t>(i)];
+        return out;
+    }
+
+    static bool valid_snapshot(const Snapshot& s) noexcept {
+        if (s.count < 0 || s.count > kMaxCampfires) return false;
+        for (int i = 0; i < s.count; ++i) {
+            const auto& fire = s.fires[static_cast<std::size_t>(i)];
+            if (!std::isfinite(fire.x) || !std::isfinite(fire.y) ||
+                fire.x < 0.0f || fire.y < 0.0f ||
+                fire.x > 36850.0f || fire.y > 20000.0f)
+                return false;
+            if (fire.uses < 1 || fire.uses > SourceCampfire::kInitialUses)
+                return false;
+            if (!std::isfinite(fire.burn_remaining) ||
+                fire.burn_remaining < 0.0f ||
+                fire.burn_remaining > SourceCampfire::kBurnSeconds)
+                return false;
+            if (fire.lit && fire.burn_remaining <= 0.0f) return false;
+            if (!fire.lit && fire.burn_remaining != 0.0f) return false;
+        }
+        return true;
+    }
+
+    bool restore(const Snapshot& s) noexcept {
+        if (!valid_snapshot(s)) return false;
+        fires_ = {};
+        count_ = s.count;
+        for (int i = 0; i < s.count; ++i)
+            fires_[static_cast<std::size_t>(i)] =
+                s.fires[static_cast<std::size_t>(i)];
+        return true;
+    }
 
     const Campfire* at(int index) const noexcept {
         if (index < 0 || index >= count_) return nullptr;

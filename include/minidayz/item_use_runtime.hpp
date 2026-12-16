@@ -92,6 +92,29 @@ public:
         pending_={kCampfireKitItemId,kCampfireDeploySeconds};
         return true;
     }
+    // Root items 24 and 125 subevents 3911002517680915 and 275024665338449:
+    // consume one match/lighter, set player var21, Wpn_cooldown(3), Wait(3),
+    // then light the overlapped campfire and start its Burn timer.
+    static constexpr std::uint16_t kCampfireMatchItemId=24;
+    static constexpr std::uint16_t kCampfireLighterItemId=125;
+    static constexpr float kCampfireLightSeconds=3.0f;
+    static constexpr bool campfire_light_action(std::uint16_t id) noexcept {
+        return id==kCampfireMatchItemId || id==kCampfireLighterItemId;
+    }
+    bool begin_campfire_light(std::uint16_t id) noexcept {
+        if(busy() || !campfire_light_action(id))return false;
+        pending_={id,kCampfireLightSeconds};
+        return true;
+    }
+    // Root item 747 primary branch 392360777349598 -> placement child
+    // 730408513847531: player var21=1, Wpn_cooldown(2), Wait(2), create 1337.
+    static constexpr std::uint16_t kC4ItemId=747;
+    static constexpr float kC4PlaceSeconds=2.0f;
+    bool begin_c4_place() noexcept {
+        if(busy())return false;
+        pending_={kC4ItemId,kC4PlaceSeconds};
+        return true;
+    }
     // Root item 88 branch 691460972135190: consume one Protective Case,
     // set player var21, Wpn_cooldown(1), Wait(1), then Questbox_crack.
     static constexpr std::uint16_t kProtectiveCaseItemId=88;
@@ -153,12 +176,14 @@ public:
             pending_.pending_medical_item_id==kIVKitItemId ||
             pending_.pending_medical_item_id==kProtectiveCaseItemId ||
             pending_.pending_medical_item_id==kChristmasPresentsItemId ||
+            pending_.pending_medical_item_id==kC4ItemId ||
             pending_.pending_medical_item_id==kHacksawItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
             pending_.pending_medical_item_id==kAdrenaline ||
             pending_.pending_medical_item_id==kStimulant ||
+            campfire_light_action(pending_.pending_medical_item_id) ||
             charcoal_action(pending_.pending_medical_item_id) ||
             source_water_charge_per_unit(pending_.pending_medical_item_id)!=0;
     }
@@ -175,9 +200,11 @@ public:
             pending_.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
             pending_.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
             pending_.pending_medical_item_id==kChristmasPresentsItemId?kChristmasPresentsSeconds:
+            pending_.pending_medical_item_id==kC4ItemId?kC4PlaceSeconds:
             pending_.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
             pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
-            pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
+            pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:
+            campfire_light_action(pending_.pending_medical_item_id)?kCampfireLightSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
     }
     bool begin_consuming(std::uint16_t id,bool secondary) noexcept {
@@ -277,8 +304,10 @@ public:
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kIVKitItemId ||
             pending_.pending_medical_item_id == kCampfireKitItemId ||
+            campfire_light_action(pending_.pending_medical_item_id) ||
             pending_.pending_medical_item_id == kProtectiveCaseItemId ||
             pending_.pending_medical_item_id == kChristmasPresentsItemId ||
+            pending_.pending_medical_item_id == kC4ItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||
@@ -326,8 +355,10 @@ public:
                 saved.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
                 saved.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
                 saved.pending_medical_item_id==kCampfireKitItemId?kCampfireDeploySeconds:
+                campfire_light_action(saved.pending_medical_item_id)?kCampfireLightSeconds:
                 saved.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
                 saved.pending_medical_item_id==kChristmasPresentsItemId?kChristmasPresentsSeconds:
+                saved.pending_medical_item_id==kC4ItemId?kC4PlaceSeconds:
                 saved.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
                 saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,

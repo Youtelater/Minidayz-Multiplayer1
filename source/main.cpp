@@ -53,6 +53,7 @@
 #include "minidayz/source_stimulant.hpp"
 #include "minidayz/source_terminal_visuals.hpp"
 #include "minidayz/source_throwable.hpp"
+#include "minidayz/source_c4.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
 #include "minidayz/stage1_data_access.hpp"
@@ -190,6 +191,8 @@ public:
             step4b_=restored->step4b;
             source_map_reveal_=step4b_.map_reveal;
         }
+        if (restored && !source_campfires_.restore(restored->campfires))
+            source_campfires_.clear();
         if (restored && !tents_.restore(restored->tents))
             tents_.clear();
         if (restored && !stashes_.restore(restored->stashes))
@@ -309,6 +312,7 @@ public:
             step4b_=restored->step4b;
             source_map_reveal_=step4b_.map_reveal;
         }
+        if(!source_campfires_.restore(restored->campfires))return false;
         saved_terminal_=restored->terminal;
         saved_terminal_pending_=true;
         pending_craft_recipe_=restored->pending_craft.recipe_index;
@@ -447,15 +451,20 @@ public:
             inventory_=next_inventory;
             return true;
         }
+        if(item_id!=24 && item_id!=125) return false;
         const int index=source_campfires_.find_unlit_overlapping(survivor.x,survivor.y);
         if(index<0) return false;
+        auto next_use=item_use_runtime_;
         auto next_inventory=inventory_;
-        if(!next_inventory.remove(slot,1)) return false;
-        if(!source_campfires_.light(index)) return false;
+        if(!next_inventory.remove(slot,1) ||
+           !next_use.begin_campfire_light(item_id)) return false;
+        // Source event 3911002517680915 / 275024665338449: consume one,
+        // play match_burn at 0 dB, lock var21 and Wait(3), then set 262
+        // var0=1 and start Timer Burn 180.
         inventory_=next_inventory;
-        stage2_audio_.play_original_world_sound(item_id==24 ?
-            minidayz::OriginalWorldSound::matchStrike :
-            minidayz::OriginalWorldSound::lighter);
+        item_use_runtime_=next_use;
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::matchBurn);
         return true;
     }
 
@@ -1991,6 +2000,8 @@ public:
 
     void step4b_reset_world_for_travel() noexcept {
         using namespace minidayz::items;
+        source_campfires_.clear();
+        for(auto& explosion:source_c4_explosions_)explosion={};
         Step4bRuntimeSnapshot fresh{};
         fresh.map_reveal=step4b_.map_reveal;
         fresh.sling=step4b_.sling;
@@ -2088,6 +2099,10 @@ public:
             return use_source_weapon_case(slot,secondary);
         if(!secondary && item_id==minidayz::items::kSourcePistolHolsterItemId)
             return use_source_pistol_holster(slot);
+        // Root item 747 primary branch 392360777349598: C-4 is placed after
+        // Wait 2, not thrown. Detonation is the A interaction on object 1337.
+        if(!secondary && item_id==minidayz::items::SourceC4::kItemId)
+            return use_source_c4(slot);
         // Original campfire items: Campfire Kit 23, matches 24 and lighter 125.
         if(!secondary && (item_id==23 || item_id==24 || item_id==125) &&
            use_source_campfire(slot,item_id))return true;
@@ -2228,9 +2243,86 @@ public:
         // The source starts the timer and subtracts 10 resistance before
         // its one-second Wait. Item 45 is in kSourceResistanceItems with
         // event 152074196643812, so complete_item applies that exact delta.
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::adrenalineUse);
         source_adrenaline_.start();
         source_survival_.complete_item(minidayz::items::ItemUseRuntime::kAdrenaline,false);
         return true;
+    }
+
+    // Root item 747 primary branch 392360777349598 -> 730408513847531.
+    // Consumes one C-4, locks player var21 and Wait(2), then creates object
+    // 1337 on the ground at the survivor's position (completion below).
+    bool use_source_c4(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=SourceC4::kItemId ||
+           item->count<1 || !player_.state().alive)return false;
+        if(item_use_runtime_.busy())return false;
+        bool free_slot=false;
+        for(const auto& ground:step4b_.ground_items)
+            if(!ground.active){free_slot=true;break;}
+        if(!free_slot)return false;
+        auto next_use=item_use_runtime_;
+        auto next_inventory=inventory_;
+        if(!next_use.begin_c4_place() || !next_inventory.remove(slot,1))
+            return false;
+        item_use_runtime_=next_use;
+        inventory_=next_inventory;
+        return true;
+    }
+
+    // Event 403403437085613 sets avalible_interaction=14 while PlayerBase
+    // 181 overlaps object 1337. Native A adapts the original interact button
+    // (event 548433580906377 condition 512 var0 == 14).
+    bool try_detonate_source_c4() noexcept {
+        using namespace minidayz::items;
+        const auto& p=player_.state();
+        for(auto& ground:step4b_.ground_items){
+            if(!ground.active || ground.object!=SourceC4::kGroundObject)continue;
+            if(!SourceC4::overlaps_player(ground.x,ground.y,p.x,p.y))continue;
+            const float x=ground.x,y=ground.y;
+            bool family_a=false,family_c=false;
+            for(std::size_t i=0;i<world_.placement_count();++i){
+                const auto* placement=world_.placement(i);
+                if(!placement || !world_.source_placement_active(*placement))continue;
+                if(!SourceC4::overlaps_placement(x,y,*placement))continue;
+                if(minidayz::stage1::source_family_contains(
+                       SourceC4::kBuildingFamilyA,placement->object) ||
+                   minidayz::stage1::source_family_contains(
+                       SourceC4::kBuildingFamilyB,placement->object))
+                    family_a=true;
+                if(minidayz::stage1::source_family_contains(
+                       SourceC4::kBuildingFamilyC,placement->object))
+                    family_c=true;
+            }
+            const int extra=SourceC4::extra_bursts(family_a,family_c);
+            ground.active=false;
+            // 548433: c4_boom at -5 dB, then 1338 creation plays
+            // f1_explode at +10 dB. c4_boom's 15-fragment burst runs once
+            // per family overlap and three baseline calls 0/0.05/0.10 s.
+            stage2_audio_.play_original_world_sound(
+                minidayz::OriginalWorldSound::c4Boom);
+            stage2_audio_.play_original_world_sound(
+                minidayz::OriginalWorldSound::f1Explode);
+            for(int i=0;i<1+extra;++i)
+                spawn_source_pellets(x,y,SourceC4::kFragmentsPerBurst);
+            start_source_c4_waves(x,y,SourceC4::kBaselineBursts-1);
+            return true;
+        }
+        return false;
+    }
+
+    void start_source_c4_waves(float x,float y,int waves) noexcept {
+        for(auto& explosion:source_c4_explosions_){
+            if(explosion.active)continue;
+            explosion={x,y,minidayz::items::SourceC4::kBurstIntervalSeconds,
+                       waves,true};
+            return;
+        }
+        // Bounded native queue: reuse the first slot if all are busy.
+        source_c4_explosions_[0]={x,y,
+            minidayz::items::SourceC4::kBurstIntervalSeconds,waves,true};
     }
 
     // Root Throwing group: arm player variable27, then throw on the bottom
@@ -2289,15 +2381,27 @@ public:
     static constexpr float kSourceShrapnelDamage=45.0f;
     static constexpr float kSourceShrapnelRadius=10.0f;
     static constexpr int kSourceShrapnelDamageSpread=4;
-    void spawn_source_shrapnel(float x,float y) noexcept {
-        for(auto& pellet:source_shrapnel_){
+    void spawn_source_pellets(float x,float y,int count) noexcept {
+        for(int n=0;n<count;++n){
+            std::size_t target=source_shrapnel_.size();
+            for(std::size_t k=0;k<source_shrapnel_.size();++k){
+                const std::size_t i=(next_source_pellet_+k)%source_shrapnel_.size();
+                if(!source_shrapnel_[i].active){target=i;break;}
+            }
+            if(target==source_shrapnel_.size())
+                target=next_source_pellet_%source_shrapnel_.size();
+            next_source_pellet_=(target+1)%source_shrapnel_.size();
             const float unit=static_cast<float>(
                 world_.source_random()()>>8)/16777216.0f;
             const float angle=6.2831853f*unit;
+            auto& pellet=source_shrapnel_[target];
             pellet={x,y,std::cos(angle)*kSourceShrapnelSpeed,
                     std::sin(angle)*kSourceShrapnelSpeed,
                     kSourceShrapnelSeconds,true};
         }
+    }
+    void spawn_source_shrapnel(float x,float y) noexcept {
+        spawn_source_pellets(x,y,24);
     }
     void advance_source_throwable(float dt) noexcept {
         const float step=std::isfinite(dt)&&dt>0.0f?dt:0.0f;
@@ -2339,6 +2443,19 @@ public:
                 }
             }
             if(pellet.life<=0.0f)pellet.active=false;
+        }
+        // Object 1338 event 858279: c4_boom bursts at 0, 0.05 and 0.10 s.
+        for(auto& explosion:source_c4_explosions_){
+            if(!explosion.active)continue;
+            explosion.timer-=step;
+            while(explosion.timer<=0.0f && explosion.remaining_waves>0){
+                spawn_source_pellets(explosion.x,explosion.y,
+                    minidayz::items::SourceC4::kFragmentsPerBurst);
+                --explosion.remaining_waves;
+                explosion.timer+=
+                    minidayz::items::SourceC4::kBurstIntervalSeconds;
+            }
+            if(explosion.remaining_waves<=0)explosion.active=false;
         }
         if(!source_throwable_.active())return;
         const bool hit=source_throwable_.flying() &&
@@ -2383,6 +2500,8 @@ public:
             (void)inventory_.restore(before);
             return false;
         }
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::adrenalineUse);
         source_stimulant_.start();
         player_.heal(minidayz::stage1::SourceStimulant::kSourceHealthGain,
                      preview_rules_.max_health);
@@ -2404,11 +2523,32 @@ public:
                 scene->preview_rules_.max_health);
             return true;
         }
+        if(minidayz::items::ItemUseRuntime::campfire_light_action(id)){
+            // Matches 24 / lighter 125 after Wait 3: set overlapped 262
+            // var0=1 and start Timer Burn 180.
+            const auto& survivor=scene->player_.state();
+            const int index=scene->source_campfires_.find_unlit_overlapping(
+                survivor.x,survivor.y);
+            if(index>=0)(void)scene->source_campfires_.light(index);
+            return true;
+        }
         if(id==minidayz::items::ItemUseRuntime::kCampfireKitItemId){
             // After Wait 3, create object 262 at the survivor's position.
             const auto& survivor=scene->player_.state();
             if(!scene->source_campfires_.deploy(survivor.x,survivor.y)){
                 // No campfire can be placed: return the kit, never lose it.
+                (void)scene->inventory_.add(id,1,0,100);
+            }
+            return true;
+        }
+        if(id==minidayz::items::SourceC4::kItemId){
+            // Placement child 730408513847531 after Wait 2: create object
+            // 1337 on items_on_ground at the survivor's position.
+            const auto& survivor=scene->player_.state();
+            if(!minidayz::items::add_step4b_ground_item(scene->step4b_,
+                   survivor.x,survivor.y,
+                   minidayz::items::SourceC4::kGroundObject)){
+                // No ground slot: return the C-4, never lose it.
                 (void)scene->inventory_.add(id,1,0,100);
             }
             return true;
@@ -2547,9 +2687,11 @@ public:
             step4b_snapshot.initialized=true;
             if(step4b_snapshot.next_runtime_uid==0)step4b_snapshot.next_runtime_uid=1;
         }
+        minidayz::items::CampfireSystem::Snapshot campfires_snapshot{};
+        if(&world==&world_)campfires_snapshot=source_campfires_.snapshot();
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot,&campfires_snapshot))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -4003,6 +4145,7 @@ public:
         item_use_runtime_.update(dt, player_,
             &WorldPreviewScene::award_source_experience, &perks_,
             &WorldPreviewScene::complete_source_consumption,this);
+        stage2_audio_.set_campfire_loop(source_campfires_.any_lit());
         if(pending_medical==46 && !item_use_runtime_.busy() && player_.state().alive)
             source_survival_.complete_item(46,false);
         source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
@@ -7663,6 +7806,7 @@ private:
     void request_source_furniture() noexcept {
         using namespace minidayz::world_source;
         if(step4b_lock_seconds_>0.0f || item_use_runtime_.busy())return;
+        if(try_detonate_source_c4())return;
         const auto chosen=nearest_overlapping_furniture();
         if(chosen==world_.placement_count()){
             const auto& p=player_.state();
@@ -8429,6 +8573,8 @@ private:
         rain_timer_.reset();
         loot_timer_.reset();
         item_use_runtime_.clear();
+        source_campfires_.clear();
+        for(auto& explosion:source_c4_explosions_)explosion={};
         step4b_=minidayz::items::Step4bRuntimeSnapshot{};
         source_map_reveal_={};
         step4b_lock_seconds_=0.0f;
@@ -8906,8 +9052,16 @@ private:
         float x{},y{},vx{},vy{},life{};
         bool active{};
     };
-    static constexpr std::size_t kSourceShrapnelCount=24;
+    static constexpr std::size_t kSourceShrapnelCount=104;
     std::array<SourceShrapnel,kSourceShrapnelCount> source_shrapnel_{};
+    std::size_t next_source_pellet_{};
+    struct SourceC4Explosion {
+        float x{},y{};
+        float timer{};
+        int remaining_waves{};
+        bool active{};
+    };
+    std::array<SourceC4Explosion,4> source_c4_explosions_{};
     std::size_t throw_slot_{};
     bool throw_drag_active_{};
     float throw_drag_start_x_{},throw_drag_start_y_{};

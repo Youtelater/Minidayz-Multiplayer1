@@ -17,6 +17,7 @@
 #include "minidayz/source_survival_state.hpp"
 #include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/step4b_runtime.hpp"
+#include "minidayz/source_campfire.hpp"
 #include "minidayz/perks.hpp"
 #include <cstdint>
 
@@ -89,6 +90,8 @@ struct BasicSavedGame {
     float source_stimulant_seconds{};
     // Step 4B dynamic source object sidecars. Optional trailer.
     minidayz::items::Step4bRuntimeSnapshot step4b{};
+    // Original objects 262 campfires. Optional trailer after step4b.
+    minidayz::items::CampfireSystem::Snapshot campfires{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -119,6 +122,7 @@ struct BasicSavedGame {
         source_adrenaline_seconds=b.source_adrenaline_seconds;
         source_stimulant_seconds=b.source_stimulant_seconds;
         step4b=b.step4b;
+        campfires=b.campfires;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -167,7 +171,8 @@ bool write_saved_game(std::uint32_t seed,
                       const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
                       const stage1::SourceAdrenaline* source_adrenaline = nullptr,
                       const stage1::SourceStimulant* source_stimulant = nullptr,
-                      const items::Step4bRuntimeSnapshot* step4b = nullptr) noexcept;
+                      const items::Step4bRuntimeSnapshot* step4b = nullptr,
+                      const items::CampfireSystem::Snapshot* campfires = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -204,5 +209,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                const items::SourceRadiationTerminal::Snapshot* terminal = nullptr,
                                                      const stage1::SourceAdrenaline* source_adrenaline = nullptr,
                                const stage1::SourceStimulant* source_stimulant = nullptr,
-                               const items::Step4bRuntimeSnapshot* step4b = nullptr) noexcept;
+                               const items::Step4bRuntimeSnapshot* step4b = nullptr,
+                               const items::CampfireSystem::Snapshot* campfires = nullptr) noexcept;
 } // namespace minidayz::persistence

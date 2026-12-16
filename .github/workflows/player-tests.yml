@@ -766,6 +766,12 @@ jobs:
             tests/source_throwable_tests.cpp -o source_throwable_tests
           ./source_throwable_tests
 
+      - name: Verify original C-4 placement and detonation values
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_c4_tests.cpp -o source_c4_tests
+          ./source_c4_tests
+
       - name: Verify original fragment damage value
         run: python3 tests/test_original_explosion_damage_source.py
 

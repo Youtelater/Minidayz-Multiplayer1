@@ -199,6 +199,7 @@ void Stage2Audio::set_muted(bool value) noexcept {
         ambient_variant_=-1;
         menu_ambience_=false;
         weather_sample_variant_=-1;
+        campfire_loop_playing_=false;
     }
 }
 
@@ -241,28 +242,40 @@ void Stage2Audio::play(std::size_t which) noexcept {
         csnd_status_frame_counter_=0;
     }
     stop_voice(which);
+    const bool looping=(which==6 || which==12 || which==16);
+    // Source world voice gains: -5 dB for car open, refuel, C4 boom and
+    // repair; -10 dB for drinks, adrenaline_use and menu ambience; +10 dB
+    // for f1_explode. Fireplace loop is fixed at -5 dB on voice 16.
+    const int cue=loaded_world_cue_;
+    const bool source_car_open=which==13u &&
+        cue==static_cast<int>(OriginalWorldSound::carTrunkOpen);
+    const bool source_item_drink=which==13u &&
+        (cue==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
+         cue==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
+         cue==static_cast<int>(OriginalWorldSound::eatingCrunchy0) ||
+         cue==static_cast<int>(OriginalWorldSound::whiskeyUse) ||
+         cue==static_cast<int>(OriginalWorldSound::vitaminsUse) ||
+         cue==static_cast<int>(OriginalWorldSound::adrenalineUse));
+    const bool water_sip=which==13u &&
+        (cue==static_cast<int>(OriginalWorldSound::waterSip) ||
+         cue==static_cast<int>(OriginalWorldSound::bandage));
+    const bool minus_five=which==13u &&
+        (source_car_open ||
+         cue==static_cast<int>(OriginalWorldSound::c4Boom) ||
+         cue==static_cast<int>(OriginalWorldSound::actionRepair));
+    const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
+                     (which==16u || which==17u)?0.56234133f:
+                     (which==12 && menu_ambience_)?0.31622777f:
+                     which==13u &&
+                       cue==static_cast<int>(OriginalWorldSound::f1Explode) ?
+                         3.16227766f:
+                     (minus_five || (which>=7 && which<=10))?0.56234133f:
+                     source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
     if (csnd_ready_) {
         const int channel=csnd_channels_[which];
         if (channel<0) return;
         const u32 flags=SOUND_FORMAT_16BIT|SOUND_LINEAR_INTERP|
-            ((which==6 || which==12)?SOUND_REPEAT:SOUND_ONE_SHOT);
-        // Root car-open UID7711324247664447 plays WAV "open" at -5dB.
-        // Apply linear amplitude 10^(-5/20), unlike normal door cues.
-        const bool source_car_open=which==13u &&
-            loaded_world_cue_==static_cast<int>(OriginalWorldSound::carTrunkOpen);
-        const bool source_item_drink=which==13u &&
-            (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::whiskeyUse) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::vitaminsUse));
-        const bool water_sip=which==13u &&
-            (loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::bandage));
-        const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
-                         (which==12 && menu_ambience_)?0.31622777f:
-                         (source_car_open || (which>=7 && which<=10))?0.56234133f:
-                         source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
+            (looping?SOUND_REPEAT:SOUND_ONE_SHOT);
         const Result result=csndPlaySound(channel,flags,clip.sample_rate,
             gain,0.0f,clip.pcm,clip.pcm,static_cast<u32>(clip.bytes));
         if(which==12) {
@@ -276,20 +289,6 @@ void Stage2Audio::play(std::size_t which) noexcept {
     ndspChnSetFormat(channel, clip.channels==1
         ? NDSP_FORMAT_MONO_PCM16 : NDSP_FORMAT_STEREO_PCM16);
     float mix[12]{};
-    const bool source_car_open=which==13u &&
-        loaded_world_cue_==static_cast<int>(OriginalWorldSound::carTrunkOpen);
-    const bool source_item_drink=which==13u &&
-        (loaded_world_cue_==static_cast<int>(OriginalWorldSound::drinkSoda0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingSoft0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::eatingCrunchy0) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::whiskeyUse) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::vitaminsUse));
-    const bool water_sip=which==13u &&
-        (loaded_world_cue_==static_cast<int>(OriginalWorldSound::waterSip) ||
-             loaded_world_cue_==static_cast<int>(OriginalWorldSound::bandage));
-    const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
-                     (source_car_open || (which>=7 && which<=10))?0.56234133f:
-                     source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
     mix[0]=gain;
     mix[1]=gain;
     ndspChnSetMix(channel,mix);
@@ -297,7 +296,7 @@ void Stage2Audio::play(std::size_t which) noexcept {
     wave={};
     wave.data_vaddr=clip.pcm;
     wave.nsamples=clip.frames;
-    wave.looping=(which==6 || which==12);
+    wave.looping=looping;
     ndspChnWaveBufAdd(channel,&wave);
     if (which==12) {
         ambient_play_attempted_=true;
@@ -348,7 +347,12 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/flare_throw.wav",
         "romfs:/wav/shengdan.wav",
         "romfs:/wav/pick_rifle.wav",
-        "romfs:/wav/pick_pistol.wav"
+        "romfs:/wav/pick_pistol.wav",
+        "romfs:/wav/adrenaline_use.wav", // items 45 and 710, -10 dB
+        "romfs:/wav/match_burn.wav",     // campfire items 24/125, 0 dB
+        "romfs:/wav/c4_boom.wav",        // C-4 detonation, -5 dB
+        "romfs:/wav/f1_explode.wav",     // C-4 explosion, +10 dB
+        "romfs:/wav/action_repair_0.wav" // blowtorch repair, -5 dB
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;
@@ -358,14 +362,20 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
     // preserve the existing effects channel rather than crashing.
     const bool treefall=index==static_cast<std::size_t>(OriginalWorldSound::treefall02) ||
                         index==static_cast<std::size_t>(OriginalWorldSound::treefall03);
-    const std::size_t voice=treefall ? 14u : 13u;
+    // C-4 detonation plays c4_boom and f1_explode together. Give c4_boom its
+    // own optional voice so loading f1_explode does not cut it off.
+    const bool c4_boom=index==static_cast<std::size_t>(OriginalWorldSound::c4Boom);
+    const std::size_t voice=c4_boom ?
+        ((csnd_ready_ && csnd_channels_[17]<0) ? 13u : 17u) :
+        (treefall ? 14u : 13u);
     if (csnd_ready_ && csnd_channels_[voice]<0) return;
     if(static_cast<int>(voice)==reload_voice_){
         reload_voice_=-1;
         loaded_reload_cue_=-1;
         loaded_world_cue_=-1;
     }
-    int& loaded_cue=treefall ? loaded_treefall_cue_ : loaded_world_cue_;
+    int& loaded_cue=voice==17u ? loaded_c4_cue_ :
+                    (treefall ? loaded_treefall_cue_ : loaded_world_cue_);
     if (loaded_cue!=static_cast<int>(index)) {
         stop_voice(voice);
         // A doorway plays the open cue, then the close cue. The shared world
@@ -597,6 +607,30 @@ void Stage2Audio::stop_rain_loop() noexcept {
     weather_sample_variant_=-1;
 }
 
+void Stage2Audio::set_campfire_loop(bool active) noexcept {
+    if (active) {
+        if (muted_ || !audio_ready() || campfire_loop_playing_) return;
+        if (csnd_ready_ && csnd_channels_[16]<0) return;
+        if (!clips_[16].pcm) {
+            if (campfire_loop_attempted_) return;
+            campfire_loop_attempted_=true;
+            if (!load_wav("romfs:/wav/fireplace_loop.wav",clips_[16]))
+                return;
+        }
+        play(16);
+        campfire_loop_playing_=clips_[16].pcm!=nullptr;
+        return;
+    }
+    if (campfire_loop_playing_ || clips_[16].pcm || campfire_loop_attempted_) {
+        if (audio_ready()) stop_voice(16);
+        if (clips_[16].pcm) linearFree(clips_[16].pcm);
+        clips_[16]={};
+        waves_[16]={};
+    }
+    campfire_loop_playing_=false;
+    campfire_loop_attempted_=false;
+}
+
 void Stage2Audio::shutdown() noexcept {
     if (ndsp_ready_) {
         for (std::size_t i=0;i<kClipCount;++i) stop_voice(i);
@@ -629,7 +663,10 @@ void Stage2Audio::shutdown() noexcept {
     csnd_status_frame_counter_=0;
     weather_sample_variant_=-1;
     loaded_world_cue_=-1;
+    loaded_c4_cue_=-1;
     loaded_treefall_cue_=-1;
     loaded_reload_cue_=-1;reload_voice_=-1;reload_gain_=1.0f;
+    campfire_loop_playing_=false;
+    campfire_loop_attempted_=false;
 }
 }

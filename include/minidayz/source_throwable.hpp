@@ -19,6 +19,14 @@ namespace minidayz::stage1 {
 //   VOG-25 729          branch 610331637953213   var27 = 5, Timer "lei5" 10
 //   C-4 747 secondary   branch 450927945875991   var27 = 6, Timer "lei6" 10
 //
+// C-4 primary use is NOT a throw and has no fuse: item_activate 747
+// branch 392360777349598 waits 2 s and places object 1337, then the player
+// detonates it with the interact button on 1337. That path lives in
+// source_c4.hpp. The secondary branch below throws body t267 with visual
+// t919 frame 2 ("c4-sheet1"); its created body starts Timer "zapal" 2 s
+// (event 3589983059947956) and expiry event 352900676842058 creates 1338,
+// plays c4_boom at -5 dB and destroys 267.
+//
 // Release (event 6777822916047746 and its children 5814827842991628,
 // 5829906809895234, 452610694306869, 475158449871966, 254615976203294,
 // 681784354428702):
@@ -161,7 +169,7 @@ public:
     // so the caller keeps it until throw_at() succeeds.
     bool arm(std::uint16_t item_id) noexcept {
         const Spec* entry = spec_for_item(item_id);
-        if (!entry || flying_ || planted_) return false;
+        if (!entry || flying_) return false;
         spec_ = entry;
         arm_seconds_ = kSourceArmSeconds;
         return true;
@@ -181,7 +189,7 @@ public:
     // player and the release point, then rotates the visual randomly.
     bool throw_at(float origin_x, float origin_y, float target_x,
                   float target_y) noexcept {
-        if (!armed() || flying_ || planted_) return false;
+        if (!armed() || flying_) return false;
         if (!finite(origin_x) || !finite(origin_y) || !finite(target_x) ||
             !finite(target_y))
             return false;
@@ -206,26 +214,10 @@ public:
         return true;
     }
 
-    // C-4 is placed, not thrown (branch 392360777349598: Wpn_cooldown 2,
-    // Wait 2, then t1337 is picked on "items_on_ground").
-    bool plant(float x, float y) noexcept {
-        if (!spec_ || flying_ || planted_) return false;
-        if (!finite(x) || !finite(y)) return false;
-        if (spec_->kind != Kind::c4) return false;
-        x_ = x;
-        y_ = y;
-        fuse_ = spec_->fuse_seconds;
-        vx_ = vy_ = gravity_ = 0.0f;
-        planted_ = true;
-        arm_seconds_ = 0.0f;
-        return true;
-    }
-
     bool flying() const noexcept { return flying_; }
     bool resting() const noexcept { return resting_; }
-    bool planted() const noexcept { return planted_; }
     bool active() const noexcept {
-        return armed() || flying_ || resting_ || planted_;
+        return armed() || flying_ || resting_;
     }
     Kind kind() const noexcept { return spec_ ? spec_->kind : Kind::none; }
     float x() const noexcept { return x_; }
@@ -310,9 +302,11 @@ private:
             {729, Kind::vog25, 267, 919, kSourceVog25Mode,
              kSourceFuseSeconds, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, nullptr,
              "f1_explode"},
-            // C-4 747: planted t1337 (frame "c4-sheet1"), Wpn_cooldown 2 and
-            // Wait 2 before the plant, "c4_boom" on detonation.
-            {747, Kind::c4, 1337, 1338, kSourceC4Mode, kSourceFuseSeconds,
+            // C-4 747 secondary throw only: body t267, visual t919 (the
+            // release event selects frame 2 "c4-sheet1"), Timer zapal 2 s,
+            // expiry creates 1338 and plays "c4_boom" at -5 dB. Primary
+            // placement (no fuse, interact detonation) is source_c4.hpp.
+            {747, Kind::c4, 267, 919, kSourceC4Mode, kSourceFuseSeconds,
              0.0f, 0.0f, 0.0f, 0.0f, nullptr, nullptr, "c4_boom"},
             // Index 0 is the null spec so spec_at(0) is safe.
             {0, Kind::none, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -351,7 +345,7 @@ private:
         Impact::Type type = Impact::Type::explosion;
         if (kind == Kind::smoke_grenade) type = Impact::Type::smoke;
         pending_ = {type, kind, x_, y_, spec_->smoke_radius, 0.0f};
-        flying_ = resting_ = planted_ = false;
+        flying_ = resting_ = false;
         spec_ = nullptr;
     }
 
@@ -359,7 +353,7 @@ private:
     float arm_seconds_{};
     float x_{}, y_{}, vx_{}, vy_{}, gravity_{};
     float fuse_{}, age_{};
-    bool flying_{}, resting_{}, planted_{};
+    bool flying_{}, resting_{};
     Impact pending_{};
 };
 
