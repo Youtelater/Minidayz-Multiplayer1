@@ -101,6 +101,16 @@ public:
         pending_={kProtectiveCaseItemId,kProtectiveCaseSeconds};
         return true;
     }
+    // Root item 749 branch 460910954182967: set player var21, Wpn_cooldown(2),
+    // Wait(2), call shengdan_box, clear var21. The source branch has no
+    // 189:272 return action, so the Christmas Presents item is reusable.
+    static constexpr std::uint16_t kChristmasPresentsItemId=749;
+    static constexpr float kChristmasPresentsSeconds=2.0f;
+    bool begin_christmas_presents() noexcept {
+        if(busy())return false;
+        pending_={kChristmasPresentsItemId,kChristmasPresentsSeconds};
+        return true;
+    }
     // Root item 82 branch 829450273651425: the Hacksaw is not consumed.
     // The source sets player var21 = 1, waits 2 seconds, then clears it.
     static constexpr std::uint16_t kHacksawItemId=82;
@@ -142,6 +152,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             pending_.pending_medical_item_id==kIVKitItemId ||
             pending_.pending_medical_item_id==kProtectiveCaseItemId ||
+            pending_.pending_medical_item_id==kChristmasPresentsItemId ||
             pending_.pending_medical_item_id==kHacksawItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
@@ -163,6 +174,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
             pending_.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
             pending_.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
+            pending_.pending_medical_item_id==kChristmasPresentsItemId?kChristmasPresentsSeconds:
             pending_.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
             pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
             pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
@@ -266,6 +278,7 @@ public:
             pending_.pending_medical_item_id == kIVKitItemId ||
             pending_.pending_medical_item_id == kCampfireKitItemId ||
             pending_.pending_medical_item_id == kProtectiveCaseItemId ||
+            pending_.pending_medical_item_id == kChristmasPresentsItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||
@@ -314,6 +327,7 @@ public:
                 saved.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
                 saved.pending_medical_item_id==kCampfireKitItemId?kCampfireDeploySeconds:
                 saved.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
+                saved.pending_medical_item_id==kChristmasPresentsItemId?kChristmasPresentsSeconds:
                 saved.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
                 saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,

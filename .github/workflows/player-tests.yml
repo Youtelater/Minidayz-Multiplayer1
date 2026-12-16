@@ -678,6 +678,16 @@ jobs:
             tests/source_protective_case_tests.cpp -o source_protective_case_tests
           ./source_protective_case_tests
 
+      - name: Verify original Christmas Presents 749 source
+        run: python3 tests/test_original_christmas_presents_source.py
+
+      - name: Compile and Run Original Christmas Presents Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/player.cpp source/inventory.cpp \
+            tests/source_christmas_presents_tests.cpp -o source_christmas_presents_tests
+          ./source_christmas_presents_tests
+
       - name: Verify original Hacksaw 82 source
         run: python3 tests/test_original_hacksaw_source.py
 

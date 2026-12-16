@@ -574,6 +574,18 @@ public:
             inventory_=next_inventory;
             return true;
         }
+        if(!secondary && item_id==minidayz::items::kChristmasPresentsItemId){
+            if(item_use_runtime_.busy() || !player_.state().alive)return false;
+            // Keep room for the largest shengdan_box roll before starting.
+            // The source item 749 branch has no 189:272 return action, so
+            // the presents item is not removed or consumed here.
+            if(ground_loot_.count()+minidayz::items::kChristmasPresentsMaxDrops>
+               minidayz::items::kMaximumGroundLootItems)return false;
+            auto next_use=item_use_runtime_;
+            if(!next_use.begin_christmas_presents())return false;
+            item_use_runtime_=next_use;
+            return true;
+        }
         if(!secondary && item_id==minidayz::items::kHacksawItemId)
             return use_source_hacksaw(slot);
         if(secondary && minidayz::items::source_water_charge_per_unit(item_id))
@@ -885,6 +897,27 @@ public:
                 scene->has_saved_game_=true;
                 scene->autosave_.reset();
             }else scene->autosave_.request_retry();
+            return true;
+        }
+        if(id==minidayz::items::ItemUseRuntime::kChristmasPresentsItemId){
+            // Wait 2 then shengdan_box: choose(1..20) and create the matching
+            // ground drops. Roll 20 uses Spawn_drop(366) and also draws the
+            // original 25/25/50/50/75/100 condition pool for item 366.
+            const auto& survivor=scene->player_.state();
+            const auto roll=minidayz::items::source_christmas_presents_roll(
+                scene->world_.source_random()());
+            const auto drops=minidayz::items::source_christmas_presents_drops(roll);
+            for(std::size_t i=0;i<drops.count;++i){
+                const auto& row=drops.first[i];
+                const auto draw=row.variable1==
+                        minidayz::items::kChristmasPresentsRandomCondition
+                    ? scene->world_.source_random()() : 0u;
+                const auto item=minidayz::items::source_christmas_presents_item(
+                    row,draw);
+                if(!scene->ground_loot_.add(item,
+                       survivor.x+static_cast<float>(row.dx),
+                       survivor.y+static_cast<float>(row.dy)))return false;
+            }
             return true;
         }
         if(id==minidayz::items::ItemUseRuntime::kStimulant){
@@ -4885,7 +4918,7 @@ private:
                     if(id==120)label="Use";
                     // Root item 45 has no stat row but a verified activation.
                     if(id==45)label="Use";
-                    if(id==49 || id==82 || id==116)label="Use";
+                    if(id==49 || id==82 || id==116 || id==749)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(id==462 && source_player_overlaps_terminal())label="Refuel";
                     if(is_ammo_box(id))label="Use";
