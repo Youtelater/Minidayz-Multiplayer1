@@ -92,6 +92,15 @@ public:
         pending_={kCampfireKitItemId,kCampfireDeploySeconds};
         return true;
     }
+    // Root item 88 branch 691460972135190: consume one Protective Case,
+    // set player var21, Wpn_cooldown(1), Wait(1), then Questbox_crack.
+    static constexpr std::uint16_t kProtectiveCaseItemId=88;
+    static constexpr float kProtectiveCaseSeconds=1.0f;
+    bool begin_protective_case() noexcept {
+        if(busy())return false;
+        pending_={kProtectiveCaseItemId,kProtectiveCaseSeconds};
+        return true;
+    }
     // Item143 charcoal: original 484317761333424 sets charge to 100,
     // 464658495689433 adds 50. Preserve the chosen branch across the Wait.
     static constexpr std::uint16_t kCharcoalSetFull=143;
@@ -123,6 +132,7 @@ public:
             pending_.pending_medical_item_id==kOriginalScoutHandbookItemId ||
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             pending_.pending_medical_item_id==kIVKitItemId ||
+            pending_.pending_medical_item_id==kProtectiveCaseItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
@@ -142,6 +152,7 @@ public:
             medical?medical->seconds:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
             pending_.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
+            pending_.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
             pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
             pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
@@ -242,6 +253,7 @@ public:
         if (pending_.pending_medical_item_id == kOriginalMedkitItemId ||
             pending_.pending_medical_item_id == kIVKitItemId ||
             pending_.pending_medical_item_id == kCampfireKitItemId ||
+            pending_.pending_medical_item_id == kProtectiveCaseItemId ||
             pending_.pending_medical_item_id == kWaterFilterCollect ||
             pending_.pending_medical_item_id == kCigarettes ||
             pending_.pending_medical_item_id == kAdrenaline ||
@@ -289,6 +301,7 @@ public:
                 saved.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
                 saved.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
                 saved.pending_medical_item_id==kCampfireKitItemId?kCampfireDeploySeconds:
+                saved.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
                 saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,
                                     reading_seconds, reading_experience)

@@ -668,6 +668,16 @@ jobs:
             tests/source_campfire_tests.cpp -o source_campfire_tests
           ./source_campfire_tests
 
+      - name: Verify original Protective Case and Questbox_crack source
+        run: python3 tests/test_original_protective_case_source.py
+
+      - name: Compile and Run Original Protective Case Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/player.cpp source/inventory.cpp \
+            tests/source_protective_case_tests.cpp -o source_protective_case_tests
+          ./source_protective_case_tests
+
       - name: Verify original Adhesive Plaster activation
         run: python3 tests/test_original_adhesive_plaster_source.py
 

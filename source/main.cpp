@@ -65,6 +65,7 @@
 #include "minidayz/satchel_source.hpp"
 #include "minidayz/item_use.hpp"
 #include "minidayz/source_campfire.hpp"
+#include "minidayz/source_protective_case.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
 #include "minidayz/crafting.hpp"
@@ -537,6 +538,20 @@ public:
             inventory_=next_inventory;
             return true;
         }
+        if(!secondary && item_id==minidayz::items::kProtectiveCaseItemId){
+            if(item_use_runtime_.busy() || !player_.state().alive)return false;
+            // Keep room for the largest Questbox_crack roll before
+            // consuming, so a full ground list never destroys the case.
+            if(ground_loot_.count()+minidayz::items::kProtectiveCaseMaxDrops>
+               minidayz::items::kMaximumGroundLootItems)return false;
+            auto next_use=item_use_runtime_;
+            auto next_inventory=inventory_;
+            if(!next_use.begin_protective_case() ||
+               !next_inventory.remove(slot,1))return false;
+            item_use_runtime_=next_use;
+            inventory_=next_inventory;
+            return true;
+        }
         if(secondary && minidayz::items::source_water_charge_per_unit(item_id))
             return refill_water_container(slot,*item);
         if(!secondary){
@@ -823,6 +838,29 @@ public:
                 scene->preview_rules_.max_health);
             (void)scene->inventory_.add(
                 minidayz::items::ItemUseRuntime::kIVKitResultItemId,1,0,100);
+            return true;
+        }
+        if(id==minidayz::items::ItemUseRuntime::kProtectiveCaseItemId){
+            // Wait 1 then Questbox_crack: choose(1..20) and create the
+            // matching ground drops at the survivor's position.
+            const auto& survivor=scene->player_.state();
+            const auto roll=minidayz::items::source_protective_case_roll(
+                scene->world_.source_random()());
+            const auto drops=minidayz::items::source_protective_case_drops(roll);
+            for(std::size_t i=0;i<drops.count;++i){
+                const auto& row=drops.first[i];
+                const auto item=minidayz::items::source_protective_case_item(row);
+                if(!scene->ground_loot_.add(item,
+                       survivor.x+static_cast<float>(row.dx),
+                       survivor.y+static_cast<float>(row.dy)))return false;
+            }
+            // Source Save_run_progress runs before Questbox_crack. Native
+            // writes the run save after the loot transaction so the new
+            // ground drops are not lost on exit.
+            if(scene->write_scene_save()){
+                scene->has_saved_game_=true;
+                scene->autosave_.reset();
+            }else scene->autosave_.request_retry();
             return true;
         }
         if(id==minidayz::items::ItemUseRuntime::kStimulant){

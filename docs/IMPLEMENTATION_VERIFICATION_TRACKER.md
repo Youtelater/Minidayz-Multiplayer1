@@ -1911,6 +1911,16 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - The source zed tank has no native NPC yet, so `SourceWireSlowdown::tank_hit` stays unused until that enemy exists. That is a missing enemy, not a missing slowdown rule.
 - Still open in Step 4 after this check: `HS_power` and `def_percent` have no native consumer because the original `Bullets_dmg_deal` and `Player_get_hit` formulas are not decoded yet; C-4 747 detonation; the bag portrait, perk column, ammo row and quick slots; NPC idle/attack/dodge/run/walk events. The earlier "76 item IDs without a native icon" line is corrected by the December 13 icon audit below.
 
+### December 16 — Protective Case 88 opened from its original branch
+
+- **Protective Case 88 is now implemented** from root branch 691460972135190 (child 127677387037558). The case is consumed, player var21 is set for one second (`Wpn_cooldown(1)` + `Wait(1)` + `using_item`), then `Questbox_crack` chooses global `randy` from 1..20 and creates the matching ground drops at the survivor's position.
+- New `include/minidayz/source_protective_case.hpp` holds the 35 source drops for rolls 1..19. Roll 20 has no source branch, so it spawns nothing. Variable 1 is mapped using source Spawn_drop semantics: count for stackable items (ammo 10, flares 5, sticks 1, grenade shots 2) and condition/charge for single items (seeds 100, 9V Battery 100, MRE 100, Water Bottle 1).
+- **Source quirk:** roll 8 reads object 34 (the Banana template) instead of player object 193 in its Create coordinates. The native port keeps the same offsets relative to the player so the drop stays reachable and is not lost at world origin. This is recorded in the header and source test.
+- `ItemUseRuntime` gains the one-second pending action `kProtectiveCaseItemId`, including save restore and `using_item` animation timing. The completion adds the drops and writes the run save. The source calls `Save_run_progress` before `Questbox_crack`; the native port saves after the loot transaction so the new drops are not lost on exit.
+- **Not implemented:** the source also calls `Karma` when global `Q_task_id` is 0 or 3 (opening the case steals reputation: -10 or -20). The port has no quest or karma system yet, so reputation is untouched and that remains a dependency. `Update_Stats` is covered by the continuous native stats update.
+- Tests: `tests/test_original_protective_case_source.py` re-reads item 88 and `Questbox_crack` from `data.deobfuscated.js` and compares every drop with the header. `tests/source_protective_case_tests.cpp` covers all roll counts, roll 20, RNG mapping, variable 1 mapping and the one-second runtime. Both local runs PASS.
+- Not seen on hardware: `source/main.cpp` is CI-compiled only without Citro2D, and the emulator check stays with the user.
+
 ### December 13 — Campfire ignition from the original branch
 
 - New `include/minidayz/source_campfire.hpp` ports the minimum campfire behaviour from Game_events for items 23, 24 and 125. Constants match the source: object 262, 3 uses (var1), Timer "Burn" 180 s, animation "on" 15 fps over 4 frames, animation "off" frame 0.
