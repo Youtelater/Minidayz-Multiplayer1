@@ -66,6 +66,7 @@
 #include "minidayz/item_use.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
+#include "minidayz/source_hacksaw.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
 #include "minidayz/crafting.hpp"
@@ -481,6 +482,27 @@ public:
         return true;
     }
 
+    // Original root item 82 branch 829450273651425: Hacksaw 82 is reusable.
+    // It saws one of four primary firearms into a shortened ground item at
+    // player x, y + 15, then locks the survivor with var21 for 2 seconds.
+    bool use_source_hacksaw(std::size_t slot) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kHacksawItemId ||
+           item->count<1 || !player_.state().alive)return false;
+        if(item_use_runtime_.busy() || reload_timeline_.busy())return false;
+        if(!source_hacksaw_rule(
+               equipment_.equipped(EquipmentSlot::weapon)))return false;
+        auto next_use=item_use_runtime_;
+        if(!next_use.begin_hacksaw())return false;
+        const auto& survivor=player_.state();
+        if(!source_hacksaw_cut_weapon(inventory_,equipment_,ground_loot_,
+               survivor.x,survivor.y))return false;
+        item_use_runtime_=next_use;
+        if(!active_quick_pistol_)active_held_slot_=EquipmentSlot::hands;
+        return true;
+    }
+
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
         const auto* item=inventory_.slot(slot);
         if(!item || item->empty())return false;
@@ -552,6 +574,8 @@ public:
             inventory_=next_inventory;
             return true;
         }
+        if(!secondary && item_id==minidayz::items::kHacksawItemId)
+            return use_source_hacksaw(slot);
         if(secondary && minidayz::items::source_water_charge_per_unit(item_id))
             return refill_water_container(slot,*item);
         if(!secondary){
@@ -4861,7 +4885,7 @@ private:
                     if(id==120)label="Use";
                     // Root item 45 has no stat row but a verified activation.
                     if(id==45)label="Use";
-                    if(id==49 || id==116)label="Use";
+                    if(id==49 || id==82 || id==116)label="Use";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(id==462 && source_player_overlaps_terminal())label="Refuel";
                     if(is_ammo_box(id))label="Use";

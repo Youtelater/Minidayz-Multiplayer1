@@ -678,6 +678,16 @@ jobs:
             tests/source_protective_case_tests.cpp -o source_protective_case_tests
           ./source_protective_case_tests
 
+      - name: Verify original Hacksaw 82 source
+        run: python3 tests/test_original_hacksaw_source.py
+
+      - name: Compile and Run Original Hacksaw Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            source/player.cpp source/inventory.cpp source/equipment.cpp \
+            source/ground_loot.cpp tests/source_hacksaw_tests.cpp -o source_hacksaw_tests
+          ./source_hacksaw_tests
+
       - name: Verify original Adhesive Plaster activation
         run: python3 tests/test_original_adhesive_plaster_source.py
 

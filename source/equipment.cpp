@@ -535,6 +535,24 @@ bool EquipmentSystem::unequip_to_inventory(
 }
 
 
+bool EquipmentSystem::discard_weapon(bool quick) noexcept {
+    if (quick) {
+        if (!quick_pistol_.item_id) return false;
+        quick_pistol_ = {};
+        loaded_ammo_.quick = {};
+        attachments_[1] = {};
+        return true;
+    }
+    constexpr auto index = static_cast<std::size_t>(EquipmentSlot::weapon);
+    if (!state_.item_ids[index]) return false;
+    state_.item_ids[index] = 0;
+    state_.conditions[index] = 100;
+    fractions_.fractional_loss[index] = 0;
+    loaded_ammo_.primary = {};
+    attachments_[0] = {};
+    return true;
+}
+
 bool EquipmentSystem::restore_quick_pistol(
     const QuickPistolSnapshot& saved) noexcept {
     if(saved.condition>100 || saved.fractional_loss>=100)return false;

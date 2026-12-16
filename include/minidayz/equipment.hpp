@@ -161,6 +161,9 @@ public:
     bool unequip_to_inventory(InventorySystem& inventory,
                               EquipmentSlot equipment_slot,
                               std::size_t inventory_slot) noexcept;
+    // Remove the equipped firearm without returning it to inventory.
+    // Original Hacksaw branch 238359033822958 destroys object 1030.
+    bool discard_weapon(bool quick) noexcept;
     bool can_tear_equipped(EquipmentSlot slot) const noexcept;
     bool tear_equipped(InventorySystem& inventory, GroundLootSystem& ground,
                        EquipmentSlot slot,float x,float y) noexcept;

@@ -101,6 +101,15 @@ public:
         pending_={kProtectiveCaseItemId,kProtectiveCaseSeconds};
         return true;
     }
+    // Root item 82 branch 829450273651425: the Hacksaw is not consumed.
+    // The source sets player var21 = 1, waits 2 seconds, then clears it.
+    static constexpr std::uint16_t kHacksawItemId=82;
+    static constexpr float kHacksawSeconds=2.0f;
+    bool begin_hacksaw() noexcept {
+        if(busy())return false;
+        pending_={kHacksawItemId,kHacksawSeconds};
+        return true;
+    }
     // Item143 charcoal: original 484317761333424 sets charge to 100,
     // 464658495689433 adds 50. Preserve the chosen branch across the Wait.
     static constexpr std::uint16_t kCharcoalSetFull=143;
@@ -133,6 +142,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId ||
             pending_.pending_medical_item_id==kIVKitItemId ||
             pending_.pending_medical_item_id==kProtectiveCaseItemId ||
+            pending_.pending_medical_item_id==kHacksawItemId ||
             medical_rule(pending_.pending_medical_item_id)!=nullptr || consuming()!=nullptr || pending_.pending_medical_item_id==kWaterCooldownOnly ||
             pending_.pending_medical_item_id==kWaterFilterCollect ||
             pending_.pending_medical_item_id==kCigarettes ||
@@ -153,6 +163,7 @@ public:
             pending_.pending_medical_item_id==kOriginalMedkitItemId?kOriginalMedkitSeconds:
             pending_.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
             pending_.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
+            pending_.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
             pending_.pending_medical_item_id==kAdrenaline?kAdrenalineSeconds:
             pending_.pending_medical_item_id==kStimulant?kStimulantSeconds:kWaterUseSeconds;
         return using_item_animation()?std::max(0.0f,duration-remaining()):0.0f;
@@ -246,7 +257,8 @@ public:
             pending_={};
             return;
         }
-        if (pending_.pending_medical_item_id == kWaterCooldownOnly) {
+        if (pending_.pending_medical_item_id == kWaterCooldownOnly ||
+            pending_.pending_medical_item_id == kHacksawItemId) {
             pending_ = {};
             return;
         }
@@ -302,6 +314,7 @@ public:
                 saved.pending_medical_item_id==kIVKitItemId?kIVKitSeconds:
                 saved.pending_medical_item_id==kCampfireKitItemId?kCampfireDeploySeconds:
                 saved.pending_medical_item_id==kProtectiveCaseItemId?kProtectiveCaseSeconds:
+                saved.pending_medical_item_id==kHacksawItemId?kHacksawSeconds:
                 saved.pending_medical_item_id==kStimulant?kStimulantSeconds:
                 source_reading_rule(saved.pending_medical_item_id,
                                     reading_seconds, reading_experience)
