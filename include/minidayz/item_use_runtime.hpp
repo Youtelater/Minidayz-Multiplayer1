@@ -103,7 +103,7 @@ public:
     }
     // Root item 749 branch 460910954182967: set player var21, Wpn_cooldown(2),
     // Wait(2), call shengdan_box, clear var21. The source branch has no
-    // 189:272 return action, so the Christmas Presents item is reusable.
+    // 189:272 return action; the item_activate caller removes the item.
     static constexpr std::uint16_t kChristmasPresentsItemId=749;
     static constexpr float kChristmasPresentsSeconds=2.0f;
     bool begin_christmas_presents() noexcept {

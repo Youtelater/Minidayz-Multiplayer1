@@ -3,7 +3,8 @@
 
 Item 749 branch 460910954182967 sets player var21, calls Wpn_cooldown(2),
 waits two seconds, calls shengdan_box, then clears var21. The branch has
-no source 189:272 return action, so the item is not consumed.
+no 189:272 return action, so the item_activate caller default return <= 0
+removes the selected presents item.
 shengdan_box chooses global randy from 1..20. Rolls 1..19 create ground
 items; roll 20 calls Spawn_drop(366, player x, player y, -1, -1, -1),
 which creates item 366 with the original wear condition pool. This test
@@ -65,6 +66,15 @@ def main():
     assert actions[4][:2] == [181, 88] and actions[4][5] == [[10, 21], [7, [0, 0]]]
     assert all(a[:2] != [189, 272] for a in actions), (
         "item 749 source branch gained a 189:272 return action")
+    caller = [e for e in events if e[4] == 1985734093454272]
+    assert len(caller) == 1, "item_activate caller missing or repeated"
+    removal = [c for c in caller[0][7]
+               if isinstance(c, list) and c[0] == 0 and
+               '[7,[20,189,186,false,null]],[8,3],[7,[0,0]]' in
+               json.dumps(c[5], separators=(",", ":"))]
+    assert len(removal) == 1, "source default-return removal branch changed"
+    assert removal[0][6][0][:2] == [388, 154]
+    assert removal[0][6][1][:2] == [389, 154]
 
     funcs = {}
     for event in events:
@@ -199,7 +209,7 @@ def main():
         f"header table drifted:\nheader={header_rows}\nsource={source_rows}")
 
     print(f"christmas presents source: PASS ({len(source_rows)} drops, "
-          "rolls 1..20, item 749 not consumed by source)")
+          "rolls 1..20, default return removes item 749)")
 
 
 if __name__ == "__main__":

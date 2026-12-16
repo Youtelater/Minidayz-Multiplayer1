@@ -66,6 +66,7 @@
 #include "minidayz/item_use.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
+#include "minidayz/source_glove_swap.hpp"
 #include "minidayz/source_hacksaw.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
@@ -468,6 +469,21 @@ public:
         if(item_use_runtime_.busy() || reload_timeline_.busy() || !player_.state().alive)return false;
         auto bag=inventory_;
         minidayz::items::SourceAccessory next{};
+        if(index==0){
+            // Root item 757 branch 316013471203573 calls xx_tuoshoutao and
+            // sets perk_shoutao = 3. xx_tuoshoutao returns the old glove
+            // before selected-slot removal with source condition 0, ignores
+            // a full-bag failure and plays pickup sound on success.
+            minidayz::items::SourceGloveSwap swapped{};
+            if(!minidayz::items::source_glove_swap(
+                   bag,inventory_slot,source_survival_.accessory(0),
+                   next,swapped))return false;
+            inventory_=bag;
+            source_survival_.set_accessory(0,next);
+            source_survival_.check_isolation_gear(isolation_gear_ready());
+            if(swapped.returned_old)stage2_audio_.play_item_pickup();
+            return true;
+        }
         if(inventory_slot>=0){
             const auto* item=bag.slot(inventory_slot);
             if(!item || item->count!=1 || minidayz::items::source_accessory_slot(item->item_id)!=static_cast<int>(index))return false;
@@ -577,13 +593,16 @@ public:
         if(!secondary && item_id==minidayz::items::kChristmasPresentsItemId){
             if(item_use_runtime_.busy() || !player_.state().alive)return false;
             // Keep room for the largest shengdan_box roll before starting.
-            // The source item 749 branch has no 189:272 return action, so
-            // the presents item is not removed or consumed here.
+            // The source item 749 branch has no 189:272 return action. The
+            // item_activate caller removes the selected slot on return <= 0.
             if(ground_loot_.count()+minidayz::items::kChristmasPresentsMaxDrops>
                minidayz::items::kMaximumGroundLootItems)return false;
             auto next_use=item_use_runtime_;
-            if(!next_use.begin_christmas_presents())return false;
+            auto next_inventory=inventory_;
+            if(!next_use.begin_christmas_presents() ||
+               !next_inventory.remove(slot,1))return false;
             item_use_runtime_=next_use;
+            inventory_=next_inventory;
             return true;
         }
         if(!secondary && item_id==minidayz::items::kHacksawItemId)

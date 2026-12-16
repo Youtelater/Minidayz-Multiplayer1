@@ -10,8 +10,9 @@ namespace minidayz::items {
 
 // Original root item 749 branch 460910954182967:
 // set player var21 = 1, Wpn_cooldown(2), Wait(2), call shengdan_box,
-// set player var21 = 0. The branch has no source 189:272 return action
-// for the item count, so the Christmas Presents item is not consumed.
+// set player var21 = 0. The branch has no 189:272 return action. The
+// item_activate caller treats the default return <= 0 as inventory slot
+// removal, so using the source action consumes one Christmas Presents item.
 //
 // shengdan_box (function UID 517995587672141) sets global randy with
 // choose(1..20), then runs one direct branch for every roll 1..20.

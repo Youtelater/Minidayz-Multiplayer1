@@ -107,7 +107,7 @@ int main() {
         assert(high.condition == 100);
     }
 
-    // Two-second using_item action, with the reusable item as pending id.
+    // Two-second using_item action. The main use path consumes the item.
     ItemUseRuntime action;
     assert(action.begin_christmas_presents());
     assert(action.busy() && action.using_item_animation());
@@ -128,6 +128,5 @@ int main() {
         }, &completed);
     assert(completed == ItemUseRuntime::kChristmasPresentsItemId);
     assert(!action.busy());
-    assert(action.begin_christmas_presents()); // reusable after completion.
     return 0;
 }
