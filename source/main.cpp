@@ -2002,6 +2002,7 @@ public:
         using namespace minidayz::items;
         source_campfires_.clear();
         for(auto& explosion:source_c4_explosions_)explosion={};
+        for(auto& visuals:source_c4_visuals_)visuals={};
         Step4bRuntimeSnapshot fresh{};
         fresh.map_reveal=step4b_.map_reveal;
         fresh.sling=step4b_.sling;
@@ -2307,6 +2308,7 @@ public:
                 minidayz::OriginalWorldSound::f1Explode);
             for(int i=0;i<1+extra;++i)
                 spawn_source_pellets(x,y,SourceC4::kFragmentsPerBurst);
+            start_source_c4_visuals(x,y);
             start_source_c4_waves(x,y,SourceC4::kBaselineBursts-1);
             return true;
         }
@@ -2323,6 +2325,17 @@ public:
         // Bounded native queue: reuse the first slot if all are busy.
         source_c4_explosions_[0]={x,y,
             minidayz::items::SourceC4::kBurstIntervalSeconds,waves,true};
+    }
+
+    // Event 858279 creates objects 263/268/271/269/821 together at 1338.
+    // Native draws 263/268/269/821 until their source Fade timers finish.
+    void start_source_c4_visuals(float x,float y) noexcept {
+        for(auto& visuals:source_c4_visuals_){
+            if(visuals.active)continue;
+            visuals={x,y,0.0f,true};
+            return;
+        }
+        source_c4_visuals_[0]={x,y,0.0f,true};
     }
 
     // Root Throwing group: arm player variable27, then throw on the bottom
@@ -2456,6 +2469,13 @@ public:
                     minidayz::items::SourceC4::kBurstIntervalSeconds;
             }
             if(explosion.remaining_waves<=0)explosion.active=false;
+        }
+        for(auto& visuals:source_c4_visuals_){
+            if(!visuals.active)continue;
+            visuals.elapsed+=step;
+            if(visuals.elapsed>=minidayz::items::SourceC4::
+                   kVisualLifetimeSeconds)
+                visuals.active=false;
         }
         if(!source_throwable_.active())return;
         const bool hit=source_throwable_.flying() &&
@@ -5871,6 +5891,21 @@ public:
         // foreground Buildings41, Trees43, then Rain44 and night46.
         // Submit back-to-front as well as using depth: alpha blending
         // otherwise loses background pixels beneath translucent sprites.
+        draw_world_through(1);
+        for(std::size_t vi=0;vi<source_c4_visuals_.size();++vi){
+            const auto& visuals=source_c4_visuals_[vi];
+            if(!visuals.active)continue;
+            const float opacity=minidayz::items::SourceC4::visual_opacity(
+                visuals.elapsed,0.0f,
+                minidayz::items::SourceC4::kHoleFadeSeconds);
+            if(opacity<=0.0f)continue;
+            (void)renderer.draw_source_sprite(
+                minidayz::items::SourceC4::kHoleObject,0,0,
+                visuals.x,visuals.y,1.0f,1.0f,
+                minidayz::world_source::source_dynamic_layer_depth(
+                    minidayz::items::SourceC4::kHoleLayer,vi,
+                    source_c4_visuals_.size()),0.0f,opacity);
+        }
         draw_world_through(17);
         for (std::size_t i = 0; i < tents_.tent_count(); ++i) {
             const auto* tent = tents_.tent(i);
@@ -6072,6 +6107,35 @@ public:
         draw_npcs();
         draw_world_through(31);
         if(p.alive)draw_player(false);
+        for(std::size_t vi=0;vi<source_c4_visuals_.size();++vi){
+            const auto& visuals=source_c4_visuals_[vi];
+            if(!visuals.active)continue;
+            using SourceC4=minidayz::items::SourceC4;
+            const float depth=minidayz::world_source::
+                source_dynamic_layer_depth(SourceC4::kGroundBurstLayer,vi,
+                                          source_c4_visuals_.size());
+            const float ground_opacity=SourceC4::visual_opacity(
+                visuals.elapsed,SourceC4::kGroundBurstWaitSeconds,
+                SourceC4::kGroundBurstFadeSeconds);
+            if(ground_opacity>0.0f)
+                (void)renderer.draw_source_sprite(
+                    SourceC4::kGroundBurstObject,0,
+                    SourceC4::visual_frame(visuals.elapsed,
+                        SourceC4::kGroundBurstFps,
+                        SourceC4::kGroundBurstFrames),
+                    visuals.x,visuals.y,1.0f,1.0f,depth,0.0f,
+                    ground_opacity);
+            const float car_opacity=SourceC4::visual_opacity(
+                visuals.elapsed,SourceC4::kCarBurstWaitSeconds,
+                SourceC4::kCarBurstFadeSeconds);
+            if(car_opacity>0.0f)
+                (void)renderer.draw_source_sprite(
+                    SourceC4::kCarBurstObject,0,
+                    SourceC4::visual_frame(visuals.elapsed,
+                        SourceC4::kCarBurstFps,SourceC4::kCarBurstFrames),
+                    visuals.x,visuals.y,1.0f,1.0f,depth,0.0f,
+                    car_opacity);
+        }
         draw_world_through(37);
         if(smoke_age_<1.2f){
             const float opacity=smoke_age_<0.2f ? smoke_age_/0.2f : 1.2f-smoke_age_;
@@ -6181,6 +6245,19 @@ public:
                 minidayz::stage1::kOriginalNightOverlayArt.frame,
                 camera_x, camera_y, view_w, view_h,
                 minidayz::world_source::source_world_layer_depth(46,0,0),night_opacity);
+        }
+        for(std::size_t vi=0;vi<source_c4_visuals_.size();++vi){
+            const auto& visuals=source_c4_visuals_[vi];
+            if(!visuals.active)continue;
+            using SourceC4=minidayz::items::SourceC4;
+            const float opacity=SourceC4::visual_opacity(
+                visuals.elapsed,0.0f,SourceC4::kMuzzleFlashFadeSeconds);
+            if(opacity<=0.0f)continue;
+            (void)renderer.draw_source_sprite(SourceC4::kMuzzleFlashObject,
+                0,0,visuals.x,visuals.y,1.0f,1.0f,
+                minidayz::world_source::source_dynamic_layer_depth(
+                    SourceC4::kMuzzleFlashLayer,vi,
+                    source_c4_visuals_.size()),0.0f,opacity);
         }
         draw_world_through(0xffff);
         // Original GUI Color_effect Sprite971 is pinned to the view, above Map/night.
@@ -8575,6 +8652,7 @@ private:
         item_use_runtime_.clear();
         source_campfires_.clear();
         for(auto& explosion:source_c4_explosions_)explosion={};
+        for(auto& visuals:source_c4_visuals_)visuals={};
         step4b_=minidayz::items::Step4bRuntimeSnapshot{};
         source_map_reveal_={};
         step4b_lock_seconds_=0.0f;
@@ -9062,6 +9140,12 @@ private:
         bool active{};
     };
     std::array<SourceC4Explosion,4> source_c4_explosions_{};
+    struct SourceC4Visuals {
+        float x{},y{};
+        float elapsed{};
+        bool active{};
+    };
+    std::array<SourceC4Visuals,4> source_c4_visuals_{};
     std::size_t throw_slot_{};
     bool throw_drag_active_{};
     float throw_drag_start_x_{},throw_drag_start_y_{};

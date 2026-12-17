@@ -40,6 +40,31 @@ int main() {
     assert(SourceC4::kExplosionObject == 1338);
     assert(SourceC4::kFragmentObject == 273);
 
+    // 858279677552508 visual objects and their source Fade/animations.
+    assert(SourceC4::kMuzzleFlashObject == 263);
+    assert(SourceC4::kHoleObject == 268);
+    assert(SourceC4::kParticleObject == 271);
+    assert(SourceC4::kGroundBurstObject == 269);
+    assert(SourceC4::kCarBurstObject == 821);
+    assert(SourceC4::kMuzzleFlashFadeSeconds == 0.2f);
+    assert(SourceC4::kHoleFadeSeconds == 1.0f);
+    assert(SourceC4::kGroundBurstWaitSeconds == 10.0f);
+    assert(SourceC4::kGroundBurstFadeSeconds == 2.0f);
+    assert(SourceC4::kCarBurstWaitSeconds == 1.0f);
+    assert(SourceC4::kCarBurstFadeSeconds == 0.1f);
+    assert(SourceC4::kVisualLifetimeSeconds == 12.0f);
+    assert(SourceC4::visual_opacity(0.0f, 0.0f, 0.2f) == 1.0f);
+    assert(std::fabs(SourceC4::visual_opacity(0.1f, 0.0f, 0.2f) - 0.5f) < 1e-6f);
+    assert(SourceC4::visual_opacity(0.2f, 0.0f, 0.2f) == 0.0f);
+    assert(SourceC4::visual_opacity(9.9f, 10.0f, 2.0f) == 1.0f);
+    assert(std::fabs(SourceC4::visual_opacity(11.0f, 10.0f, 2.0f) - 0.5f) < 1e-6f);
+    assert(SourceC4::visual_opacity(12.0f, 10.0f, 2.0f) == 0.0f);
+    assert(SourceC4::visual_frame(0.0f, 10.0f, 11) == 0);
+    assert(SourceC4::visual_frame(0.95f, 10.0f, 11) == 9);
+    assert(SourceC4::visual_frame(2.0f, 10.0f, 11) == 10);
+    assert(SourceC4::visual_frame(0.05f, 20.0f, 11) == 1);
+    assert(SourceC4::visual_frame(5.0f, 20.0f, 11) == 10);
+
     ItemUseRuntime runtime;
     assert(runtime.begin_c4_place());
     assert(runtime.remaining() == 2.0f);

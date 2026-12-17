@@ -41,6 +41,31 @@ struct SourceC4 {
     static constexpr std::uint16_t kGroundObject = 1337;
     static constexpr std::uint16_t kExplosionObject = 1338;
     static constexpr std::uint16_t kFragmentObject = 273;
+    // 858279677552508 creates these five visual objects at 1338.
+    static constexpr std::uint16_t kMuzzleFlashObject = 263;
+    static constexpr std::uint16_t kHoleObject = 268;
+    static constexpr std::uint16_t kParticleObject = 271;
+    static constexpr std::uint16_t kGroundBurstObject = 269;
+    static constexpr std::uint16_t kCarBurstObject = 821;
+    static constexpr std::uint16_t kMuzzleFlashLayer = 46;
+    static constexpr std::uint16_t kHoleLayer = 1;
+    static constexpr std::uint16_t kParticleLayer = 43;
+    static constexpr std::uint16_t kGroundBurstLayer = 32;
+    static constexpr std::uint16_t kCarBurstLayer = 32;
+    // Fade behavior values from the source instances: [active at start,
+    // fade in, wait, fade out, destroy]. 269/821 use the 10 s wait + 2 s
+    // fade and 1 s wait + 0.1 s fade that sit beside their animations.
+    static constexpr float kMuzzleFlashFadeSeconds = 0.2f;
+    static constexpr float kHoleFadeSeconds = 1.0f;
+    static constexpr float kGroundBurstWaitSeconds = 10.0f;
+    static constexpr float kGroundBurstFadeSeconds = 2.0f;
+    static constexpr float kGroundBurstFps = 10.0f;
+    static constexpr std::uint32_t kGroundBurstFrames = 11;
+    static constexpr float kCarBurstWaitSeconds = 1.0f;
+    static constexpr float kCarBurstFadeSeconds = 0.1f;
+    static constexpr float kCarBurstFps = 20.0f;
+    static constexpr std::uint32_t kCarBurstFrames = 11;
+    static constexpr float kVisualLifetimeSeconds = 12.0f;
     static constexpr std::uint16_t kPlayerObject = 181;
     static constexpr std::uint16_t kInteractButtonObject = 512;
     static constexpr std::uint16_t kInteractionId = 14;
@@ -111,6 +136,30 @@ struct SourceC4 {
 
     static int extra_bursts(bool overlaps_a, bool overlaps_c) noexcept {
         return (overlaps_a ? 1 : 0) + (overlaps_c ? 1 : 0);
+    }
+
+    // Construct Fade behavior: full opacity during the wait, then linear
+    // fade out over the fade-out time, then destroy.
+    static float visual_opacity(float elapsed, float wait,
+                                float fade_out) noexcept {
+        if (!std::isfinite(elapsed) || elapsed < 0.0f) return 0.0f;
+        if (!std::isfinite(wait) || wait < 0.0f) wait = 0.0f;
+        if (elapsed < wait) return 1.0f;
+        if (!std::isfinite(fade_out) || fade_out <= 0.0f) return 0.0f;
+        const float left = 1.0f - (elapsed - wait) / fade_out;
+        return left <= 0.0f ? 0.0f : (left >= 1.0f ? 1.0f : left);
+    }
+
+    // Non-looping Construct animation frame, clamped to its last frame.
+    static std::uint32_t visual_frame(float elapsed, float fps,
+                                      std::uint32_t frames) noexcept {
+        if (!std::isfinite(elapsed) || elapsed <= 0.0f ||
+            !std::isfinite(fps) || fps <= 0.0f || frames == 0)
+            return 0;
+        const float frame = std::floor(elapsed * fps);
+        if (frame <= 0.0f) return 0;
+        const float last = static_cast<float>(frames - 1);
+        return frame >= last ? frames - 1 : static_cast<std::uint32_t>(frame);
     }
 };
 

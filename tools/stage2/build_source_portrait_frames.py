@@ -35,6 +35,10 @@ OUTPUT = ROOT / "include/minidayz/generated/source_portrait_frames.hpp"
 LAYERS = {625: 0, 626: 1, 627: 2, 623: 3, 992: 4}
 LAYER_NAMES = ("jacket", "vest", "backpack", "helmet", "mask")
 
+# Rust_layer slot placeholders 4 ("Backpack") and 9 ("Outerwear") are
+# category markers. Their var0 text is not an item name.
+CATEGORY_MARKER_OBJECTS = {4, 9}
+
 
 def normalised(name: str) -> str:
     return " ".join(name.replace("_", " ").lower().split())
@@ -97,6 +101,44 @@ def item_art_names(project):
     return mapping
 
 
+def item_template_names(project):
+    """Map original item template var10 names to their var16 item ID.
+
+    Map items_on_ground stores one template instance per item object. Some
+    portrait compares use the internal template name (for example
+    "moto helmet colored"), which is not always the sprite stem or XML name.
+    """
+    mapping = {}
+    layouts = project["project"][5] if isinstance(project, dict) else []
+    for layout in layouts:
+        if not isinstance(layout, list) or len(layout) < 7:
+            continue
+        layers = layout[6] if isinstance(layout[6], list) else []
+        for layer in layers:
+            if not isinstance(layer, list) or len(layer) < 15:
+                continue
+            instances = layer[14] if isinstance(layer[14], list) else []
+            for instance in instances:
+                if (not isinstance(instance, list) or len(instance) < 4 or
+                        not isinstance(instance[3], list)):
+                    continue
+                values = instance[3]
+                if len(values) <= 16:
+                    continue
+                name = values[10]
+                item = values[16]
+                if not isinstance(name, list) or not name:
+                    continue
+                if not isinstance(item, list) or not item:
+                    continue
+                if not isinstance(name[0], str) or not isinstance(item[0], int):
+                    continue
+                if item[0] <= 0:
+                    continue
+                mapping.setdefault(normalised(name[0]), item[0])
+    return mapping
+
+
 def portrait_table(events):
     """Return [(layer, frame, item name)] from the original frame events."""
     rows = []
@@ -108,7 +150,10 @@ def portrait_table(events):
             return
         if node[0] == 0:
             conditions = node[5] if isinstance(node[5], list) else []
-            texts = tuple(inherited) + tuple(json.dumps(c) for c in conditions)
+            texts = tuple(inherited) + tuple(
+                json.dumps(c) for c in conditions
+                if not (isinstance(c, list) and c and
+                        c[0] in CATEGORY_MARKER_OBJECTS))
             names = [m.group(1) for m in
                      (name_pattern.search(t) for t in texts) if m]
             actions = node[6] if isinstance(node[6], list) else []
@@ -140,6 +185,8 @@ def main():
         raise SystemExit("No portrait frame events found")
 
     by_name = item_art_names(project)
+    for name, item_id in item_template_names(project).items():
+        by_name.setdefault(name, item_id)
 
     rows = []
     unmatched = []
