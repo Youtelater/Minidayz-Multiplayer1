@@ -2203,3 +2203,10 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - **Fix:** Reset and save copies now use checked heap allocation (`reset_step4b_runtime` and `std::unique_ptr`). Dog pickup removes matching ground drops in place with `GroundLootSystem::remove_matching`, preserving the old remove-all-matching behavior. The travel reset also moved its 6.9 KB fresh snapshot to the heap.
 - **Local verification:** `ground_loot_tests`, `save_game_roundtrip_tests`, `source_step4b_runtime_tests`, `source_vehicle_repair_tests` and `original_initial_building_loot_tests` compile and pass; `git diff --check` is clean. The 3DS build and emulator New Game run were not available here and must be verified by the user.
 - **CI result (`ef4ce2a`):** GitHub Actions run 50336257074 **Build 3DS Executable success** and run 50336256987 **Native System Regression Tests success**. Emulator New Game remains the user's check.
+
+### December 18 — World map moved to the top screen and zoomed out
+
+- **User report:** the map was too big, and the player marker belonged on the top screen. The screenshots showed the 10 x 7 cell map filling the bottom touchscreen while the top screen kept the world view.
+- **Fix:** `source/main.cpp` now draws the original Sprite519 map on the top 400 x 240 screen when Y opens it. The bottom screen keeps the normal inventory and touch UI. The map fits the full 33 x 16 source Array (12 px cells, 396 x 192) instead of a 10 x 7 window at 30 px cells, so all locations and the red-crossed player marker (Sprite631) are visible at once.
+- **Input:** Y toggles the map and B closes it. The old bottom-screen tap-to-close and the bottom-screen map draw were removed. No map art, marker data, cell positions or world generation changed.
+- **Local verification:** `source_map_overlay_tests` PASS, `tests/test_original_minimap_art.py` PASS, `tests/test_original_minimap_frames.py` PASS, `git diff --check` clean. The 3DS build and on-screen look were not available here and must be checked by the user.

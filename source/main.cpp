@@ -3309,9 +3309,7 @@ public:
             return;
         }
         if (minimap_open_) {
-            if ((input.pressed & KEY_B) ||
-                (input.touching && !touch_down_ && input.touch.py>=216))
-                minimap_open_=false;
+            if (input.pressed & KEY_B) minimap_open_=false;
             touch_down_=input.touching;
             return;
         }
@@ -4288,28 +4286,26 @@ public:
 
     void draw_original_minimap(minidayz::Renderer& renderer) noexcept {
         using namespace minidayz::map_overlay;
+        renderer.reset_camera();
         const auto& grid=world_.grid();
-        renderer.draw_solid_rect(0,0,320,240,C2D_Color32(24,25,22,255),0.01f);
+        renderer.draw_solid_rect(0,0,400,240,C2D_Color32(24,25,22,255),0.01f);
         if (grid.width() && grid.height()) {
-            // generate_minimap places t519 at 20 * (Array Y, Array X).
-            // Fit 33 x 16 cells made every tile about 9 px and unreadable.
-            // Draw a 10 x 7 window at 30 px per cell, so the source art
-            // is 1.5 times its native size and fills the touchscreen width.
-            constexpr float tile=30.0f;
-            constexpr int columns=10, rows=7;
-            const auto& survivor=player_.state();
-            const auto stride=minidayz::world_source::kMapgenStride;
-            const int player_cell_x=static_cast<int>(std::floor(
-                (survivor.y-minidayz::world_source::kMapgenStartY)/stride));
-            const int player_cell_y=static_cast<int>(std::floor(
-                (survivor.x-minidayz::world_source::kMapgenStartX)/stride));
-            const auto window=minimap_window(player_cell_x,player_cell_y,
-                static_cast<int>(grid.width()),static_cast<int>(grid.height()),
-                columns,rows);
-            const float map_w=window.columns*tile;
-            const float map_h=window.rows*tile;
-            const float left=std::floor((320.0f-map_w)*0.5f);
-            const float top=4.0f;
+            // The map is shown on the top 400x240 screen. Fit the full
+            // 33 x 16 source Array so every location is visible at once.
+            // The old 10 x 7 window at 30 px cells looked giant and hid
+            // most of the world.
+            const int columns=static_cast<int>(grid.height());
+            const int rows=static_cast<int>(grid.width());
+            constexpr float kMapWidth=396.0f;
+            constexpr float kMapAreaTop=18.0f;
+            constexpr float kMapAreaHeight=194.0f;
+            const float tile=std::min(kMapWidth/static_cast<float>(columns),
+                                      kMapAreaHeight/static_cast<float>(rows));
+            const float map_w=columns*tile;
+            const float map_h=rows*tile;
+            const float left=std::floor((400.0f-map_w)*0.5f);
+            const float top=kMapAreaTop+
+                std::floor((kMapAreaHeight-map_h)*0.5f);
             renderer.draw_solid_rect(left-2,top-2,map_w+4,map_h+4,
                                      C2D_Color32(12,12,10,255),0.10f);
             // The source map tiles are transparent with dark road and
@@ -4319,31 +4315,27 @@ public:
             for(std::size_t i=0;i<world_.map_marker_count();++i) {
                 const auto* marker=world_.map_marker(i);
                 if(!marker || !original_minimap_marker_is_visible(*marker)) continue;
-                if(marker->cell_x<window.origin_y ||
-                   marker->cell_y<window.origin_x) continue;
-                if(marker->cell_x>=window.origin_y+window.rows ||
-                   marker->cell_y>=window.origin_x+window.columns) continue;
+                if(marker->cell_x<0 || marker->cell_y<0 ||
+                   marker->cell_x>=rows || marker->cell_y>=columns) continue;
                 const auto frame=original_minimap_frame(grid,*marker);
                 (void)renderer.draw_source_sprite_fitted(kOriginalMinimapSprite,
                     kOriginalMinimapAnimation,frame,
-                    left+(marker->cell_y-window.origin_x)*tile,
-                    top+(marker->cell_x-window.origin_y)*tile,tile,tile,0.35f);
+                    left+marker->cell_y*tile,
+                    top+marker->cell_x*tile,tile,tile,0.35f);
             }
             // Original t631 position event: (world X-700, world Y-320)/51
             // at 20 source pixels per tile, so one projected tile is 1020 units.
+            const auto& survivor=player_.state();
+            const auto stride=minidayz::world_source::kMapgenStride;
             const float marker_x=left+
-                ((survivor.x-minidayz::world_source::kMapgenStartX)/stride-
-                 window.origin_x)*tile;
+                ((survivor.x-minidayz::world_source::kMapgenStartX)/stride)*tile;
             const float marker_y=top+
-                ((survivor.y-minidayz::world_source::kMapgenStartY)/stride-
-                 window.origin_y)*tile;
+                ((survivor.y-minidayz::world_source::kMapgenStartY)/stride)*tile;
             if(step4b_.map_pin_set && source_map_reveal_.pin_689_spawned){
                 const float pin_x=left+
-                    ((step4b_.map_pin_x-minidayz::world_source::kMapgenStartX)/stride-
-                     window.origin_x)*tile;
+                    ((step4b_.map_pin_x-minidayz::world_source::kMapgenStartX)/stride)*tile;
                 const float pin_y=top+
-                    ((step4b_.map_pin_y-minidayz::world_source::kMapgenStartY)/stride-
-                     window.origin_y)*tile;
+                    ((step4b_.map_pin_y-minidayz::world_source::kMapgenStartY)/stride)*tile;
                 if(pin_x>=left && pin_x<left+map_w &&
                    pin_y>=top && pin_y<top+map_h)
                     (void)renderer.draw_source_sprite_fitted(689,0,
@@ -4364,7 +4356,7 @@ public:
                 renderer.draw_solid_rect(marker_x-1.0f,marker_y-8.0f,2.0f,16.0f,red,0.84f);
             }
         }
-        renderer.draw_text("Y / B  CLOSE",115,222,0.37f);
+        renderer.draw_text("Y / B  CLOSE",157,222,0.37f);
     }
 
     void render_bottom(minidayz::Renderer& renderer) noexcept override {
@@ -4685,10 +4677,6 @@ public:
             (void)renderer.draw_menu_art(1, 18.0f, 153.0f, 284.0f, 54.0f);
             renderer.draw_text("MAIN MENU", 91.0f, 172.0f, 0.49f);
             renderer.draw_text("X: RESTART  Y: MENU", 63.0f, 219.0f, 0.29f);
-            return;
-        }
-        if (minimap_open_) {
-            draw_original_minimap(renderer);
             return;
         }
         // Native 3DS inventory: use the actual Construct GUI frames
@@ -5448,6 +5436,13 @@ public:
                 renderer.draw_text("MINI DAYZ", 76.0f, 68.0f, 1.05f);
             renderer.draw_text("GAME PAUSED", 128.0f, 162.0f, 0.60f);
             renderer.draw_text("START OR B: RESUME", 114.0f, 208.0f, 0.32f);
+            return;
+        }
+        if (minimap_open_) {
+            // The world map replaces the world view on the top screen.
+            // The bottom screen keeps the normal inventory and touch UI.
+            reserve_original_interface(renderer);
+            draw_original_minimap(renderer);
             return;
         }
         // Menu textures otherwise remain allocated after switching from
