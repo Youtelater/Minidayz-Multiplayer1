@@ -28,7 +28,7 @@ assert "renderer.draw_text(label, x - width * 0.45f, y - 3.0f, 0.16f)" in src
 # The original cyan gui_slot_bg is used only on a selected/drag target.
 assert "ui_art({294,0,0}" in src
 grid=src.split("for(int local=0;local<16;++local) {",1)[1].split(
-    "const std::size_t page_count",1)[0]
+    "        draw_bottom_nav();\n        if(!drag_moved_){",1)[0]
 assert "kOriginalInventoryCardArt" not in grid, (
     "Backpack slots must not be composed from full equipment cards")
 assert "const bool highlight=selected || (enabled && drag_target_slot_==index)" in grid
@@ -53,7 +53,10 @@ assert "!(source==0 && displayed_gear_for_card(source)==minidayz::items::Equipme
 assert "if(!changed && !mask_locked" in src and "if (!changed && !mask_locked)" in src
 assert "!scene->headgear_pickup_locked(loot.item.item_id)" in src
 assert "if(entry && headgear_pickup_locked(entry->item.item_id))" in src
-assert 'renderer.draw_text("MASK RECHARGING"' in src
+assert "MASK RECHARGING" not in src
+assert "OLD SAVE ITEMS" not in src and "\"SATCHEL\"" not in src
+assert "ORIGINAL PERKS" not in src and "BACK TO BAG" not in src
+assert "TAP TO STORE / TAKE" not in src and "NO STORAGE NEARBY" not in src
 assert "if(!e || !access.allows(*e))continue;" in src
 assert "return blocked_at(scene,x,y,nullptr);" in src
 assert "bind_source_storage(" in src
@@ -65,13 +68,26 @@ assert "const auto popup = selected_item_popup();" in src
 assert "popup_action<0" in src
 assert "render_selected_item_popup(renderer);" in src
 assert "minidayz::items::ui::kEquipment" in src
-assert "minidayz::items::ui::action_at" in src
-assert "minidayz::items::ui::action_rect" in src
-assert "minidayz::items::ui::kPageNavigation" in src
+# Original HUD buttons, Info_popup and Perks menu replace invented strips.
+for token in ("kNavBag","kNavGuide","kNavPerks","kNavStorage",
+              "kNavPrevious","kNavNext","kInfoPopup","kPerkCells","kPerkBuy"):
+    assert token in src, token
+assert "bg_paper.png" in src
+assert "bg_rust.png" in src
+assert "kOriginalPerkMenuDescriptions" in src
+assert "kOriginalPerkMenuLabels" in (R/"include/minidayz/perks.hpp").read_text()
+assert "Detach Scope" in src and "Detach Suppressor" in src
+assert "Detach Bandolier" in src and "Detach attachments" in src
+assert "ui_art({648,0,0}" not in src
+assert "draw_source_sprite_fitted(648,0,0" in src
+assert "draw_source_sprite_fitted(292,0,0" in src
+assert "kPageNavigation" not in src
+assert "kDetails" not in src
+assert "action_at" not in src and "action_rect" not in src
 # Touch down must not instantly unequip gear, or original item condition
 # and drop targets are lost before the release event.
 press=src.split("const int equipment_target = equipment_slot_at",1)[1].split(
-    "// Page through the clothing and bag",1)[0]
+    "            const int slot = inventory_slot_at(input.touch.px,",1)[0]
 assert "drag_equipped_source_slot_=equipment_target" in press
 assert "unequip_to_inventory" not in press
 release=src.split("if(drag_equipped_source_slot_>=0)",1)[1].split(
@@ -100,8 +116,7 @@ assert "const auto target = gear_slot_for_card(drag_target_equipment_slot_);" in
 assert "static_cast<minidayz::items::EquipmentSlot>(\n                    drag_target_equipment_slot_)" not in src
 # Item details for the selected firearm must not index a seven-element
 # equipment condition array using the UI card number 7.
-assert "equipment_.snapshot().conditions[gear_index_for_card(slot)]" in src, (
-    "Selected firearm details must read the weapon condition from slot 6")
+assert "equipment_.snapshot().conditions[gear_index_for_card(static_cast<int>(i))]" in src
 assert "equipment_.snapshot().conditions[static_cast<std::size_t>(slot)]" not in src
 assert "kOriginalInventoryBackgroundArt" in src
 # World visuals stay on the TOP 400x240 display. Every inventory,
@@ -136,7 +151,7 @@ assert '%.24s' in bottom
 assert 'return inventory_.slot_enabled(index) || (item && !item->empty())' in src
 assert "if (crafting_open_)" in bottom
 assert "if (storage_open_)" in bottom
-assert "if (details_open_)" in bottom
+assert "if(details_open_)" in bottom
 assert "kOriginalSlotArt" not in top
 assert "active_held_slot_" in top
 
@@ -152,7 +167,7 @@ assert "27.0f,27.0f,0.98f" in src, "Original item must follow touchscreen drag i
 assert "stage2_audio_.play_item_pickup();" in src
 # Tent/stash cells must not display a soda can in empty cells; real items
 # render only when their inventory slot is populated.
-storage=src.split("        if (storage_open_) {\n            // The tent item",1)[1].split("        if (crafting_open_) {",1)[0]
+storage=src.split("        if (storage_open_) {\n            // Tent/stash interaction",1)[1].split("        if (crafting_open_) {",1)[0]
 assert "kOriginalSlotArt" not in storage
 assert "if (!item || item->empty()) continue;" in storage
 assert "storage_at(" in src

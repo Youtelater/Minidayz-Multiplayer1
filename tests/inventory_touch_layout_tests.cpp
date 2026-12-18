@@ -29,7 +29,6 @@ int main(){
             assert(equipment_at(cx,cy)==-1);
             assert(kInventoryPanel.contains(cell.x,cell.y));
             assert(kInventoryPanel.contains(cell.x+cell.w-1,cell.y+cell.h-1));
-            assert(action_at(cx,cy)==-1);
             for(int other=local+1;other<kPageSize;++other)
                 assert(!overlaps(cell,inventory_cell(other,page)));
         }
@@ -44,19 +43,36 @@ int main(){
     assert(inventory_cell(3).y<inventory_cell(9).y);
     assert(inventory_at(0,0,0)==-1);
     assert(inventory_at(300,238,0)==-1);
-    for(int i=0;i<5;++i){
-        const auto b=action_rect(i);
-        assert(action_at(b.x+b.w/2,b.y+b.h/2)==i);
+    for(auto b:{kNavBag,kNavGuide,kNavPerks,kNavStorage,
+                kNavPrevious,kNavNext}){
+        assert(kInventoryPanel.contains(b.x,b.y));
+        assert(kInventoryPanel.contains(b.x+b.w-1,b.y+b.h-1));
         for(auto cell:kInventoryCells) assert(!overlaps(b,cell));
         for(auto gear:kEquipment) assert(!overlaps(b,gear));
-        assert(!overlaps(b,kPageNavigation));
     }
+    assert(kPerkPanel.contains(kPerkBuy.x,kPerkBuy.y));
+    assert(kPerkPanel.contains(kPerkBuy.x+kPerkBuy.w-1,kPerkBuy.y+kPerkBuy.h-1));
+    for(std::size_t i=0;i<kPerkCells.size();++i){
+        const auto cell=kPerkCells[i];
+        assert(kPerkPanel.contains(cell.x,cell.y));
+        assert(kPerkPanel.contains(cell.x+cell.w-1,cell.y+cell.h-1));
+        assert(perk_at(cell.x+cell.w/2,cell.y+cell.h/2)==static_cast<int>(i));
+        assert(!overlaps(cell,kPerkBuy));
+        for(std::size_t j=i+1;j<kPerkCells.size();++j)
+            assert(!overlaps(cell,kPerkCells[j]));
+    }
+    for(auto cell:kPerkCells){
+        for(auto b:{kNavBag,kNavGuide,kNavPerks,kNavStorage})
+            assert(!overlaps(cell,b));
+    }
+    assert(kInventoryPanel.contains(kInfoPopup.x,kInfoPopup.y));
+    assert(kInventoryPanel.contains(kInfoPopup.x+kInfoPopup.w-1,
+                                   kInfoPopup.y+kInfoPopup.h-1));
     // Dragging a stack left of the grid drops it. Buttons in that pane
     // are excluded, and every grid/gear cell is outside the zone.
     assert(inventory_drop_zone(20,120));
     assert(inventory_drop_zone(kInventoryCells[0].x-1,10));
     assert(!inventory_drop_zone(kInventoryCells[0].x,120));
-    assert(!inventory_drop_zone(kDetails.x+2,kDetails.y+2));
     assert(!inventory_drop_zone(kLiveNearbyPrevious.x+2,kLiveNearbyPrevious.y+2));
     assert(!inventory_drop_zone(kLiveNearbyNext.x+2,kLiveNearbyNext.y+2));
     assert(!inventory_drop_zone(-1,120));
@@ -65,10 +81,11 @@ int main(){
         assert(!inventory_drop_zone(cell.x+cell.w/2,cell.y+cell.h/2));
     for(auto gear:kEquipment)
         assert(!inventory_drop_zone(gear.x+gear.w/2,gear.y+gear.h/2));
-    assert(action_at(160,160)==-1);
-    assert(kPageNavigation.contains(12,230));
-    assert(!overlaps(kDetails,kNearby));
-    assert(!kPageNavigation.contains(30,215));
+    assert(!inventory_drop_zone(kNavPrevious.x+2,kNavPrevious.y+2));
+    assert(!inventory_drop_zone(kNavNext.x+2,kNavNext.y+2));
+    assert(!overlaps(kNavBag,kEquipment[5]));
+    assert(!overlaps(kNavPerks,kEquipment[8]));
+    assert(!overlaps(kNavStorage,kEquipment[8]));
     for (int row=0;row<kNearbyRows;++row) {
         const auto target=nearby_row(row);
         assert(target.contains(20,target.y+12));
@@ -87,7 +104,6 @@ int main(){
         for(auto gear:kEquipment)assert(!overlaps(rect,gear));
         for(auto cell:kInventoryCells)assert(!overlaps(rect,cell));
         assert(!overlaps(rect,kHandCell));
-        assert(!overlaps(rect,kDetails));
         assert(!overlaps(rect,kLiveNearbyPrevious));
         assert(!overlaps(rect,kLiveNearbyNext));
         if(row+1<kLiveNearbyRows)assert(!overlaps(rect,live_nearby_row(row+1)));

@@ -25,10 +25,30 @@ inline constexpr SourcePerk kOriginalPerkMenuOrder[kOriginalPerkCount] = {
     SourcePerk::sweethome, SourcePerk::metabolism, SourcePerk::eye,
     SourcePerk::agronom
 };
+// Original l_eng_ui.xml text 400..415, in the source perk menu order.
+// These are the real localized names, not variable-name labels.
 inline constexpr const char* kOriginalPerkMenuLabels[kOriginalPerkCount] = {
-    "HEADER", "SPOTTER", "RUNNER", "CAMEL", "HAMSTER", "SNOWBORN",
-    "FARMER", "REGEN", "MELEE DEF", "MELEE ATK", "TRUNKSTER",
-    "HUNTER", "SWEET HOME", "METABOLISM", "EYE", "AGRONOM"
+    "Sharpshooter", "Scout", "Sprinter", "Camel", "Hamster", "Snowborn",
+    "Bullet Farmer", "Survivalist", "Blocker", "Puncher", "Trunk Digger",
+    "Hunter", "Sweet home", "Red+", "Vigilance", "Agronomist"
+};
+inline constexpr const char* kOriginalPerkMenuDescriptions[kOriginalPerkCount] = {
+    "Sharpshooter\nlvl 1: Increased chance to make a headshot with ranged weapon by 10%.\nlvl 2: Increased headshot damage by 30%.",
+    "Scout\nlvl 1: You can spot other survivors from a greater distance.\nlvl 2: You can detect the hostility of other survivors.",
+    "Sprinter\nlvl 1: Movement speed increased by 5%\nlvl 2: Movement speed increased to a total of 10%",
+    "Camel\nlvl 1: Thirst rate decreases by 10%.\nlvl 2: All canned drinks gives additionaly +10 Water.",
+    "Hamster\nlvl 1: Hunger rate decreases by 10%.\nlvl 2: All canned goods gives additionaly +10 Food.",
+    "Snowborn\nlvl 1: Raining and snowing drains heat 50% slower.\nlvl 2: You get +2 heat constantly.",
+    "Bullet Farmer\nlvl 1: All found weapons will contain at least one bullet.\nlvl 2: All ammo stacks you find will contain 10 more bullets.",
+    "Survivalist\nlvl 1: Regeneration speed doubles if your health drops under 50%.\nlvl 2: You get +10% movement speed if your health drops under 20%.",
+    "Blocker\nlvl 1: Increased chance to block enemy attacks in melee fight by 5%.\nlvl 2: Increased chance to block enemy attacks in melee fight by a total of 10%.",
+    "Puncher\nlvl 1: Increased chance to deal critical hits in melee fight by 10%.\nlvl 2: Increased critical hit damage in melee fight by 30%.",
+    "Trunk Digger\nlvl 1: +20% chance to find loot in car trunks.\nlvl 2: Adds 10% chance to find 2 items in car trunks.",
+    "Hunter\nlvl 1: Animals have a smaller chance to spot you.\nlvl 2: You get 50% chance to get additional meat when skinning animals.",
+    "Sweet home\nlvl 1: Staying inside buildings adds 50% more heat.\nlvl 2: When sleeping your hunger and thirst are reduced by 30%.",
+    "Red+\nlvl 1: Lowers the blood loss when bleeding by 50%.\nlvl 2: Bleeding stops 2 times faster.",
+    "Vigilance\nLv 1: You can spot hidden enemies more easily.\nLv 2: You see a little better in the night.",
+    "Agronomist\nlvl 1: You get 50% chance to get more berries when gathering wild berries.\nlvl 2: You get 50% chance to get more harvest from your plants."
 };
 
 struct SourcePerkSnapshot {

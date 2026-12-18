@@ -88,11 +88,45 @@ inline constexpr std::array<Rect,kPageSize> kInventoryCells{{
     project_rect(-1786,706,60,60)  // UID 3119
 }};
 inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
-// Original submenu t292 (UID 3148) is on the right. Enlarge its row
-// spacing for stylus taps, and retain the existing native action IDs.
-inline constexpr Rect kActions{273,78,47,125};
-inline constexpr Rect kDetails{12,204,76,20}; // native item-info affordance in empty left pane
-inline constexpr Rect kPageNavigation{0,230,320,10};
+// Original HUD buttons 497 (bag), 288 (guide/notebook), 602 (skin face ->
+// perks) and 512 (interact, shown only next to a deployed tent/stash).
+// They sit in the unused lower-right background border, over no source slot.
+inline constexpr Rect kNavBag{240,220,18,18};
+inline constexpr Rect kNavGuide{259,226,20,13};
+inline constexpr Rect kNavPerks{280,217,18,22};
+inline constexpr Rect kNavStorage{299,220,18,18};
+inline constexpr Rect kNavPrevious{2,218,18,18};
+inline constexpr Rect kNavNext{22,218,18,18};
+// Original Info_popup t914 (400x500) centered on the 320x240 display.
+// Title at 0.175, icon at 0.40 and description at 0.60 from source imagepoints.
+inline constexpr Rect kInfoPopup{80,20,160,200};
+// Original Perks and stats menu: t660 bg_rust 800x400 at device mid and
+// the 16 t551 icons at source imagepoint positions (90px, 95px pitch).
+inline constexpr Rect kPerkPanel{35,56,250,125};
+inline constexpr Rect kPerkBuy{248,139,30,37};
+inline constexpr std::array<Rect,16> kPerkCells{{
+    {101,106,28,28}, // frame 0
+    {131,106,28,28}, // frame 1
+    {72,76,28,28},   // frame 2
+    {101,76,28,28},  // frame 3
+    {131,76,28,28},  // frame 4
+    {161,76,28,28},  // frame 5
+    {190,106,28,28}, // frame 6
+    {250,76,28,28},  // frame 7
+    {42,106,28,28},  // frame 8
+    {72,106,28,28},  // frame 9
+    {161,106,28,28}, // frame 10
+    {250,106,28,28}, // frame 11
+    {220,76,28,28},  // frame 12
+    {42,76,28,28},   // frame 13
+    {190,76,28,28},  // frame 14
+    {220,106,28,28}  // frame 15
+}};
+constexpr int perk_at(int x,int y) noexcept {
+    for(std::size_t i=0;i<kPerkCells.size();++i)
+        if(kPerkCells[i].contains(x,y))return static_cast<int>(i);
+    return -1;
+}
 inline constexpr std::array<Rect,4> kEmptyCovers{{
     project_rect(-2051,270,82,88), // t628 vest UID 734
     project_rect(-2061,400,100,96), // outerwear UID 736
@@ -116,13 +150,9 @@ constexpr int inventory_at(int x,int y,std::size_t page) noexcept {
             return static_cast<int>(page*kPageSize)+local;
     return -1;
 }
-constexpr Rect action_rect(int action) noexcept {
-    if(action==3) return kNearby;
-    if(action<0 || action>5) return {};
-    const int row=action>=4?action-1:action;
-    return {kActions.x,kActions.y+25*row,kActions.w,25};
-}
-// Source submenu t292 is anchored at the tapped item. Fit the native
+// Source submenu t648 is the dark title bar and t292 the parchment action
+// rows. Keep each row large enough for a 3DS stylus tap.
+
 // touch rows within the inventory pane, leaving the nearby list accessible.
 inline constexpr int kItemPopupRowHeight=20;
 constexpr Rect item_popup(Rect anchor,int rows) noexcept {
@@ -158,11 +188,11 @@ constexpr Rect live_nearby_row(int row) noexcept {
 inline constexpr Rect kLiveNearbyPrevious{11,190,40,12};
 inline constexpr Rect kLiveNearbyNext{54,190,40,12};
 // Drag an inventory stack left of the item grid and release it to drop the
-// stack at the survivor's feet. The Details affordance and the nearby-list
-// paging arrows stay buttons, so they are not part of the drop zone.
+// stack at the survivor's feet. Navigation buttons stay outside the zone.
 constexpr bool inventory_drop_zone(int x,int y) noexcept {
-    return x>=0 && x<kInventoryCells[0].x && y>=0 && y<kPageNavigation.y &&
-           !kDetails.contains(x,y) &&
+    return x>=0 && x<kInventoryCells[0].x && y>=0 && y<226 &&
+           !kNavPrevious.contains(x,y) &&
+           !kNavNext.contains(x,y) &&
            !kLiveNearbyPrevious.contains(x,y) &&
            !kLiveNearbyNext.contains(x,y);
 }
@@ -172,12 +202,6 @@ inline constexpr Rect kNearbyClose{120,209,80,22};
 inline constexpr Rect kNearbyNext{228,209,80,22};
 constexpr Rect nearby_row(int index) noexcept {
     return {12,34+index*27,296,25};
-}
-
-constexpr int action_at(int x,int y) noexcept {
-    for(int action=0;action<6;++action)
-        if(action_rect(action).contains(x,y))return action;
-    return -1;
 }
 
 // Tent / Supplies Stash is a different 5x3 dual-pane inventory.
