@@ -112,6 +112,11 @@ inline constexpr int kSourceDogItemHiddenOpacity = 0;
 inline constexpr int kSourceDogItemVisibleOpacity = 100;
 inline constexpr std::uint16_t kSourceDogSaddlebagRange = 200;
 inline constexpr std::uint16_t kSourceSackCaptureRange = 100;
+// Dog creation event 908538787882003 action [895,173,"run",[0,140]]
+// sets the source Bullet run speed to 140 px/s. The native stop radius 40 px
+// remains a native adaptation; the source uses overlap/collision events.
+inline constexpr float kSourceDogFollowSpeed = 140.0f;
+inline constexpr float kSourceDogFollowStopDistance = 40.0f;
 inline constexpr float kSourceSackCaptureLockSeconds = 1.0f;
 inline constexpr float kSourceSackCaptureCooldownSeconds = 1.0f;
 

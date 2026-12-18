@@ -38,6 +38,10 @@ LAYER_NAMES = ("jacket", "vest", "backpack", "helmet", "mask")
 # Rust_layer slot placeholders 4 ("Backpack") and 9 ("Outerwear") are
 # category markers. Their var0 text is not an item name.
 CATEGORY_MARKER_OBJECTS = {4, 9}
+# GUI Sub_menu recipe buttons (object 292 var0) also preview portrait frames
+# for internal recipe names such as Tent, friend_1 or wuping_h1. These names
+# are not MDZItemTable wearable items, so exclude them from gear mapping.
+SUB_MENU_RECIPE_OBJECTS = {292}
 
 
 def normalised(name: str) -> str:
@@ -153,7 +157,8 @@ def portrait_table(events):
             texts = tuple(inherited) + tuple(
                 json.dumps(c) for c in conditions
                 if not (isinstance(c, list) and c and
-                        c[0] in CATEGORY_MARKER_OBJECTS))
+                        (c[0] in CATEGORY_MARKER_OBJECTS or
+                         c[0] in SUB_MENU_RECIPE_OBJECTS)))
             names = [m.group(1) for m in
                      (name_pattern.search(t) for t in texts) if m]
             actions = node[6] if isinstance(node[6], list) else []

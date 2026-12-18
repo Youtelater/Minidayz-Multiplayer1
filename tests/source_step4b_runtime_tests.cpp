@@ -81,6 +81,13 @@ int main() {
     assert(fires.light(0));
     fires.update(12.5f);
     auto campfire_snapshot = fires.snapshot();
+    Step4bProgressSnapshot progress{};
+    progress.karma_points = -30;
+    progress.q_status = 2;
+    auto* vehicle = source_vehicle_repair::find_or_add_vehicle_slot(
+        progress.vehicles, 77ULL, 809);
+    assert(vehicle != nullptr);
+    vehicle->state.health = 600;
     const char* kFile = "/tmp/minidayz_step4b_save_test.bin";
     const char* kTemp = "/tmp/minidayz_step4b_save_test.tmp";
     std::remove(kFile);
@@ -90,9 +97,16 @@ int main() {
         nullptr, nullptr, nullptr, 0, nullptr,
         false, false, false, false, false, false, false, false, false,
         false, false, nullptr, false, WorldVisualSlot::legacy, false,
-        nullptr, nullptr, nullptr, nullptr, &s, &campfire_snapshot));
+        nullptr, nullptr, nullptr, nullptr, &s, &campfire_snapshot,
+        &progress));
     assert(load_saved_game_from_path(restored, kFile));
     assert(restored.campfires.count == 1);
+    assert(restored.progress.karma_points == -30);
+    assert(restored.progress.q_status == 2);
+    assert(restored.progress.vehicles.count == 1);
+    assert(restored.progress.vehicles.slots[0].runtime_uid == 77);
+    assert(restored.progress.vehicles.slots[0].state.health == 600);
+    assert(restored.progress.vehicles.slots[0].state.max_health == 800);
     assert(restored.campfires.fires[0].lit);
     assert(restored.campfires.fires[0].burn_remaining == 167.5f);
     assert(restored.step4b.initialized);
@@ -124,6 +138,9 @@ int main() {
     assert(!restored.step4b.initialized);
     assert(!restored.step4b.farms[0].active);
     assert(restored.campfires.count == 0);
+    assert(restored.progress.karma_points == 0);
+    assert(restored.progress.q_status == 0);
+    assert(restored.progress.vehicles.count == 0);
 
     std::remove(kFile);
     std::remove(kTemp);

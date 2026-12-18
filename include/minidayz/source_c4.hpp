@@ -4,6 +4,7 @@
 #include "minidayz/generated/source_family_members.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace minidayz::items {
@@ -44,6 +45,10 @@ struct SourceC4 {
     // 858279677552508 creates these five visual objects at 1338.
     static constexpr std::uint16_t kMuzzleFlashObject = 263;
     static constexpr std::uint16_t kHoleObject = 268;
+    // Object 271 is a Construct particle plugin instance (plugin type 10),
+    // config [images/grenadeparticles.png,110,0]. It has no behaviors, events
+    // or recoverable particle runtime parameters in the source export, so
+    // native draws no invented particle substitute.
     static constexpr std::uint16_t kParticleObject = 271;
     static constexpr std::uint16_t kGroundBurstObject = 269;
     static constexpr std::uint16_t kCarBurstObject = 821;
@@ -93,6 +98,22 @@ struct SourceC4 {
     static constexpr std::uint16_t kBuildingFamilyA = 1048;
     static constexpr std::uint16_t kBuildingFamilyB = 1051;
     static constexpr std::uint16_t kBuildingFamilyC = 1057;
+
+    // noice(x, y, radius) function 9136457099326052 only changes NPC/animal
+    // objects. Native Step 4B has no NPCs, so this notification has no target.
+    static constexpr std::uint16_t kNoiceAffectedObjects[] = {
+        478, 615, 1221, 475, 256, 720, 400, 719, 715, 693, 723
+    };
+    static constexpr std::size_t kNoiceAffectedObjectCount =
+        sizeof(kNoiceAffectedObjects) /
+        sizeof(kNoiceAffectedObjects[0]);
+    static constexpr float kNoiceRadius = 500.0f;
+    // Event 774652537358836 requires 1338 var0 <= 0, then Wait 1.0 s before
+    // noice(x, y, 800). Event 858279 destroys 1338 after Wait 0.05 + Wait 0.05
+    // = 0.10 s, so the Wait never completes in the original source.
+    static constexpr float kUnreachableNoiceWaitSeconds = 1.0f;
+    static constexpr float kUnreachableNoiceRadius = 800.0f;
+    static constexpr float kSelfDestroySeconds = 0.10f;
 
     // PlayerBase 181 and object 1337 both use full-frame rectangle masks.
     static bool overlaps_player(float x, float y, float player_x,

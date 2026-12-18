@@ -31,6 +31,45 @@ inline constexpr std::uint8_t kProtectiveCaseRolls = 20;
 inline constexpr std::size_t kProtectiveCaseMaxDrops = 6;
 inline constexpr std::int16_t kProtectiveCaseUnset = -1;
 
+// Questbox_crack child 846964004012561: if global Q_task_id == 0, call
+// Karma(perk_neiceng1 == 136 ? 0 : -10).
+// Questbox_crack child 752229582177300: if global Q_task_id == 3, set global
+// Q_status = 2, then call Karma(perk_neiceng1 == 136 ? 0 : -20).
+// perk_neiceng1 mirrors the equipped inner head mask item ID 133..136 and is
+// reset to 0 when the mask is removed. Native has no quest system, so its
+// always-default Q_task_id is 0. Karma() adds its argument to global
+// karma_points; unlock thresholds (>= 89, <= -111) are outside Step 4B.
+inline constexpr std::int32_t kProtectiveCaseClownMaskId = 136;
+inline constexpr std::int32_t kProtectiveCaseDefaultTaskId = 0;
+inline constexpr std::int32_t kProtectiveCaseClownTaskId = 3;
+inline constexpr std::int32_t kProtectiveCaseClownTaskStatus = 2;
+
+struct SourceProtectiveCaseKarma {
+    bool applies{};
+    std::int32_t delta{};
+    bool sets_q_status{};
+    std::int32_t q_status{};
+};
+
+inline constexpr std::int32_t source_protective_case_mask_code(
+    std::uint16_t underlayer_item_id) noexcept {
+    return underlayer_item_id >= 133 && underlayer_item_id <= 136
+        ? static_cast<std::int32_t>(underlayer_item_id) : 0;
+}
+
+inline constexpr SourceProtectiveCaseKarma source_protective_case_karma(
+    std::int32_t q_task_id, std::int32_t mask_code) noexcept {
+    if (q_task_id == kProtectiveCaseDefaultTaskId)
+        return {true,
+                mask_code == kProtectiveCaseClownMaskId ? 0 : -10,
+                false, 0};
+    if (q_task_id == kProtectiveCaseClownTaskId)
+        return {true,
+                mask_code == kProtectiveCaseClownMaskId ? 0 : -20,
+                true, kProtectiveCaseClownTaskStatus};
+    return {};
+}
+
 struct SourceProtectiveCaseDrop {
     std::uint8_t roll;
     std::uint16_t item;

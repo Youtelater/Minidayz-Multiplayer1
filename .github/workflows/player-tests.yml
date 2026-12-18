@@ -671,6 +671,15 @@ jobs:
       - name: Verify original Protective Case and Questbox_crack source
         run: python3 tests/test_original_protective_case_source.py
 
+      - name: Verify original Blowtorch/Car Tool Kit repair and case karma source
+        run: python3 tests/test_original_vehicle_repair_source.py
+
+      - name: Compile and Run Vehicle Repair and Step 4B Progress Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_vehicle_repair_tests.cpp -o source_vehicle_repair_tests
+          ./source_vehicle_repair_tests
+
       - name: Compile and Run Original Protective Case Tests
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \

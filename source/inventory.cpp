@@ -609,7 +609,8 @@ bool InventorySystem::apply_verified_wear_action(
     bool source_guards_satisfied, bool perk_wxnj_active) noexcept {
     if (!source_guards_satisfied) return false;
     const auto* action = source_wear_action(group_uid,event_uid,action_uid);
-    if (!action || (action->cancel_when_wxnj_active && perk_wxnj_active))
+    if (!action || action->kind != SourceWearKind::fixed ||
+        (action->cancel_when_wxnj_active && perk_wxnj_active))
         return false;
     return damage_condition_hundredths(slot_index,action->loss_hundredths);
 }

@@ -428,7 +428,8 @@ bool EquipmentSystem::apply_verified_wear_action(
     bool perk_wxnj_active) noexcept {
     if(!source_guards_satisfied) return false;
     const auto* source=source_wear_action(group_uid,event_uid,action_uid);
-    if(!source || (source->cancel_when_wxnj_active && perk_wxnj_active))
+    if(!source || source->kind != SourceWearKind::fixed ||
+       (source->cancel_when_wxnj_active && perk_wxnj_active))
         return false;
     return damage_condition_hundredths(slot,source->loss_hundredths);
 }

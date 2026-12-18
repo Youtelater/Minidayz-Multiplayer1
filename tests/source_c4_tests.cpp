@@ -46,6 +46,14 @@ int main() {
     assert(SourceC4::kParticleObject == 271);
     assert(SourceC4::kGroundBurstObject == 269);
     assert(SourceC4::kCarBurstObject == 821);
+    // noice() only affects these NPC/animal objects, none modeled natively.
+    assert(SourceC4::kNoiceAffectedObjectCount == 11);
+    assert(SourceC4::kNoiceAffectedObjects[0] == 478);
+    assert(SourceC4::kNoiceAffectedObjects[10] == 723);
+    assert(SourceC4::kNoiceRadius == 500.0f);
+    assert(SourceC4::kUnreachableNoiceRadius == 800.0f);
+    assert(SourceC4::kUnreachableNoiceWaitSeconds == 1.0f);
+    assert(SourceC4::kSelfDestroySeconds == 0.10f);
     assert(SourceC4::kMuzzleFlashFadeSeconds == 0.2f);
     assert(SourceC4::kHoleFadeSeconds == 1.0f);
     assert(SourceC4::kGroundBurstWaitSeconds == 10.0f);

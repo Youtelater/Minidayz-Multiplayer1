@@ -72,6 +72,8 @@
 #include "minidayz/source_ground_place_items.hpp"
 #include "minidayz/source_map_reveal_items.hpp"
 #include "minidayz/step4b_runtime.hpp"
+#include "minidayz/step4b_progress.hpp"
+#include "minidayz/source_vehicle_repair.hpp"
 #include "minidayz/source_hacksaw.hpp"
 #include "minidayz/ground_loot.hpp"
 #include "minidayz/original_car_trunk.hpp"
@@ -193,6 +195,9 @@ public:
         }
         if (restored && !source_campfires_.restore(restored->campfires))
             source_campfires_.clear();
+        step4b_progress_=minidayz::items::Step4bProgressSnapshot{};
+        if (restored && minidayz::items::valid_step4b_progress(restored->progress))
+            step4b_progress_=restored->progress;
         if (restored && !tents_.restore(restored->tents))
             tents_.clear();
         if (restored && !stashes_.restore(restored->stashes))
@@ -313,6 +318,8 @@ public:
             source_map_reveal_=step4b_.map_reveal;
         }
         if(!source_campfires_.restore(restored->campfires))return false;
+        if(!minidayz::items::valid_step4b_progress(restored->progress))return false;
+        step4b_progress_=restored->progress;
         saved_terminal_=restored->terminal;
         saved_terminal_pending_=true;
         pending_craft_recipe_=restored->pending_craft.recipe_index;
@@ -1900,8 +1907,9 @@ public:
             const auto& p=player_.state();
             const float dx=p.x-step4b_.dog_x,dy=p.y-step4b_.dog_y;
             const float dist=std::hypot(dx,dy);
-            if(dist>40.0f){
-                const float step=std::min(dist-40.0f,100.0f*dt);
+            if(dist>kSourceDogFollowStopDistance){
+                const float step=std::min(dist-kSourceDogFollowStopDistance,
+                    kSourceDogFollowSpeed*dt);
                 if(dist>0.001f){
                     step4b_.dog_x+=dx/dist*step;
                     step4b_.dog_y+=dy/dist*step;
@@ -2001,6 +2009,9 @@ public:
     void step4b_reset_world_for_travel() noexcept {
         using namespace minidayz::items;
         source_campfires_.clear();
+        // Karma and Q_status are player-wide globals; vehicles belong to the
+        // old generated world and are regenerated in the new one.
+        step4b_progress_.vehicles = {};
         for(auto& explosion:source_c4_explosions_)explosion={};
         for(auto& visuals:source_c4_visuals_)visuals={};
         Step4bRuntimeSnapshot fresh{};
@@ -2100,6 +2111,10 @@ public:
             return use_source_weapon_case(slot,secondary);
         if(!secondary && item_id==minidayz::items::kSourcePistolHolsterItemId)
             return use_source_pistol_holster(slot);
+        // Original Blowtorch 144 and Car Tool Kit 59 vehicle repair.
+        if(item_id==minidayz::items::source_vehicle_repair::kBlowtorchItemId ||
+           item_id==minidayz::items::source_vehicle_repair::kCarToolKitItemId)
+            return use_source_vehicle_repair(slot,item_id,secondary);
         // Root item 747 primary branch 392360777349598: C-4 is placed after
         // Wait 2, not thrown. Detonation is the A interaction on object 1337.
         if(!secondary && item_id==minidayz::items::SourceC4::kItemId)
@@ -2248,6 +2263,82 @@ public:
             minidayz::OriginalWorldSound::adrenalineUse);
         source_adrenaline_.start();
         source_survival_.complete_item(minidayz::items::ItemUseRuntime::kAdrenaline,false);
+        return true;
+    }
+
+    // Original item_activate branch 4214737741752576 (Blowtorch 144 and Car
+    // Tool Kit 59) and item_activate2 branch 3890676334551161 (Blowtorch).
+    bool use_source_vehicle_repair(std::size_t slot,std::uint16_t item_id,
+                                   bool secondary) noexcept {
+        using namespace minidayz::items::source_vehicle_repair;
+        using minidayz::OriginalWorldSound;
+        if(!player_.state().alive || item_use_runtime_.busy() ||
+           step4b_lock_seconds_>0.0f)return false;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id ||
+           !is_repair_tool(item_id))return false;
+        const auto& actor=player_.state();
+        std::size_t nearest=world_.placement_count();
+        float best=std::numeric_limits<float>::max();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || !world_.source_placement_active(*p) ||
+               !is_vehicle_object(p->object))continue;
+            if(!minidayz::world_source::source_player_overlaps_world_sprite(
+                   *p,{actor.x,actor.y},p->origin_x,p->origin_y))continue;
+            const float d=std::hypot(p->x-actor.x,p->y-actor.y);
+            if(d<best){best=d;nearest=i;}
+        }
+        if(secondary){
+            // item_activate2 only has a Blowtorch 144 branch.
+            if(item_id!=kBlowtorchItemId)return true;
+            if(nearest==world_.placement_count())return true;
+            auto& placement=*world_.placement(nearest);
+            const auto key=placement.runtime_uid ? placement.runtime_uid :
+                ((std::uint64_t{1}<<62)|static_cast<std::uint64_t>(nearest+1));
+            VehicleRepairState state=default_vehicle_state(placement.object);
+            if(const auto* existing=find_vehicle_slot(
+                   step4b_progress_.vehicles,key))state=existing->state;
+            // Native never stores metal sheet ground object 1199 var0=1:
+            // root source events create 1199 with default var0=0 only.
+            const auto outcome=source_reinforce_vehicle(
+                state,item_id,false,true,false);
+            if(outcome.applied){
+                if(auto* existing=find_vehicle_slot(
+                       step4b_progress_.vehicles,key))existing->state=state;
+                else if(!add_vehicle_slot(step4b_progress_.vehicles,key,state))
+                    return true;
+                stage2_audio_.play_original_world_sound(
+                    OriginalWorldSound::actionRepair);
+                step4b_lock_seconds_=outcome.lock_seconds;
+            }
+            return true;
+        }
+        if(nearest==world_.placement_count()){
+            // Source returns "lol" and logs 89; the tool is not consumed.
+            return true;
+        }
+        auto& placement=*world_.placement(nearest);
+        const auto key=placement.runtime_uid ? placement.runtime_uid :
+            ((std::uint64_t{1}<<62)|static_cast<std::uint64_t>(nearest+1));
+        VehicleRepairState state=default_vehicle_state(placement.object);
+        if(const auto* existing=find_vehicle_slot(
+               step4b_progress_.vehicles,key))state=existing->state;
+        const auto outcome=source_repair_vehicle(state,item_id,false);
+        if(outcome.result!=RepairResult::repaired || !outcome.consume_tool)
+            return true;
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        if(auto* existing=find_vehicle_slot(
+               step4b_progress_.vehicles,key))existing->state=state;
+        else if(!add_vehicle_slot(step4b_progress_.vehicles,key,state))
+            return true;
+        inventory_=next;
+        // action_repair_0 at -5 dB, 189:272 return -1 consumes one tool, then
+        // child 212875 sets player var21 and Wait(5).
+        stage2_audio_.play_original_world_sound(
+            OriginalWorldSound::actionRepair);
+        step4b_lock_seconds_=kRepairLockSeconds;
         return true;
     }
 
@@ -2597,6 +2688,15 @@ public:
                        survivor.x+static_cast<float>(row.dx),
                        survivor.y+static_cast<float>(row.dy)))return false;
             }
+            // Questbox_crack child 846964004012561 / 752229582177300:
+            // Q_task_id is 0 because native has no quest system. Karma is
+            // +0 for Clown Mask 136, otherwise -10. Both events run before
+            // the roll branches, so apply them before the save transaction.
+            (void)minidayz::items::apply_protective_case_karma(
+                scene->step4b_progress_,
+                minidayz::items::kProtectiveCaseDefaultTaskId,
+                scene->equipment_.equipped(
+                    minidayz::items::EquipmentSlot::underlayer));
             // Source Save_run_progress runs before Questbox_crack. Native
             // writes the run save after the loot transaction so the new
             // ground drops are not lost on exit.
@@ -2709,9 +2809,16 @@ public:
         }
         minidayz::items::CampfireSystem::Snapshot campfires_snapshot{};
         if(&world==&world_)campfires_snapshot=source_campfires_.snapshot();
+        minidayz::items::Step4bProgressSnapshot progress_snapshot{};
+        if(&world==&world_){
+            progress_snapshot=step4b_progress_;
+        }else{
+            progress_snapshot.karma_points=step4b_progress_.karma_points;
+            progress_snapshot.q_status=step4b_progress_.q_status;
+        }
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot,&campfires_snapshot))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot,&campfires_snapshot,&progress_snapshot))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -8654,6 +8761,7 @@ private:
         for(auto& explosion:source_c4_explosions_)explosion={};
         for(auto& visuals:source_c4_visuals_)visuals={};
         step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        step4b_progress_=minidayz::items::Step4bProgressSnapshot{};
         source_map_reveal_={};
         step4b_lock_seconds_=0.0f;
         source_dead_animation_elapsed_=0.0f;
@@ -9119,6 +9227,7 @@ private:
     minidayz::items::ItemUseRuntime item_use_runtime_{};
     minidayz::items::MapRevealState source_map_reveal_{};
     minidayz::items::Step4bRuntimeSnapshot step4b_{};
+    minidayz::items::Step4bProgressSnapshot step4b_progress_{};
     float step4b_lock_seconds_{};
     minidayz::stage1::SourceEnergyDrinkBoost source_energy_drink_{};
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
