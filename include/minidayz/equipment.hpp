@@ -114,6 +114,8 @@ public:
         return quick?loaded_ammo_.quick:loaded_ammo_.primary;
     }
     bool restore_loaded_ammo(const LoadedAmmoSnapshot& saved) noexcept;
+    // Consume one round from the magazine after a verified source shot.
+    bool consume_loaded_ammo(bool quick) noexcept;
     WeaponItemState weapon_state(bool quick) const noexcept {
         auto s=attachments_[quick?1:0];s.loaded=loaded_ammo(quick);return s;
     }

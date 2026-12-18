@@ -644,6 +644,14 @@ bool EquipmentSystem::restore_loaded_ammo(const LoadedAmmoSnapshot& saved) noexc
     loaded_ammo_=saved;
     return true;
 }
+
+bool EquipmentSystem::consume_loaded_ammo(bool quick) noexcept {
+    auto& loaded=quick?loaded_ammo_.quick:loaded_ammo_.primary;
+    if(loaded.count==0)return false;
+    --loaded.count;
+    if(loaded.count==0)loaded.ammo=0;
+    return true;
+}
 const SourceReloadRule* EquipmentSystem::reload_from_inventory(
     InventorySystem& inventory,std::size_t slot,bool quick) noexcept {
     const auto* item=inventory.slot(slot);

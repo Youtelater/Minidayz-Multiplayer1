@@ -682,6 +682,15 @@ int main() {
         assert(eq.detach_to_inventory(inv,17,false));
         assert(eq.weapon_state(false).scope==0 && inv.count(76)==1);
         assert(eq.loaded_ammo(true).count==5);
+        // Source firing consumes one loaded round; the last round clears the
+        // loaded ammo type so the existing snapshot validity stays true.
+        for(int round=0;round<5;++round) assert(eq.consume_loaded_ammo(true));
+        assert(eq.loaded_ammo(true).count==0 && eq.loaded_ammo(true).ammo==0);
+        assert(!eq.consume_loaded_ammo(true));
+        assert(eq.consume_loaded_ammo(false));
+        assert(eq.loaded_ammo(false).count==29);
+        auto empty_snapshot=eq.loaded_ammo_snapshot();
+        assert(eq.restore_loaded_ammo(empty_snapshot));
         SourceReloadTimeline animation;
         unsigned events=0;
         assert(animation.begin(*rule,false,[&](unsigned family,unsigned step){

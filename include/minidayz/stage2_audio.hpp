@@ -52,6 +52,9 @@ public:
     // The event executor must choose the cue only after original conditions.
     void play_original_world_sound(OriginalWorldSound cue) noexcept;
     void play_original_reload_sound(items::SourceReloadCue cue,float gain) noexcept;
+    // Play one original combat WAV by its source basename (for example
+    // "mosin_1" or "punch_swipes_0") on the dedicated combat voice.
+    void play_original_combat_sound(const char* wav_base,float gain) noexcept;
     void play_footstep(terrain::FootstepSurface surface, std::uint32_t choice) noexcept;
     void start_menu_ambience() noexcept;
     void set_environment_ambience(bool night,bool winter=false) noexcept;
@@ -116,6 +119,8 @@ private:
     int loaded_reload_cue_{-1};
     int reload_voice_{-1};
     float reload_gain_{1.0f};
+    char loaded_combat_wav_[48]{};
+    float combat_gain_{1.0f};
     bool campfire_loop_playing_{};
     bool campfire_loop_attempted_{};
 };

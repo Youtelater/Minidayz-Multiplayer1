@@ -264,7 +264,8 @@ void Stage2Audio::play(std::size_t which) noexcept {
          cue==static_cast<int>(OriginalWorldSound::c4Boom) ||
          cue==static_cast<int>(OriginalWorldSound::actionRepair));
     const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
-                     (which==16u || which==17u)?0.56234133f:
+                     which==16u?combat_gain_:
+                     which==17u?0.56234133f:
                      (which==12 && menu_ambience_)?0.31622777f:
                      which==13u &&
                        cue==static_cast<int>(OriginalWorldSound::f1Explode) ?
@@ -438,6 +439,25 @@ void Stage2Audio::play_original_reload_sound(items::SourceReloadCue cue,float ga
         loaded_reload_cue_=static_cast<int>(index);
     }
     reload_gain_=gain;
+    play(voice);
+}
+
+void Stage2Audio::play_original_combat_sound(const char* wav_base,
+                                              float gain) noexcept {
+    if(muted_ || !audio_ready() || !wav_base || !*wav_base)return;
+    constexpr std::size_t voice=16u;
+    if(csnd_ready_ && csnd_channels_[voice]<0)return;
+    if(std::strcmp(loaded_combat_wav_,wav_base)!=0){
+        stop_voice(voice);
+        if(clips_[voice].pcm)linearFree(clips_[voice].pcm);
+        clips_[voice]={};waves_[voice]={};
+        loaded_combat_wav_[0]=0;
+        char path[96]{};
+        std::snprintf(path,sizeof(path),"romfs:/wav/%s.wav",wav_base);
+        if(!load_wav(path,clips_[voice]))return;
+        std::snprintf(loaded_combat_wav_,sizeof(loaded_combat_wav_),"%s",wav_base);
+    }
+    combat_gain_=gain;
     play(voice);
 }
 

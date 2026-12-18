@@ -53,6 +53,7 @@
 #include "minidayz/source_stimulant.hpp"
 #include "minidayz/source_terminal_visuals.hpp"
 #include "minidayz/source_throwable.hpp"
+#include "minidayz/source_combat.hpp"
 #include "minidayz/source_c4.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
@@ -295,6 +296,7 @@ public:
                 !equipment_.restore_weapon_state(restored->equipped_weapon_state[0],false) ||
                 !equipment_.restore_weapon_state(restored->equipped_weapon_state[1],true))return false;
         reload_timeline_.clear();
+        source_combat_reset();
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
@@ -356,6 +358,274 @@ public:
         stage2_audio_.play_original_reload_sound(
             minidayz::items::source_reload_cue(family,step,alternate),
             minidayz::items::source_reload_cue_gain(family,step));
+    }
+    // Step 5 combat: native ZR fires the active firearm toward player facing
+    // and ZL strikes with the hands-slot melee item. All damage, spread, aim
+    // recovery, fire delay, crit chance and wear come from source_combat.hpp
+    // and the verified original item descriptions.
+    static constexpr float kSourceBulletSpeed = 520.0f;
+    static constexpr float kSourceBulletRange = 650.0f;
+    static constexpr float kSourceBulletHitRadius = 12.0f;
+    static constexpr float kSourceMeleeReach = 46.0f;
+    static constexpr std::size_t kSourceBulletCapacity = 32;
+    struct SourceCombatBullet {
+        float x{}, y{}, vx{}, vy{}, remaining{};
+        float base_damage{};
+        std::uint8_t headshot_percent{};
+        bool active{};
+    };
+    std::array<SourceCombatBullet,kSourceBulletCapacity> source_bullets_{};
+    std::size_t source_bullet_cursor_{};
+    minidayz::items::SourceCombatDispersion source_dispersion_{};
+    float source_combat_cooldown_ms_{};
+    float source_combat_feedback_seconds_{};
+    char source_combat_feedback_[40]{};
+
+    void source_combat_reset() noexcept {
+        source_bullets_.fill(SourceCombatBullet{});
+        source_bullet_cursor_=0;
+        source_combat_cooldown_ms_=0.0f;
+        source_combat_feedback_seconds_=0.0f;
+        source_combat_feedback_[0]='\0';
+        source_dispersion_.clear();
+    }
+    void source_combat_set_feedback(const char* text, float seconds) noexcept {
+        std::snprintf(source_combat_feedback_,sizeof(source_combat_feedback_),"%s",text);
+        source_combat_feedback_seconds_=seconds;
+    }
+    void source_facing_unit(float& dx, float& dy) const noexcept {
+        using minidayz::PlayerFacing;
+        dx=player_.state().facing==PlayerFacing::left?-1.0f:
+           player_.state().facing==PlayerFacing::right?1.0f:0.0f;
+        dy=player_.state().facing==PlayerFacing::up?-1.0f:
+           player_.state().facing==PlayerFacing::down?1.0f:0.0f;
+    }
+    minidayz::items::SourceAimModifiers source_aim_modifiers(
+            std::uint16_t item,bool quick) const noexcept {
+        const auto state=equipment_.weapon_state(quick);
+        minidayz::items::SourceAimModifiers mods{};
+        mods.var17=state.scope;
+        mods.var18=state.silencer;
+        mods.var20=state.grip;
+        // gunjiaojia is not one of the 16 SourcePerk entries.
+        mods.perk_gunjiaojia=false;
+        (void)item;
+        return mods;
+    }
+    const char* source_firearm_sound_name(std::uint16_t item,bool quick,
+                                          std::uint32_t draw) const noexcept {
+        switch(item){
+        case 151: { static constexpr const char* s[]={"fnx_1","fnx_2"}; return s[draw&1u]; }
+        case 152: { static constexpr const char* s[]={"colt_1","colt_2"}; return s[draw&1u]; }
+        case 153: return "magnum_single_1";
+        case 165: { static constexpr const char* s[]={"amph_1","amph_2"}; return s[draw&1u]; }
+        case 170: { static constexpr const char* s[]={"glock19_single_1","glock19_single_2"}; return s[draw&1u]; }
+        case 154: case 171: { static constexpr const char* s[]={"izh_1","izh_2"}; return s[draw&1u]; }
+        case 155: { static constexpr const char* s[]={"remington_1","remington_2"}; return s[draw&1u]; }
+        case 156: case 172: { static constexpr const char* s[]={"mosin_1","mosin_2","mosin_3"}; return s[draw%3u]; }
+        case 157: { static constexpr const char* s[]={"SKS_close_0","SKS_close_1"}; return s[draw&1u]; }
+        case 158: { static constexpr const char* s[]={"m4_single_2","m4_single_1"}; return s[draw&1u]; }
+        case 159: return "akm_5";
+        case 160: { static constexpr const char* s[]={"Ak74_1","Ak74_2","Ak74_3"}; return s[draw%3u]; }
+        case 162: return "l85";
+        case 163: case 164: return "Bow_1";
+        case 166: return "sporter_22";
+        case 167: return "repeater";
+        case 168: { static constexpr const char* s[]={"svd_single_0","svd_single_1"}; return s[draw&1u]; }
+        case 169: { static constexpr const char* s[]={"mp5k_single_0","mp5k_single_1"}; return s[draw&1u]; }
+        case 173: { static constexpr const char* s[]={"ump45_single_1","ump45_single_2"}; return s[draw&1u]; }
+        case 177: { static constexpr const char* s[]={"fn_fal_single_1","fn_fal_single_2"}; return s[draw&1u]; }
+        case 179: return "vss_shot_3";
+        case 180: return "saiga12";
+        default: break;
+        }
+        (void)quick;
+        return nullptr;
+    }
+    bool source_combat_firearm_busy() const noexcept {
+        return reload_timeline_.busy() || item_use_runtime_.busy() ||
+               !player_.state().alive;
+    }
+    std::uint16_t source_active_firearm(bool& quick) const noexcept {
+        quick=active_quick_pistol_ && equipment_.quick_pistol()!=0;
+        return quick?equipment_.quick_pistol():
+            equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
+    }
+    void source_spawn_bullet(float angle,float base_damage,
+                             std::uint8_t headshot_percent) noexcept {
+        SourceCombatBullet& bullet=
+            source_bullets_[source_bullet_cursor_%kSourceBulletCapacity];
+        ++source_bullet_cursor_;
+        const float dx=std::cos(angle),dy=std::sin(angle);
+        const auto& p=player_.state();
+        bullet.x=p.x+dx*8.0f;
+        bullet.y=p.y+dy*8.0f-2.0f;
+        bullet.vx=dx*kSourceBulletSpeed;
+        bullet.vy=dy*kSourceBulletSpeed;
+        bullet.remaining=kSourceBulletRange;
+        bullet.base_damage=base_damage;
+        bullet.headshot_percent=headshot_percent;
+        bullet.active=true;
+    }
+    bool source_try_firearm() noexcept {
+        if(source_combat_firearm_busy() || source_combat_cooldown_ms_>0.0f)
+            return false;
+        bool quick=false;
+        const std::uint16_t item=source_active_firearm(quick);
+        const auto* stats=minidayz::items::source_firearm_stats(item);
+        if(!stats)return false;
+        const auto loaded=equipment_.loaded_ammo(quick);
+        if(loaded.count==0){
+            stage2_audio_.play_original_combat_sound("empty_click",0.7f);
+            source_combat_set_feedback("RELOAD",0.8f);
+            source_combat_cooldown_ms_=120.0f;
+            return true;
+        }
+        const auto mods=source_aim_modifiers(item,quick);
+        const float spread=source_dispersion_.shot_spread(item,quick,mods);
+        float fx=0.0f,fy=0.0f;
+        source_facing_unit(fx,fy);
+        const float facing_angle=std::atan2(fy,fx);
+        auto& random=world_.source_random();
+        const float spread_unit=minidayz::items::source_shot_unit(random());
+        const float damage_unit=minidayz::items::source_shot_unit(random());
+        const float angle=facing_angle+(spread_unit*2.0f-1.0f)*spread*0.01745329f;
+        const float base=minidayz::items::source_firearm_base_damage(*stats,damage_unit);
+        const auto state=equipment_.weapon_state(quick);
+        const float scope_bonus=minidayz::items::source_scope_headshot_bonus(
+            item,quick,state.scope,state.silencer);
+        const std::uint8_t headshot_percent=
+            minidayz::items::source_headshot_chance_percent(scope_bonus,
+                perks_.level(minidayz::items::SourcePerk::header));
+        source_spawn_bullet(angle,base,headshot_percent);
+        (void)equipment_.consume_loaded_ammo(quick);
+        if(quick) (void)equipment_.damage_quick_pistol_hundredths(stats->wear_hundredths);
+        else (void)equipment_.damage_condition_hundredths(
+            minidayz::items::EquipmentSlot::weapon,stats->wear_hundredths);
+        source_combat_cooldown_ms_=static_cast<float>(stats->shot_delay_ms);
+        if(const char* wav=source_firearm_sound_name(item,quick,
+               static_cast<std::uint32_t>(random()))){
+            stage2_audio_.play_original_combat_sound(wav,0.9f);
+        }
+        return true;
+    }
+    void source_try_melee() noexcept {
+        if(source_combat_firearm_busy() || source_combat_cooldown_ms_>0.0f)
+            return;
+        const std::uint16_t hands=equipment_.equipped(
+            minidayz::items::EquipmentSlot::hands);
+        const auto* stats=minidayz::items::source_melee_stats(hands);
+        if(!stats){
+            source_combat_set_feedback("NO MELEE WEAPON",0.8f);
+            return;
+        }
+        auto& random=world_.source_random();
+        if(const char* wav=(random()&1u)?"punch_swipes_1":"punch_swipes_0")
+            stage2_audio_.play_original_combat_sound(wav,0.85f);
+        float fx=0.0f,fy=0.0f;
+        source_facing_unit(fx,fy);
+        int best=-1;
+        float best_distance=kSourceMeleeReach+12.0f;
+        for(std::size_t i=0;i<npcs_.count();++i){
+            const auto* actor=npcs_.actor(i);
+            if(!actor || !actor->alive)continue;
+            const float dx=actor->x-player_.state().x;
+            const float dy=actor->y-player_.state().y;
+            const float forward=dx*fx+dy*fy;
+            if(forward<0.0f)continue;
+            const float distance=std::hypot(dx,dy);
+            if(distance<best_distance){
+                best_distance=distance;
+                best=static_cast<int>(i);
+            }
+        }
+        source_combat_cooldown_ms_=static_cast<float>(stats->attack_speed_ms);
+        if(best<0){
+            source_combat_set_feedback("NO TARGET",0.6f);
+            return;
+        }
+        const float damage_unit=minidayz::items::source_shot_unit(random());
+        const float crit_unit=minidayz::items::source_shot_unit(random());
+        const auto hit=minidayz::items::source_melee_hit(*stats,damage_unit,
+            crit_unit,perks_.level(minidayz::items::SourcePerk::meleeatk));
+        npcs_.damage(static_cast<std::size_t>(best),hit.damage);
+        if(stats->wear_hundredths)
+            (void)equipment_.damage_condition_hundredths(
+                minidayz::items::EquipmentSlot::hands,stats->wear_hundredths);
+        source_combat_set_feedback(hit.critical?"CRITICAL HIT":"HIT",0.5f);
+    }
+    void source_combat_update(const minidayz::InputState& input,float dt) noexcept {
+        if(paused_) return;
+        const float step=std::max(0.0f,dt);
+        source_combat_cooldown_ms_=std::max(0.0f,source_combat_cooldown_ms_-step*1000.0f);
+        source_combat_feedback_seconds_=std::max(0.0f,
+            source_combat_feedback_seconds_-step);
+        bool quick=false;
+        const std::uint16_t firearm=source_active_firearm(quick);
+        const auto mods=source_aim_modifiers(firearm,quick);
+        const auto intent=read_player_movement(input);
+        const bool moving=std::hypot(intent.move_x,intent.move_y)>0.001f;
+        (void)source_dispersion_.update(firearm,quick,step,moving,mods);
+        if(player_.state().alive && !minimap_open_ &&
+           !crafting_open_ && !nearby_open_ && !storage_open_ &&
+           !perks_open_ && !details_open_ && !source_throwable_.active()){
+            if(input.pressed & KEY_ZR){
+                if(minidayz::items::source_firearm_stats(firearm)) (void)source_try_firearm();
+                else source_try_melee();
+            }
+            if(input.pressed & KEY_ZL) source_try_melee();
+        }
+        for(auto& bullet:source_bullets_){
+            if(!bullet.active)continue;
+            auto segment_hit=[&](float ax,float ay,float bx,float by,
+                                 float cx,float cy,float& out_t) noexcept {
+                const float abx=bx-ax,aby=by-ay;
+                const float length_sq=abx*abx+aby*aby;
+                float t=length_sq>0.0001f?
+                    ((cx-ax)*abx+(cy-ay)*aby)/length_sq:0.0f;
+                t=std::max(0.0f,std::min(1.0f,t));
+                const float px=ax+abx*t,py=ay+aby*t;
+                const float dx=cx-px,dy=cy-py;
+                out_t=t;
+                return dx*dx+dy*dy<=
+                    kSourceBulletHitRadius*kSourceBulletHitRadius;
+            };
+            const float nx=bullet.x+bullet.vx*step;
+            const float ny=bullet.y+bullet.vy*step;
+            const float travel=std::hypot(bullet.vx,bullet.vy)*step;
+            bullet.remaining-=travel;
+            int hit_index=-1;
+            float hit_t=2.0f;
+            for(std::size_t i=0;i<npcs_.count();++i){
+                const auto* actor=npcs_.actor(i);
+                if(!actor || !actor->alive)continue;
+                float t=0.0f;
+                if(segment_hit(bullet.x,bullet.y,nx,ny,actor->x,actor->y-2.0f,t) &&
+                   t<hit_t){
+                    hit_t=t;
+                    hit_index=static_cast<int>(i);
+                }
+            }
+            if(hit_index>=0){
+                auto& random=world_.source_random();
+                const float damage_unit=minidayz::items::source_shot_unit(random());
+                const bool headshot=minidayz::items::source_shot_unit(random())*100.0f <
+                    static_cast<float>(bullet.headshot_percent);
+                const float damage=minidayz::items::source_bullet_hit_damage(
+                    bullet.base_damage,damage_unit,headshot,
+                    perks_.level(minidayz::items::SourcePerk::header));
+                npcs_.damage(static_cast<std::size_t>(hit_index),damage);
+                bullet.active=false;
+                continue;
+            }
+            if(blocked(this,nx,ny) || bullet.remaining<=0.0f ||
+               step<=0.0f){
+                bullet.active=false;
+                continue;
+            }
+            bullet.x=nx;
+            bullet.y=ny;
+        }
     }
     bool try_reload_from_inventory(std::size_t slot,bool quick) noexcept {
         if(reload_timeline_.busy() || item_use_runtime_.busy() ||
@@ -4291,6 +4561,7 @@ public:
         source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
         if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
                                      &WorldPreviewScene::blocked, this);
+        source_combat_update(input,dt);
         // The old 2-second synchronous world journal + survivor write
         // blocked this input/update thread during movement. Retain a due
         // checkpoint until the player is genuinely idle. Use raw intent
@@ -5414,6 +5685,11 @@ public:
             renderer.draw_solid_rect(pellet.x-1.5f,pellet.y-1.5f,3.0f,3.0f,
                 C2D_Color32(255,220,120,255),throw_depth+0.002f);
         }
+        for(const auto& bullet:source_bullets_){
+            if(!bullet.active)continue;
+            renderer.draw_solid_rect(bullet.x-2.0f,bullet.y-1.0f,4.0f,2.0f,
+                C2D_Color32(255,236,170,255),throw_depth+0.003f);
+        }
 
         };
         const auto draw_player=[&](bool reserve_only){
@@ -6358,6 +6634,9 @@ private:
             renderer.draw_solid_rect(290,31,102,16,C2D_Color32(31,28,23,230),0.89f);
             renderer.draw_text(label,295,32,0.32f);
         }
+        if(source_combat_feedback_seconds_>0.0f && source_combat_feedback_[0])
+            renderer.draw_text(source_combat_feedback_,8,41,0.26f,
+                C2D_Color32(255,225,120,255));
         // Gameplay notifications must remain accessible after moving the HUD.
         if(item_use_runtime_.busy()){
             char treatment[48]{};
@@ -8837,6 +9116,7 @@ private:
         active_held_slot_=minidayz::items::EquipmentSlot::hands;
         active_quick_pistol_=false;
         reload_timeline_.clear();
+        source_combat_reset();
         drag_moved_=false;
         drag_source_slot_=-1;
         drag_equipped_source_slot_=-1;
