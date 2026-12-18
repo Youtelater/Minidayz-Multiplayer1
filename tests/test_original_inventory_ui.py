@@ -99,6 +99,20 @@ for old,new in (("label=\"Skin\"","Flay"),("label=\"Fish\"","Start fishing"),
                 ("label=\"Equip holster\"","Holster in boots")):
     assert old not in src, old
     assert f"label=\"{new}\"" in src, new
+# More exact source labels: l_eng_ui.xml 489 Install flashlight,
+# 563 Install over tent, 487 Filter lake water, 304 Toggle, 302 Eject,
+# 463 Remove, 464 Store, 448 Take out, 452 Equip, 324 Use.
+for old in ("Attach light","Fire flare","Hang lights","Install on dog",
+            "Toggle device","Eject battery","Remove mask","Remove liner",
+            "Retrieve primary","Store in holster","Draw holster pistol",
+            "Sling melee","Draw slung melee",'"Collect"'):
+    assert old not in src, old
+for new in ('label="Install flashlight"','label="Install over tent"',
+            'menu.add(5,"Filter lake water")','menu.add(4,"Toggle")',
+            'menu.add(5,"Eject")','menu.add(5,"Remove")',
+            '"Take out":"Store"','?"Store":"Take out"',
+            'label="Take out"','label="Equip"'):
+    assert new in src, new
 assert "kOriginalPerkMenuDescriptions" in src
 assert "kOriginalPerkMenuLabels" in (R/"include/minidayz/perks.hpp").read_text()
 assert "Detach Scope" in src and "Detach Suppressor" in src

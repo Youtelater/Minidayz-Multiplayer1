@@ -6846,12 +6846,12 @@ private:
                     if(id==86 || id==87)label="Start fishing";
                     if(id==22)label="Use";
                     if(id==214)label="Deploy generator";
-                    if(id==146 || id==723)label="Attach light";
-                    if(id==103)label="Fire flare";
-                    if(id==788)label="Hang lights";
-                    if(id==41)label="Equip rope";
+                    if(id==146 || id==723)label="Install flashlight";
+                    if(id==103)label="Use";
+                    if(id==788)label="Install over tent";
+                    if(id==41)label="Equip";
                     if(id==42 || id==43 || id==44)label="Flay";
-                    if(id==716 || id==717)label="Install on dog";
+                    if(id==716 || id==717)label="Equip";
                     if(id==709)label="Recall dog";
                     if(id==40)label="Bag chicken";
                     if(id==778 || id==779)label="Release";
@@ -6867,12 +6867,12 @@ private:
                     if(id==26 && item->count>=3)label="Craft rope";
                     if(id==40)label="Bag pig";
                     if(id==22)label="Charge battery";
-                    if(id==755)label="Retrieve primary";
+                    if(id==755)label="Take out";
                 }
                 if(label)menu.add(secondary,label);
             }
             if(item->count>1)menu.add(4,"Split");
-            if(id==759)menu.add(5,"Collect");
+            if(id==759)menu.add(5,"Filter lake water");
             // Native drop remains on L, while drag-and-drop equipment and
             // attachment operations remain unchanged.
         }else if(selected_equipment_slot_>=0 && selected_equipment_slot_<7){
@@ -6891,16 +6891,18 @@ private:
             }
             if(card==0 && equipment_.equipped(EquipmentSlot::underlayer) &&
                step4b_headgear_var7(equipment_.equipped(EquipmentSlot::head))==0)
-                menu.add(5,equipment_.source_mask_filter_charge()>=0 ? "Remove mask" : "Remove liner");
+                menu.add(5,"Remove");
             if(card==0 && step4b_headgear_var7(equipment_.equipped(EquipmentSlot::head))!=0){
-                menu.add(4,"Toggle device");
+                // Source l_eng_ui.xml 304 Toggle, 302 Eject.
+                menu.add(4,"Toggle");
                 if(step4b_.headgear_battery.battery_present_var20)
-                    menu.add(5,"Eject battery");
+                    menu.add(5,"Eject");
             }
             if(card==4 && step4b_.sling.rope_equipped){
+                // Source l_eng_ui.xml 464 Store, 448 Take out.
                 menu.add(5,step4b_.sling.slung_item_id!=0 &&
                     !equipment_.equipped(EquipmentSlot::hands)?
-                    "Draw slung melee":"Sling melee");
+                    "Take out":"Store");
             }
             if(card<2 && equipment_.can_tear_equipped(gear))
                 menu.add(1,"Tear into rags");
@@ -6926,8 +6928,7 @@ private:
                 }
             }
             if(quick && step4b_.holster.equipped)
-                menu.add(5,equipment_.quick_pistol()?
-                    "Store in holster":"Draw holster pistol");
+                menu.add(5,equipment_.quick_pistol()?"Store":"Take out");
         }
         if(menu.id)menu.rect=item_popup(anchor,menu.count);
         return menu;
