@@ -7136,7 +7136,7 @@ private:
                 static_cast<float>(kLiveNearbyPrevious.y)+6.0f,
                 0.28f,0.28f,0.62f,3.14159265f);
         if((nearby_page_+1)*page.indices.size()<page.total)
-            (void)ui_art({611,0,0},
+            (void)renderer.draw_source_sprite_fitted(611,0,0,
                 static_cast<float>(kLiveNearbyNext.x)+10.0f,
                 static_cast<float>(kLiveNearbyNext.y),15.0f,15.0f,0.62f);
     }
