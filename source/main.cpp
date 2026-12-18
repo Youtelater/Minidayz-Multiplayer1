@@ -4725,9 +4725,15 @@ public:
             using namespace minidayz::items::ui;
             (void)ui_art({497,0,0},kNavBag.x,kNavBag.y,kNavBag.w,kNavBag.h,0.86f);
             (void)ui_art({288,0,0},kNavGuide.x,kNavGuide.y,kNavGuide.w,kNavGuide.h,0.86f);
-            (void)ui_art({602,0,0},kNavPerks.x,kNavPerks.y,kNavPerks.w,kNavPerks.h,0.86f);
+            // t602 face follows the chosen survivor skin; animation 0
+            // "Tutorial" is tutorial-only. t512 frame 0 is the car
+            // interact icon; frame 1 is the source hand pickup icon
+            // shown next to a deployed tent/stash.
+            (void)ui_art({kPerkButtonObject,
+                          perk_button_animation(selected_skin_),0},
+                         kNavPerks.x,kNavPerks.y,kNavPerks.w,kNavPerks.h,0.86f);
             if(nearest_source_storage().found)
-                (void)ui_art({512,0,0},kNavStorage.x,kNavStorage.y,
+                (void)ui_art({512,0,1},kNavStorage.x,kNavStorage.y,
                              kNavStorage.w,kNavStorage.h,0.86f);
             if(standard_inventory){
                 const std::size_t pages=inventory_bag_pages().count;
@@ -5053,13 +5059,18 @@ public:
             // pad_controls-sheet1 frames 14/18/19/15 are the four original
             // crafting recipe drawing pages. No invented green list.
             constexpr std::uint32_t guide_pages[4]={14,18,19,15};
+            // Source frame sizes: 186x241 for pages 14/18/19 and
+            // 154x250 for page 15. Keep each page's own aspect ratio.
+            constexpr float guide_widths[4]={186.0f,186.0f,186.0f,154.0f};
+            constexpr float guide_heights[4]={241.0f,241.0f,241.0f,250.0f};
             const std::size_t page=crafting_page_%4;
             const float nb_x=61.0f,nb_y=2.0f,nb_w=198.0f,nb_h=218.0f;
             (void)ui_art({610,0,0},nb_x,nb_y,nb_w,nb_h,0.30f);
             const float pg_h=176.0f;
-            const float pg_w=pg_h*186.0f/241.0f;
+            const float pg_w=pg_h*guide_widths[page]/guide_heights[page];
             (void)ui_art({612,0,guide_pages[page]},
-                         nb_x+33.0f,nb_y+28.0f,pg_w,pg_h,0.40f);
+                         nb_x+nb_w*0.5f-pg_w*0.5f,nb_y+28.0f,
+                         pg_w,pg_h,0.40f);
             (void)ui_art({613,0,0},282.0f,4.0f,20.0f,20.0f,0.50f);
             (void)ui_art({611,0,0},274.0f,202.0f,24.0f,24.0f,0.50f);
             (void)renderer.draw_source_sprite(611,0,0,39.0f,214.0f,
@@ -5184,6 +5195,27 @@ public:
                         static_cast<float>(pop.w)*0.20f,0.93f);
                     const char* description=source_item_description(item_id);
                     if(description && *description){
+                        // Clamp the scroll to the wrapped line count so
+                        // the popup cannot scroll into empty lines.
+                        std::size_t total_lines=0;
+                        for(const char* count=description;
+                            *count && total_lines<64;++total_lines){
+                            std::size_t length=0;
+                            const char* next=count;
+                            const char* split=nullptr;
+                            while(*next && *next!='\n' && length<36){
+                                if(*next==' ')split=next;
+                                ++next;++length;
+                            }
+                            if(*next && *next!='\n' && length==36 && split)
+                                next=split;
+                            count=next;
+                            while(*count==' ' || *count=='\n')++count;
+                        }
+                        const std::size_t max_scroll=total_lines>7
+                            ? total_lines-7 : 0;
+                        if(details_scroll_>max_scroll)
+                            details_scroll_=max_scroll;
                         const char* pos=description;
                         for(std::size_t line=0;line<64 && *pos;++line){
                             char buffer[44]{};
@@ -6811,20 +6843,20 @@ private:
                     if(id==49 || id==82 || id==116 || id==749)label="Use";
                     if(id==123)label="Fertilize";
                     if(id==47 || id==48 || id==68)label="Plant";
-                    if(id==86 || id==87)label="Fish";
+                    if(id==86 || id==87)label="Start fishing";
                     if(id==22)label="Use";
-                    if(id==214)label="Place generator";
+                    if(id==214)label="Deploy generator";
                     if(id==146 || id==723)label="Attach light";
                     if(id==103)label="Fire flare";
                     if(id==788)label="Hang lights";
                     if(id==41)label="Equip rope";
-                    if(id==42 || id==43 || id==44)label="Skin";
+                    if(id==42 || id==43 || id==44)label="Flay";
                     if(id==716 || id==717)label="Install on dog";
-                    if(id==709)label="Call dog";
-                    if(id==40)label="Capture chicken";
-                    if(id==778 || id==779)label="Release animal";
-                    if(id==755)label="Store primary";
-                    if(id==756)label="Equip holster";
+                    if(id==709)label="Recall dog";
+                    if(id==40)label="Bag chicken";
+                    if(id==778 || id==779)label="Release";
+                    if(id==755)label="Store main firearm";
+                    if(id==756)label="Holster in boots";
                     if(id==143 && ItemUseRuntime::can_use_charcoal(equipment_.source_mask_filter_charge()))label="Use";
                     if(id==462 && source_player_overlaps_terminal())label="Refuel";
                     if(is_ammo_box(id))label="Use";
@@ -6833,8 +6865,8 @@ private:
                     if(source_water_charge_per_unit(id))label="Fill with water";
                     if(id==kOriginalCivilianTentItemId || id==kOriginalSuppliesStashItemId)label="Deploy";
                     if(id==26 && item->count>=3)label="Craft rope";
-                    if(id==40)label="Capture pig";
-                    if(id==22)label="Charge at generator";
+                    if(id==40)label="Bag pig";
+                    if(id==22)label="Charge battery";
                     if(id==755)label="Retrieve primary";
                 }
                 if(label)menu.add(secondary,label);
@@ -7109,22 +7141,25 @@ private:
             if(!e)continue;
             const auto box=live_nearby_row(static_cast<int>(row));
             (void)renderer.draw_source_sprite_fitted(537,0,0,box.x,box.y,box.w,box.h,0.32f);
-            draw_inventory_item(renderer,e->item.item_id,box.x+12,box.y+box.h*0.5f,24,30,0.84f);
+            draw_inventory_item(renderer,e->item.item_id,
+                box.x+13.0f,box.y+box.h*0.5f,22.0f,26.0f,0.84f);
             draw_wrapped_item_name(renderer,source_item_name(e->item.item_id),
                                    box.x+26,box.y+2,9,3);
             char amount[12]{};
             std::snprintf(amount,sizeof(amount),"x%u",static_cast<unsigned>(e->item.count));
-            renderer.draw_text(amount,box.x+26,box.y+27,0.16f);
+            const float amount_width=6.0f*static_cast<float>(std::strlen(amount));
+            renderer.draw_text(amount,
+                box.x+box.w-2.0f-amount_width,box.y+1.0f,0.16f);
         }
         if(nearby_page_>0)
             (void)renderer.draw_source_sprite(611,0,0,
-                static_cast<float>(kLiveNearbyPrevious.x)+16.0f,
-                static_cast<float>(kLiveNearbyPrevious.y)+6.0f,
+                static_cast<float>(kLiveNearbyPrevious.x)+20.0f,
+                static_cast<float>(kLiveNearbyPrevious.y)+7.0f,
                 0.28f,0.28f,0.62f,3.14159265f);
         if((nearby_page_+1)*page.indices.size()<page.total)
             (void)renderer.draw_source_sprite_fitted(611,0,0,
-                static_cast<float>(kLiveNearbyNext.x)+10.0f,
-                static_cast<float>(kLiveNearbyNext.y),15.0f,15.0f,0.62f);
+                static_cast<float>(kLiveNearbyNext.x)+13.0f,
+                static_cast<float>(kLiveNearbyNext.y),14.0f,14.0f,0.62f);
     }
 
     const minidayz::WorldPlacement* near_bunker_entrance() const noexcept {

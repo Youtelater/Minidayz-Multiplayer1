@@ -17,6 +17,18 @@ int main() {
     static_assert(kPerkLevelFrames == 3);
     static_assert(kPerkBuyFrames == 2);
 
+    // HUD perks button t602 uses the chosen skin animation, never the
+    // tutorial-only animation 0 or non-playable Zed frame 16.
+    static_assert(kPerkButtonObject == 602);
+    static_assert(kPerkButtonSkinCount == 21);
+    assert(perk_button_animation(0) == 2);   // def_2 -> Yellow
+    assert(perk_button_animation(5) == 1);   // def_1 -> White
+    assert(perk_button_animation(6) == 3);   // def_3 -> Black
+    assert(perk_button_animation(1) == 15);  // aika -> Aika
+    assert(perk_button_animation(8) == 9);   // ganzo -> Hanzo
+    assert(perk_button_animation(20) == 5);  // biker -> Biker
+    assert(perk_button_animation(21) == 1);  // unknown -> White
+
     // One authored icon frame per perk, in menu order.
     for (std::size_t i = 0; i < kPerkIconFrames; ++i)
         assert(perk_icon_frame(i) == i);

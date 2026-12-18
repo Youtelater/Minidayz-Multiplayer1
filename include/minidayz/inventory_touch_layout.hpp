@@ -87,13 +87,21 @@ inline constexpr std::array<Rect,kPageSize> kInventoryCells{{
     project_rect(-1848,706,60,60), // UID 3117
     project_rect(-1786,706,60,60)  // UID 3119
 }};
-inline constexpr Rect kNearby=project_rect(-2322,258,216,66); // t537, UID 1884
+// t537 pickpile panel, UID 1884 (108x33 image, 216x66 instance): the
+// projected row is 83x28 at (11,9) inside the source bag panel.
+inline constexpr Rect kNearby=project_rect(-2322,258,216,66);
+// Original portrait block t739 (78x106 at source 0,0) at the uniform
+// 1024x768 -> 320x240 scale 0.3125 is 24.375x33.125. The full-bleed
+// 320x240 bag panel moves source panel content up into this block, so
+// the live pickpile list starts below it instead of covering the face.
+inline constexpr Rect kPortrait{0,0,25,34};
 // Original HUD buttons 497 (bag), 288 (guide/notebook), 602 (skin face ->
 // perks) and 512 (interact, shown only next to a deployed tent/stash).
 // They sit in the unused lower-right background border, over no source slot.
 inline constexpr Rect kNavBag{240,220,18,18};
 inline constexpr Rect kNavGuide{259,226,20,13};
-inline constexpr Rect kNavPerks{280,217,18,22};
+// t602 is 29x32; 20x22 keeps the source aspect instead of squashing it.
+inline constexpr Rect kNavPerks{279,216,20,22};
 inline constexpr Rect kNavStorage{299,220,18,18};
 inline constexpr Rect kNavPrevious{2,218,18,18};
 inline constexpr Rect kNavNext{22,218,18,18};
@@ -181,12 +189,15 @@ constexpr Rect special_gear_cover(std::size_t gear) noexcept {
                    project_rect(-1781,256,114,120);
 }
 inline constexpr int kLiveNearbyRows=5;
-// Original t537 row anchor, with slightly taller native rows for wrapped text.
+// Source t537 rows (83x28) with a 1px gap, placed below kPortrait.
+inline constexpr int kLiveNearbyTop=36;
+inline constexpr int kLiveNearbyRowStep=kNearby.h+1;
 constexpr Rect live_nearby_row(int row) noexcept {
-    return {kNearby.x,kNearby.y+row*36,kNearby.w,35};
+    return {kNearby.x,kLiveNearbyTop+row*kLiveNearbyRowStep,
+            kNearby.w,kNearby.h};
 }
-inline constexpr Rect kLiveNearbyPrevious{11,190,40,12};
-inline constexpr Rect kLiveNearbyNext{54,190,40,12};
+inline constexpr Rect kLiveNearbyPrevious{11,183,40,14};
+inline constexpr Rect kLiveNearbyNext{54,183,40,14};
 // Drag an inventory stack left of the item grid and release it to drop the
 // stack at the survivor's feet. Navigation buttons stay outside the zone.
 constexpr bool inventory_drop_zone(int x,int y) noexcept {

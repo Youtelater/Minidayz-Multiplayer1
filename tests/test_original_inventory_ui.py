@@ -78,6 +78,27 @@ for token in ("kNavBag","kNavGuide","kNavPerks","kNavStorage",
     assert token in src, token
 assert "bg_paper.png" in src
 assert "bg_rust.png" in src
+# HUD perks face follows the selected survivor skin; t512 frame 0 is the car
+# interact icon and frame 1 is the original hand pickup icon.
+assert "perk_button_animation(selected_skin_)" in src
+assert "kPerkButtonObject" in src
+assert "ui_art({512,0,1}" in src
+assert "ui_art({512,0,0}" not in src
+# Crafting guide page 15 is 154x250; pages 14/18/19 are 186x241.
+assert "guide_widths[4]={186.0f,186.0f,186.0f,154.0f}" in src
+assert "guide_heights[4]={241.0f,241.0f,241.0f,250.0f}" in src
+# Source-localized selected-item popup labels (l_eng_ui.xml GUI_text ids).
+for old,new in (("label=\"Skin\"","Flay"),("label=\"Fish\"","Start fishing"),
+                ("label=\"Place generator\"","Deploy generator"),
+                ("label=\"Capture chicken\"","Bag chicken"),
+                ("label=\"Capture pig\"","Bag pig"),
+                ("label=\"Call dog\"","Recall dog"),
+                ("label=\"Release animal\"","Release"),
+                ("label=\"Charge at generator\"","Charge battery"),
+                ("label=\"Store primary\"","Store main firearm"),
+                ("label=\"Equip holster\"","Holster in boots")):
+    assert old not in src, old
+    assert f"label=\"{new}\"" in src, new
 assert "kOriginalPerkMenuDescriptions" in src
 assert "kOriginalPerkMenuLabels" in (R/"include/minidayz/perks.hpp").read_text()
 assert "Detach Scope" in src and "Detach Suppressor" in src
@@ -300,6 +321,52 @@ for id,name,obj,gui_obj,gui_frame,sheet in (
     assert idle[7][0][0].endswith("/"+sheet)
     assert (id,gui_obj,gui_frame) in records
 print("PASS: original equipment GUI frames and live nearby geometry")
+
+# HUD perks face t602 uses the selected survivor skin animation. Validate
+# the port table against the source skin list and t602 animation names.
+ui_text={int(i.findtext("id")):i.findtext("name","").strip()
+         for i in ET.parse(R/"l_eng_ui.xml").getroot().findall("text")}
+for id,text in ((321,"Flay"),(388,"Start fishing"),(496,"Deploy generator"),
+                (505,"Bag chicken"),(506,"Bag pig"),(468,"Recall dog"),
+                (492,"Release"),(514,"Charge battery"),
+                (470,"Store main firearm"),(467,"Holster in boots")):
+    assert ui_text[id]==text,(id,ui_text.get(id),text)
+perk_art=(R/"include/minidayz/source_perk_menu_art.hpp").read_text()
+mapping_block=perk_art.split(
+    "kPerkButtonAnimationForSkin[kPerkButtonSkinCount]={",1)[1].split("};",1)[0]
+mapping=[int(n) for n in re.findall(r"^\s*(\d+),",mapping_block,re.M)]
+skin_rows=[]
+for index,obj in enumerate(project[3]):
+    animations=obj[7] if len(obj)>7 and isinstance(obj[7],list) else []
+    idle=next((a for a in animations if isinstance(a,list) and len(a)>7 and
+               str(a[0]).lower()=="idle_down" and
+               isinstance(a[7],list) and a[7]),None)
+    if idle is None or not isinstance(idle[7][0],list) or not idle[7][0]:
+        continue
+    first=idle[7][0][0]
+    if not isinstance(first,str):
+        continue
+    label=Path(first.replace("\\","/")).name.lower().split("-sheet")[0]
+    if not label.startswith("player_skin_") or label=="player_skin_dead":
+        continue
+    named={str(a[0]).lower():len(a[7]) for a in animations
+           if isinstance(a,list) and len(a)>7 and isinstance(a[7],list)}
+    if not all(named.get(f"idle_{d}",0)>0 and named.get(f"run_{d}",0)>0
+               for d in ("down","up","left","right")):
+        continue
+    skin_rows.append((index,label.removeprefix("player_skin_")))
+skin_rows.sort(key=lambda row:(row[0]!=679,row[0]==744,row[1],row[0]))
+assert len(skin_rows)==21 and len(mapping)==21,(len(skin_rows),mapping)
+animations=[str(a[0]) for a in project[3][602][7]]
+assert animations[:4]==["Tutorial","White","Yellow","Black"]
+assert animations[16]=="Zed" and animations[22]=="Bandit_Black"
+renamed={"def_1":"White","def_2":"Yellow","def_3":"Black",
+         "ganzo":"Hanzo","bandit_black":"Bandit_Black"}
+expected=[animations.index(renamed.get(name,name.capitalize()))
+          for _,name in skin_rows]
+assert mapping==expected,(mapping,expected)
+assert 0 not in mapping and 16 not in mapping
+print("PASS: HUD perks skin animation and source-localized popup labels")
 
 
 # All 66 original firearm templates initialize attachment variables 17-20

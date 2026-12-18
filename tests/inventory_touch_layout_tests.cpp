@@ -86,6 +86,13 @@ int main(){
     assert(!overlaps(kNavBag,kEquipment[5]));
     assert(!overlaps(kNavPerks,kEquipment[8]));
     assert(!overlaps(kNavStorage,kEquipment[8]));
+    // HUD buttons keep the source t602 aspect and never touch.
+    assert(kNavBag.x+kNavBag.w<=kNavGuide.x);
+    assert(kNavGuide.x+kNavGuide.w<=kNavPerks.x);
+    assert(kNavPerks.x+kNavPerks.w<=kNavStorage.x);
+    assert(kNavPerks.w*32<=kNavPerks.h*29+3 &&
+           kNavPerks.w*32>=kNavPerks.h*29-3);
+    assert(live_nearby_row(kLiveNearbyRows-1).y+kNearby.h<kNavPerks.y);
     for (int row=0;row<kNearbyRows;++row) {
         const auto target=nearby_row(row);
         assert(target.contains(20,target.y+12));
@@ -97,10 +104,14 @@ int main(){
     assert(kInventoryPanel.contains(kHandCell.x+kHandCell.w-1,kHandCell.y+kHandCell.h-1));
     for(auto gear:kEquipment)assert(!overlaps(kHandCell,gear));
     for(auto cell:kInventoryCells)assert(!overlaps(kHandCell,cell));
+    assert(kLiveNearbyTop>kPortrait.y+kPortrait.h-1);
+    assert(kLiveNearbyRowStep>kNearby.h);
     for(int row=0;row<kLiveNearbyRows;++row){
         const auto rect=live_nearby_row(row);
         assert(kInventoryPanel.contains(rect.x,rect.y));
         assert(kInventoryPanel.contains(rect.x+rect.w-1,rect.y+rect.h-1));
+        assert(rect.h==kNearby.h);
+        assert(!overlaps(rect,kPortrait));
         for(auto gear:kEquipment)assert(!overlaps(rect,gear));
         for(auto cell:kInventoryCells)assert(!overlaps(rect,cell));
         assert(!overlaps(rect,kHandCell));
