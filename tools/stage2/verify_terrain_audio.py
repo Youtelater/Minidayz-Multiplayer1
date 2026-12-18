@@ -61,7 +61,8 @@ for symbol in ("play_footstep","play_item_pickup",
     assert symbol in scene,symbol
 assert 'night_loop.wav' in audio and 'ambient.wav' in audio
 assert 'md_winter_amb.wav' in audio and 'md_winter_night_amb.wav' in audio
-assert 'wave.looping=(which==6 || which==12)' in audio
+assert 'looping=(which==6 || which==12 || which==16)' in audio
+assert 'wave.looping=looping;' in audio
 assert "FootstepSurface" in surface
 assert "source_variant" in audio
 assert "choice >> 30" in audio

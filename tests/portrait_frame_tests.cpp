@@ -34,14 +34,15 @@ int main() {
         if (kSourcePortraitFrames[i].layer == kSourcePortraitHelmetLayer)
             assert(kSourcePortraitFrames[i].frame < 29 ||
                    kSourcePortraitFrames[i].frame > 31);
-    // Items the source never maps stay empty on every layer.
-    assert(!source_portrait_frame(361, kSourcePortraitJacketLayer, frame));
-    assert(!source_portrait_frame(459, kSourcePortraitBackpackLayer, frame));
-    assert(!source_portrait_frame(253, kSourcePortraitHelmetLayer, frame));
+    // These rows come from the later template/name resolution and stay pinned.
+    assert(source_portrait_frame(361, kSourcePortraitJacketLayer, frame) && frame == 10);
+    assert(source_portrait_frame(367, kSourcePortraitJacketLayer, frame) && frame == 17);
+    assert(source_portrait_frame(400, kSourcePortraitVestLayer, frame) && frame == 0);
+    assert(source_portrait_frame(459, kSourcePortraitBackpackLayer, frame) && frame == 10);
+    assert(source_portrait_frame(253, kSourcePortraitHelmetLayer, frame) && frame == 13);
+    // Mask 992 has no native cheat system, so mask layer stays empty.
     assert(!source_portrait_frame(250, kSourcePortraitMaskLayer, frame));
     // Items the original never sets must stay empty.
-    assert(!source_portrait_frame(400, kSourcePortraitVestLayer, frame));
-    assert(!source_portrait_frame(367, kSourcePortraitJacketLayer, frame));
     assert(!source_portrait_frame(0, kSourcePortraitVestLayer, frame));
     // The bare head frames stay as decoded.
     assert(kSourcePortraitSkinFrames[1] == 29);
