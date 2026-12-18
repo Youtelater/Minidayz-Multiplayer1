@@ -12,6 +12,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <new>
 
 namespace minidayz::items {
 
@@ -161,6 +163,15 @@ struct Step4bRuntimeSnapshot {
     std::uint32_t next_runtime_uid{1};
     bool initialized{};
 };
+
+// Reset without constructing a full snapshot on the 3DS main stack.
+inline bool reset_step4b_runtime(Step4bRuntimeSnapshot& target) noexcept {
+    auto fresh = std::unique_ptr<Step4bRuntimeSnapshot>(
+        new (std::nothrow) Step4bRuntimeSnapshot{});
+    if (!fresh) return false;
+    target = *fresh;
+    return true;
+}
 
 inline bool valid_step4b_snapshot(const Step4bRuntimeSnapshot& s) noexcept {
     if (s.next_runtime_uid == 0) return false;

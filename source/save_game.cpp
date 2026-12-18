@@ -908,7 +908,10 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             minidayz::stage1::SourceStimulant::valid(candidate.source_stimulant_seconds);
         if(body_ok)next=std::fgetc(file);
     }
-    candidate.step4b=items::Step4bRuntimeSnapshot{};
+    if(!items::reset_step4b_runtime(candidate.step4b)){
+        std::fclose(file);
+        return false;
+    }
     if(body_ok && next==kStep4bPrefix){
         body_ok=std::fread(&candidate.step4b,sizeof(candidate.step4b),1,file)==1 &&
             items::valid_step4b_snapshot(candidate.step4b);
@@ -1077,7 +1080,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.source_energy_seconds=source_energy?source_energy->remaining():0.0f;
     save.source_adrenaline_seconds=source_adrenaline?source_adrenaline->remaining():0.0f;
     save.source_stimulant_seconds=source_stimulant?source_stimulant->remaining():0.0f;
-    save.step4b=step4b?*step4b:items::Step4bRuntimeSnapshot{};
+    if(step4b)save.step4b=*step4b;
+    else if(!items::reset_step4b_runtime(save.step4b))return false;
     save.campfires=campfires?*campfires:items::CampfireSystem::Snapshot{};
     save.progress=progress?*progress:items::Step4bProgressSnapshot{};
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};

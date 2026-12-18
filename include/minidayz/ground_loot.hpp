@@ -83,6 +83,9 @@ public:
     const GroundLootEntry* nearest(float x, float y, float radius,
                                    GroundLootAccess access = {}) const noexcept;
     const GroundLootEntry* entry(std::size_t index) const noexcept;
+    // Remove entries matching an item identity and exact ground position.
+    std::size_t remove_matching(std::uint16_t item_id, std::uint16_t count,
+                                float x, float y) noexcept;
     std::size_t count() const noexcept { return count_; }
 
     GroundLootSnapshot snapshot() const noexcept;

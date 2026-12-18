@@ -118,6 +118,25 @@ const GroundLootEntry* GroundLootSystem::entry(std::size_t index) const noexcept
     return index < count_ ? &entries_[index] : nullptr;
 }
 
+std::size_t GroundLootSystem::remove_matching(
+    std::uint16_t item_id, std::uint16_t count, float x, float y) noexcept {
+    std::size_t kept = 0;
+    std::size_t removed = 0;
+    for (std::size_t i = 0; i < count_; ++i) {
+        const auto& e = entries_[i];
+        if (e.item.item_id == item_id && e.item.count == count &&
+            std::fabs(e.x - x) < 0.01f && std::fabs(e.y - y) < 0.01f) {
+            ++removed;
+            continue;
+        }
+        if (kept != i) entries_[kept] = e;
+        ++kept;
+    }
+    for (std::size_t i = kept; i < count_; ++i) entries_[i] = {};
+    count_ = kept;
+    return removed;
+}
+
 GroundLootSnapshot GroundLootSystem::snapshot() const noexcept {
     GroundLootSnapshot result{};
     result.count = static_cast<std::uint16_t>(count_);

@@ -186,7 +186,6 @@ public:
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if (restored && !ground_loot_.restore(restored->ground_loot))
             ground_loot_.clear();
-        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
         source_map_reveal_={};
         if (restored && restored->step4b.initialized &&
             minidayz::items::valid_step4b_snapshot(restored->step4b)){
@@ -310,7 +309,7 @@ public:
            !source_stimulant_.restore(restored->source_stimulant_seconds) ||
            !source_survival_.restore(restored->source_survival))return false;
         if(!perks_.restore(restored->perks))return false;
-        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        if(!minidayz::items::reset_step4b_runtime(step4b_))return false;
         source_map_reveal_={};
         if(restored->step4b.initialized &&
            minidayz::items::valid_step4b_snapshot(restored->step4b)){
@@ -1947,19 +1946,9 @@ public:
                     (void)carried;
                     // The source hides the picked ground object; remove the
                     // matching native drop so it cannot be taken twice.
-                    const auto snap=ground_loot_.snapshot();
-                    GroundLootSnapshot filtered{};
-                    for(std::size_t i=0;i<snap.count && i<snap.entries.size();++i){
-                        const auto& e=snap.entries[i];
-                        if(filtered.count<filtered.entries.size() &&
-                           !(e.item.item_id==ground.item.item_id &&
-                             e.item.count==ground.item.count &&
-                             std::fabs(e.x-ground.item.x)<0.01f &&
-                             std::fabs(e.y-ground.item.y)<0.01f)){
-                            filtered.entries[filtered.count++]=e;
-                        }
-                    }
-                    (void)ground_loot_.restore(filtered);
+                    (void)ground_loot_.remove_matching(
+                        ground.item.item_id,ground.item.count,
+                        ground.item.x,ground.item.y);
                 }
                 const float sx=p.x-step4b_.dog_x;
                 const float sy=p.y-step4b_.dog_y;
@@ -2014,18 +2003,20 @@ public:
         step4b_progress_.vehicles = {};
         for(auto& explosion:source_c4_explosions_)explosion={};
         for(auto& visuals:source_c4_visuals_)visuals={};
-        Step4bRuntimeSnapshot fresh{};
-        fresh.map_reveal=step4b_.map_reveal;
-        fresh.sling=step4b_.sling;
-        fresh.holster=step4b_.holster;
-        fresh.dog=step4b_.dog;
-        fresh.dog_x=step4b_.dog_x;
-        fresh.dog_y=step4b_.dog_y;
-        fresh.headgear_battery=step4b_.headgear_battery;
-        fresh.headgear_item_id=step4b_.headgear_item_id;
-        fresh.weapon_device=step4b_.weapon_device;
-        fresh.next_runtime_uid=1;
-        step4b_=fresh;
+        auto fresh=std::unique_ptr<Step4bRuntimeSnapshot>(
+            new(std::nothrow) Step4bRuntimeSnapshot{});
+        if(!fresh)return;
+        fresh->map_reveal=step4b_.map_reveal;
+        fresh->sling=step4b_.sling;
+        fresh->holster=step4b_.holster;
+        fresh->dog=step4b_.dog;
+        fresh->dog_x=step4b_.dog_x;
+        fresh->dog_y=step4b_.dog_y;
+        fresh->headgear_battery=step4b_.headgear_battery;
+        fresh->headgear_item_id=step4b_.headgear_item_id;
+        fresh->weapon_device=step4b_.weapon_device;
+        fresh->next_runtime_uid=1;
+        step4b_=*fresh;
     }
 
     bool use_original_inventory_item(std::size_t slot,bool secondary) noexcept {
@@ -2801,11 +2792,13 @@ public:
         const bool has_terminal=&world==&world_ &&
             source_terminal_index_<world.placement_count();
         if(has_terminal)terminal_snapshot=source_terminal_snapshot();
-        auto step4b_snapshot=step4b_;
+        auto step4b_snapshot=std::unique_ptr<minidayz::items::Step4bRuntimeSnapshot>(
+            new(std::nothrow) minidayz::items::Step4bRuntimeSnapshot(step4b_));
+        if(!step4b_snapshot)return false;
         if(&world==&world_){
-            step4b_snapshot.map_reveal=source_map_reveal_;
-            step4b_snapshot.initialized=true;
-            if(step4b_snapshot.next_runtime_uid==0)step4b_snapshot.next_runtime_uid=1;
+            step4b_snapshot->map_reveal=source_map_reveal_;
+            step4b_snapshot->initialized=true;
+            if(step4b_snapshot->next_runtime_uid==0)step4b_snapshot->next_runtime_uid=1;
         }
         minidayz::items::CampfireSystem::Snapshot campfires_snapshot{};
         if(&world==&world_)campfires_snapshot=source_campfires_.snapshot();
@@ -2818,7 +2811,7 @@ public:
         }
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,&step4b_snapshot,&campfires_snapshot,&progress_snapshot))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -8760,7 +8753,10 @@ private:
         source_campfires_.clear();
         for(auto& explosion:source_c4_explosions_)explosion={};
         for(auto& visuals:source_c4_visuals_)visuals={};
-        step4b_=minidayz::items::Step4bRuntimeSnapshot{};
+        if(!minidayz::items::reset_step4b_runtime(step4b_)){
+            fail_world_generation();
+            return;
+        }
         step4b_progress_=minidayz::items::Step4bProgressSnapshot{};
         source_map_reveal_={};
         step4b_lock_seconds_=0.0f;
