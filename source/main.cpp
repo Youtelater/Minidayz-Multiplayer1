@@ -4799,33 +4799,6 @@ public:
                 kSourcePortraitX * kPortraitScale,
                 kSourcePortraitY * kPortraitScale, face, face, 0.064f);
         }
-        // Show the exact source-localized item name above the touch slots.
-        // The source is the original root l_eng_items.xml, never a guessed ID
-        // or a name from the excluded newer Minidayz folder.
-        {
-            std::uint16_t selected_id=0;
-            if(selected_inventory_slot_>=0){
-                const auto* selected=inventory_.slot(
-                    static_cast<std::size_t>(selected_inventory_slot_));
-                if(selected && !selected->empty())
-                    selected_id=selected->item_id;
-            }else if(selected_equipment_slot_>=0){
-                const int slot=selected_equipment_slot_;
-                selected_id=slot==5 ? inventory_.equipped_backpack()
-                    : slot==6 ? inventory_.equipped_satchel()
-                    : slot==8 ? equipment_.quick_pistol()
-                    : equipment_.equipped(
-                        displayed_gear_for_card(slot));
-            }
-            if(selected_id!=0){
-                if(const char* name=minidayz::items::source_item_name(selected_id)){
-                    char label[25]{};
-                    std::snprintf(label,sizeof(label),"%.24s",name);
-                    if(!standard_inventory)
-                        renderer.draw_text(label,10.0f,25.0f,0.19f);
-                }
-            }
-        }
         // Survival HUD and gameplay feedback are rendered on TOP, not
         // in the inventory. The bottom is reserved for item interaction.
         if (!storage_open_ && !crafting_open_ && !perks_open_) {
@@ -4852,7 +4825,12 @@ public:
                     if(inventory_.slot_enabled(first_slots[n]+j))++slots;
                 if((n==3 && (bag.count!=0 || (bag.kind==0 && equipped))) ||
                    (n!=3 && equipped)){
-                    (void)ui_art({card_objects[n],0,slots},
+                    std::uint32_t frame=slots;
+                    if(n==3 && bag.kind==1){
+                        const auto satchel=inventory_.equipped_satchel();
+                        frame=(satchel==460 || satchel==754)?11u:10u;
+                    }
+                    (void)ui_art({card_objects[n],0,frame},
                                   card.x,card.y,card.w,card.h,0.32f);
                 }else{
                     const auto cover=minidayz::items::ui::kEmptyCovers[n];
@@ -4880,7 +4858,7 @@ public:
                 // The source backdrop/card contains the slot outlines.
                 // Use the original selection sprite for the selected/valid target.
                 if(i==6 && inventory_.equipped_satchel())
-                    (void)ui_art({1141,0,0},x,y,w,h,0.26f);
+                    (void)ui_art({1141,0,1},x,y,w,h,0.26f);
                 if(selected || matched_slot)
                     (void)ui_art({294,0,0},x,y,w,h,0.75f);
 
@@ -6398,7 +6376,7 @@ private:
         }
         if(nearby_open_)return;
         pin(22,0);pin(628,0);pin(628,1);pin(292,0);pin(537,0);
-        pin(5,0);pin(19,0);pin(1141,0);pin(294,0);
+        pin(5,0);pin(19,0);pin(1141,1);pin(294,0);
         constexpr std::uint16_t cards[]{496,502,503,504};
         constexpr int first[]{6,0,3};
         for(unsigned n=0;n<3;++n){
@@ -6406,7 +6384,15 @@ private:
             for(int i=0;i<3;++i)if(inventory_.slot_enabled(first[n]+i))++slots;
             pin(cards[n],slots);
         }
-        pin(504,static_cast<std::uint32_t>(active_bag_page().count));
+        {
+            const auto bag=active_bag_page();
+            std::uint32_t frame=static_cast<std::uint32_t>(bag.count);
+            if(bag.kind==1){
+                const auto satchel=inventory_.equipped_satchel();
+                frame=(satchel==460 || satchel==754)?11u:10u;
+            }
+            pin(504,frame);
+        }
         const auto pin_item=[&](std::uint16_t id){
             const auto art=minidayz::items::ui::original_gui_icon(id);
             if(id && art.object!=65535)pin(art.object,art.frame);

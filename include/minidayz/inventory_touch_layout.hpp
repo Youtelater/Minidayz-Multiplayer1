@@ -102,7 +102,7 @@ inline constexpr Rect kNavNext{22,218,18,18};
 inline constexpr Rect kInfoPopup{80,20,160,200};
 // Original Perks and stats menu: t660 bg_rust 800x400 at device mid and
 // the 16 t551 icons at source imagepoint positions (90px, 95px pitch).
-inline constexpr Rect kPerkPanel{35,56,250,125};
+inline constexpr Rect kPerkPanel{35,58,250,125};
 inline constexpr Rect kPerkBuy{248,139,30,37};
 inline constexpr std::array<Rect,16> kPerkCells{{
     {101,106,28,28}, // frame 0

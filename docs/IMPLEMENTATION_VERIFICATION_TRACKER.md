@@ -2228,3 +2228,11 @@ Item 70 now opens the original building ghost (573 frames 2/3). The 3DS cursor s
 - **Original submenu popups.** Item, weapon-attachment and drag-combine menus now draw t648 dark title bar and t292 parchment rows with source imagepoint text positions, replacing solid dark boxes and the fake tiny 292 info glyph/letter. Weapon card 7/8 actions show source labels `Detach Scope`, `Detach Suppressor`, `Detach Bandolier`, `Detach attachments` (l_eng_ui 341/342/343/344/516) and detach with action codes 17..20. Removed the dynamic `Remove mask (N%)` label.
 - **Storage and layout cleanup.** Removed invented green storage panel, header/footer banners, `NO STORAGE NEARBY`, `TAP TO STORE / TAKE`, `SATCHEL` and `OLD SAVE ITEMS` labels, and the `NO ROOM`/`MASK RECHARGING` nearby feedback text. Storage cells use source t294 and source t611 pane page arrows. Portrait scale is now the source-uniform 0.3125 (`1024x768 -> 320x240`) instead of the invented 0.37. Temp debug PNGs were deleted.
 - **Local verification:** `python3 tests/test_original_inventory_ui.py` PASS, `inventory_touch_layout_tests` PASS, `perk_menu_art_tests` PASS, `git diff --check` clean. Local 3DS main.cpp compilation and emulator visual check were not available here and must be checked by the user.
+
+### December 18 — Second source-only inventory pass
+
+- Removed the invented selected-item name text at the top-left of the storage/crafting/perks panels (`renderer.draw_text(label,10.0f,25.0f,...)`).
+- Fixed the equipped satchel card: object 1141 frame 0 is fully transparent, so the slot now draws and pins visible frame 1 (`gui_inventory_card-sheet0.png`).
+- Fixed the satchel page card: page kind 1 now draws source object 504 frames 10/11 (`gui_inv_card_kuabao`) instead of backpack frames indexed by slot count. Medical Satchel 460/754 uses frame 11; other satchels use frame 10. Removes the old `A`/`M` text hack completely.
+- Corrected the Perks panel rectangle to the source-centered 800x400 background at 0.3125 scale: `{35,58,250,125}` (center 160,120.5).
+- Verification: local tests and `git diff --check` (run after this edit); 3DS CI result not yet known here.

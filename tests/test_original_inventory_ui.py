@@ -57,6 +57,10 @@ assert "MASK RECHARGING" not in src
 assert "OLD SAVE ITEMS" not in src and "\"SATCHEL\"" not in src
 assert "ORIGINAL PERKS" not in src and "BACK TO BAG" not in src
 assert "TAP TO STORE / TAKE" not in src and "NO STORAGE NEARBY" not in src
+assert "renderer.draw_text(label,10.0f,25.0f,0.19f)" not in src
+assert "frame=(satchel==460 || satchel==754)?11u:10u;" in src
+assert "ui_art({1141,0,1}" in src
+assert "pin(1141,1)" in src
 assert "if(!e || !access.allows(*e))continue;" in src
 assert "return blocked_at(scene,x,y,nullptr);" in src
 assert "bind_source_storage(" in src
@@ -147,7 +151,6 @@ assert "bar(11,743,24,p.temperature)" in src
 assert "ui_art({294,0,0}" in bottom
 assert "bag.count!=0 || (bag.kind==0 && equipped)" in bottom
 assert "render_nearby_loot(renderer)" not in bottom
-assert '%.24s' in bottom
 assert 'return inventory_.slot_enabled(index) || (item && !item->empty())' in src
 assert "if (crafting_open_)" in bottom
 assert "if (storage_open_)" in bottom
