@@ -335,6 +335,7 @@ public:
         nearby_open_=false;
         inventory_page_=0;
         selected_inventory_slot_=-1;
+        combine_popup_.clear();
         paused_=false;
         bridge_crossing_.resume(player_,crossing);
         start_passage_encounters();
@@ -3397,11 +3398,36 @@ public:
             const int row=(input.touch.py-popup.rect.y)/minidayz::items::ui::kItemPopupRowHeight;
             popup_action=row==0?6:popup.actions[static_cast<std::size_t>(row-1)];
         }
+        // Original drag-combine action menu: dragging one inventory item
+        // onto another opens the source submenu action (for example
+        // "Craft molotov" or "Craft bow") instead of moving the item.
+        bool combine_consumed=false;
+        if(touch_pressed && combine_popup_.count && !crafting_open_ &&
+           !storage_open_ && !perks_open_ && !details_open_){
+            combine_consumed=true;
+            const auto box=combine_popup_.rect;
+            const int row=(input.touch.py-box.y)/
+                minidayz::items::ui::kItemPopupRowHeight;
+            if(box.contains(input.touch.px,input.touch.py) &&
+               row>=1 && row<=combine_popup_.count){
+                const int action=combine_popup_.actions[
+                    static_cast<std::size_t>(row-1)];
+                if(action>=100){
+                    crafting_feedback_=begin_source_bed_craft(
+                        static_cast<std::uint8_t>(action-100))
+                        ? CraftFeedback::none : CraftFeedback::missing_or_full;
+                    crafting_feedback_elapsed_=0.0f;
+                }else{
+                    attempt_source_craft(static_cast<std::size_t>(action));
+                }
+            }
+            combine_popup_.clear();
+        }
         const bool touch_released = !throw_aim_touch && !input.touching && touch_down_;
 
         // Cycle inventory -> crafting -> tent storage -> perks -> inventory.
         // Every Stage 2 panel stays on the lower 3DS touchscreen.
-        if (touch_pressed && input.touch.py >=
+        if (!combine_consumed && touch_pressed && input.touch.py >=
                 ((!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_)?230:223) &&
             input.touch.px >= 110 && input.touch.px < 210) {
             if (perks_open_) {
@@ -3416,58 +3442,23 @@ public:
                 crafting_open_ = true;
                 details_open_ = false;
             }
+            combine_popup_.clear();
             selected_inventory_slot_ = -1;
             drag_source_slot_ = -1;
             drag_target_slot_ = -1;
             drag_target_equipment_slot_ = -1;
         }
-        if (crafting_open_ && touch_pressed && input.touch.py >= 223) {
-            const std::size_t pages =
-                (minidayz::items::kSourceCraftRecipeCount + 2 + kCraftPageSize - 1) /
-                kCraftPageSize;
-            if (input.touch.px < 110 && crafting_page_ > 0)
-                --crafting_page_;
-            else if (input.touch.px >= 210 && crafting_page_ + 1 < pages)
-                ++crafting_page_;
-        }
-        if (crafting_open_ && touch_pressed &&
-            input.touch.py >= 99 && input.touch.py < 219) {
-            const std::size_t recipe = crafting_page_ * kCraftPageSize +
-                static_cast<std::size_t>((input.touch.py - 99) / 40);
-            const auto* source_recipe =
-                minidayz::items::source_craft_recipe(recipe);
-            if (recipe >= minidayz::items::kSourceCraftRecipeCount &&
-                recipe < minidayz::items::kSourceCraftRecipeCount+2) {
-                const auto variant=static_cast<std::uint8_t>(
-                    recipe-minidayz::items::kSourceCraftRecipeCount);
-                crafting_feedback_=begin_source_bed_craft(variant)
-                    ? CraftFeedback::none : CraftFeedback::missing_or_full;
-                crafting_feedback_elapsed_=0.0f;
-            } else if (source_recipe &&
-                pending_craft_recipe_ >= minidayz::items::kSourceCraftRecipeCount) {
-                if (source_recipe->delay_seconds > 0.0f) {
-                    if (minidayz::items::can_craft_from_inventory(
-                            inventory_, ground_loot_, player_.state().x,
-                            player_.state().y, recipe)) {
-                        // Original Craft_tent and Craft_xiaoyinqi include
-                        // a five-second wait before the result action.
-                        // Commit only on completion, without consuming
-                        // ingredients on cancelled native sessions.
-                        pending_craft_recipe_ = recipe;
-                        pending_craft_seconds_ = source_recipe->delay_seconds;
-                        crafting_feedback_ = CraftFeedback::pending;
-                    } else {
-                        crafting_feedback_ = CraftFeedback::missing_or_full;
-                    }
-                } else {
-                    const bool crafted = minidayz::items::craft_from_inventory(
-                        inventory_, ground_loot_, player_.state().x,
-                        player_.state().y, recipe);
-                    crafting_feedback_ = crafted
-                        ? CraftFeedback::success : CraftFeedback::missing_or_full;
-                    if (crafted) stage2_audio_.play_crafting();
-                }
-                crafting_feedback_elapsed_ = 0.0f;
+        if (crafting_open_ && touch_pressed) {
+            // Original notebook guide: t613 close button top-right and
+            // t611 page switch arrow at the bottom edge.
+            if (input.touch.px >= 276 && input.touch.py <= 30) {
+                crafting_open_ = false;
+                selected_inventory_slot_ = -1;
+            } else if (input.touch.py >= 198) {
+                if (input.touch.px >= 266)
+                    crafting_page_ = (crafting_page_ + 1) % 4;
+                else if (input.touch.px <= 54)
+                    crafting_page_ = (crafting_page_ + 3) % 4;
             }
         }
 
@@ -3539,19 +3530,22 @@ public:
         }
         // Source-backed item operations are accessible without physical
         // buttons. This narrow action strip stays on the lower touchscreen.
-        if (!crafting_open_ && !storage_open_ && !perks_open_ && touch_pressed &&
+        if (!crafting_open_ && !storage_open_ && !perks_open_ && !combine_consumed &&
+            touch_pressed &&
             ((details_open_ && input.touch.py>=25 && input.touch.py<38) ||
              (!details_open_ && (selected_inventory_slot_>=0 || selected_equipment_slot_>=0) &&
               (popup_action==6 || (!popup.id && minidayz::items::ui::kDetails.contains(
                  input.touch.px,input.touch.py)))))) {
             details_open_ = !details_open_;
             details_scroll_=0;
+            combine_popup_.clear();
         }
         if(details_open_ && touch_pressed &&
            input.touch.px>=8 && input.touch.px<312 &&
            input.touch.py>=94 && input.touch.py<220)
             details_scroll_+=3;
-        if (!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed &&
+        if (!crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ &&
+            !combine_consumed && touch_pressed &&
             ((popup_action>=0 && popup_action<6) || (!popup.id &&
               minidayz::items::ui::action_at(input.touch.px,input.touch.py)>=0))) {
             const int action = popup.id?popup_action:minidayz::items::ui::action_at(
@@ -3643,7 +3637,8 @@ public:
                 }
             }
         }
-        if (!nearby_open_ && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ && touch_pressed && popup_action<0) {
+        if (!nearby_open_ && !crafting_open_ && !storage_open_ && !perks_open_ &&
+            !details_open_ && !combine_consumed && touch_pressed && popup_action<0) {
             tap_was_selected_ = false;
             drag_start_x_=input.touch.px;
             drag_start_y_=input.touch.py;
@@ -3866,11 +3861,18 @@ public:
                 const auto to = static_cast<std::size_t>(drag_target_slot_);
                 const auto* source = inventory_.slot(from);
                 const auto* target = inventory_.slot(to);
-                const bool packing = source && target &&
-                    minidayz::items::can_pack_ammo_type(source->item_id, target->item_id);
-                if (packing ? minidayz::items::pack_ammo_into_box(inventory_, from, to)
-                            : inventory_.move(from, to))
-                    selected_inventory_slot_ = drag_target_slot_;
+                if (open_combine_popup(drag_source_slot_, drag_target_slot_)) {
+                    // Original drag-combine opens the source submenu action
+                    // and keeps both items in place until it is chosen.
+                    selected_inventory_slot_ = -1;
+                    selected_equipment_slot_ = -1;
+                } else {
+                    const bool packing = source && target &&
+                        minidayz::items::can_pack_ammo_type(source->item_id, target->item_id);
+                    if (packing ? minidayz::items::pack_ammo_into_box(inventory_, from, to)
+                                : inventory_.move(from, to))
+                        selected_inventory_slot_ = drag_target_slot_;
+                }
             } else if (drag_source_slot_ >= 0 && drag_moved_ &&
                        drag_target_slot_ < 0 &&
                        drag_target_equipment_slot_ < 0 &&
@@ -5044,118 +5046,25 @@ public:
             return;
         }
         if (crafting_open_) {
-            // Source-verified crafting recipes and exact item IDs. Every
-            // ingredient line shows owned/required counts; the original
-            // output destination (ground or inventory) is visible before use.
-            renderer.draw_solid_rect(8.0f, 89.0f, 304.0f, 133.0f,
-                                     C2D_Color32(22, 31, 25, 255));
-            const std::size_t page_count =
-                (minidayz::items::kSourceCraftRecipeCount + 2 + kCraftPageSize - 1) /
-                kCraftPageSize;
-            char page_header[60]{};
-            std::snprintf(page_header, sizeof(page_header),
-                          "CRAFTING %u/%u     TAP A RECIPE",
-                          static_cast<unsigned>(crafting_page_ + 1),
-                          static_cast<unsigned>(page_count));
-            renderer.draw_text(page_header, 13.0f, 90.0f, 0.19f);
-            for (std::size_t row = 0; row < kCraftPageSize; ++row) {
-                const std::size_t i = crafting_page_ * kCraftPageSize + row;
-                const auto* recipe = minidayz::items::source_craft_recipe(i);
-                if (!recipe && i>=minidayz::items::kSourceCraftRecipeCount &&
-                    i<minidayz::items::kSourceCraftRecipeCount+2) {
-                    const auto variant=static_cast<std::uint8_t>(
-                        i-minidayz::items::kSourceCraftRecipeCount);
-                    const float y=99.0f+static_cast<float>(row)*40.0f;
-                    const bool ready=minidayz::world_source::
-                        source_bed_materials_available(inventory_,variant);
-                    renderer.draw_solid_rect(12.0f,y,296.0f,36.0f,
-                        ready?C2D_Color32(65,95,64,255)
-                             :C2D_Color32(49,56,49,255));
-                    // Source object951 frame0, original 37x21 bed image,
-                    // never a guessed inventory icon or a whole PNG sheet.
-                    (void)renderer.draw_source_sprite(951,0,0,
-                        27.0f,y+17.0f,0.65f,0.65f,0.54f);
-                    renderer.draw_text(variant?"BUILD BED (BEAR HIDE)":
-                        "BUILD BED (DEERSKIN)",43.0f,y+2.0f,0.24f);
-                    renderer.draw_text(ready?"READY":"NEED",
-                        263.0f,y+2.0f,0.19f);
-                    char ingredients[100]{};
-                    std::snprintf(ingredients,sizeof(ingredients),
-                        "WOOD 50: %u/1 + HIDE %u: %u/1",
-                        static_cast<unsigned>(inventory_.count(50)),
-                        static_cast<unsigned>(
-                            minidayz::world_source::source_bed_hides(variant)),
-                        static_cast<unsigned>(inventory_.count(
-                            minidayz::world_source::source_bed_hides(variant))));
-                    renderer.draw_text(ingredients,43.0f,y+19.0f,0.18f);
-                    renderer.draw_text("PLACE",265.0f,y+26.0f,0.16f);
-                    continue;
-                }
-                if (!recipe) continue;
-                const float y = 99.0f + static_cast<float>(row) * 40.0f;
-                const bool ready = minidayz::items::can_craft_from_inventory(
-                    inventory_, ground_loot_, player_.state().x, player_.state().y, i);
-                renderer.draw_solid_rect(12.0f, y, 296.0f, 36.0f,
-                    ready ? C2D_Color32(65, 95, 64, 255)
-                          : C2D_Color32(49, 56, 49, 255));
-                draw_inventory_item(renderer,recipe->result_id,
-                    27.0f, y + 16.0f, 24.0f, 24.0f);
-                // The result name is original localization where available.
-                const char* result_name = minidayz::items::source_item_name(
-                    recipe->result_id);
-                renderer.draw_text(result_name ? result_name : recipe->result_name,
-                                   43.0f, y + 2.0f, 0.29f);
-                renderer.draw_text(ready ? "READY" : "NEED",
-                                   263.0f, y + 2.0f, 0.19f);
-                char ingredients[145]{};
-                std::size_t at = 0;
-                for (std::size_t part = 0; part < recipe->ingredients.size(); ++part) {
-                    const auto ingredient = recipe->ingredients[part];
-                    if (ingredient.count == 0) continue;
-                    std::uint32_t owned = inventory_.count(ingredient.item_id);
-                    if (recipe->selected_stack_only) {
-                        // item_activate2 verifies a single Rags stack, not
-                        // the cumulative total across the backpack.
-                        owned = 0;
-                        for (std::size_t slot_index = 0;
-                             slot_index < inventory_.capacity(); ++slot_index) {
-                            const auto* stack = inventory_.slot(slot_index);
-                            if (stack && stack->item_id == ingredient.item_id)
-                                owned = std::max<std::uint32_t>(owned, stack->count);
-                        }
-                    }
-                    const char* name = minidayz::items::source_item_name(ingredient.item_id);
-                    const int written = std::snprintf(ingredients + at,
-                        sizeof(ingredients) - at, "%s%s %u/%u%s",
-                        at ? " + " : "", name ? name : "ITEM",
-                        static_cast<unsigned>(owned),
-                        static_cast<unsigned>(ingredient.count),
-                        part == 1 && recipe->preserve_second_ingredient ? " (tool)" : "");
-                    if (written <= 0) break;
-                    at += std::min(static_cast<std::size_t>(written),
-                                   sizeof(ingredients) - at - 1);
-                }
-                renderer.draw_text(ingredients, 43.0f, y + 19.0f, 0.19f);
-                renderer.draw_text(recipe->result_in_inventory ? "BAG" : "GROUND",
-                                   265.0f, y + 26.0f, 0.16f);
-            }
-            if (crafting_feedback_ != CraftFeedback::none) {
-                const bool success = crafting_feedback_ == CraftFeedback::success;
-                renderer.draw_solid_rect(10.0f, 209.0f, 300.0f, 13.0f,
-                    success ? C2D_Color32(46, 105, 52, 255)
-                            : C2D_Color32(115, 66, 46, 255));
-                renderer.draw_text(
-                    success ? "CRAFTED - CHECK BAG OR GROUND"
-                    : crafting_feedback_ == CraftFeedback::pending
-                        ? "CRAFTING - WAIT FOR ORIGINAL SOURCE DELAY"
-                        : "NEED MATERIALS OR OUTPUT SPACE",
-                    18.0f, 211.0f, 0.19f);
-            }
-            renderer.draw_solid_rect(10.0f, 225.0f, 300.0f, 13.0f,
-                                     C2D_Color32(54, 68, 55, 255));
-            renderer.draw_text("< PREV", 14.0f, 226.0f, 0.25f);
-            renderer.draw_text("TENTS", 132.0f, 226.0f, 0.29f);
-            renderer.draw_text("NEXT >", 262.0f, 226.0f, 0.25f);
+            // Original "?" notebook guide. t610 is the notebook and t612
+            // pad_controls-sheet1 frames 14/18/19/15 are the four original
+            // crafting recipe drawing pages. No invented green list.
+            constexpr std::uint32_t guide_pages[4]={14,18,19,15};
+            const std::size_t page=crafting_page_%4;
+            const float nb_x=61.0f,nb_y=2.0f,nb_w=198.0f,nb_h=218.0f;
+            (void)ui_art({610,0,0},nb_x,nb_y,nb_w,nb_h,0.30f);
+            const float pg_h=176.0f;
+            const float pg_w=pg_h*186.0f/241.0f;
+            (void)ui_art({612,0,guide_pages[page]},
+                         nb_x+33.0f,nb_y+28.0f,pg_w,pg_h,0.40f);
+            (void)ui_art({613,0,0},282.0f,4.0f,20.0f,20.0f,0.50f);
+            (void)ui_art({611,0,0},274.0f,202.0f,24.0f,24.0f,0.50f);
+            const auto ink=C2D_Color32(64,52,38,255);
+            renderer.draw_text("<",27.0f,204.0f,0.42f,ink);
+            char label[8]{};
+            std::snprintf(label,sizeof(label),"%u/4",
+                          static_cast<unsigned>(page+1));
+            renderer.draw_text(label,150.0f,210.0f,0.24f,ink);
             return;
         }
         if (details_open_) {
@@ -5364,7 +5273,10 @@ public:
         if(inventory_page_>0) renderer.draw_text("< PAGE",14,231,0.18f);
         renderer.draw_text("CRAFT",132,231,0.18f);
         renderer.draw_text(page_label,244,231,0.18f);
-        if(!drag_moved_)render_selected_item_popup(renderer);
+        if(!drag_moved_){
+            if(combine_popup_.count)render_craft_combine_popup(renderer);
+            else render_selected_item_popup(renderer);
+        }
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -6626,7 +6538,6 @@ private:
     }
 
     static constexpr std::size_t kInventoryPageSize = minidayz::items::ui::kPageSize;
-    static constexpr std::size_t kCraftPageSize = 3;
 
     // Root item_activate pins t768/t769/t774/t949 to t1's named
     // scope/silencer/belt/gl imagepoints. Pin mode 1 is position-only:
@@ -7052,6 +6963,108 @@ private:
                 continue;
             }
             renderer.draw_text(menu.labels[i],row.x+5,row.y+4,0.25f,C2D_Color32(255,255,255,255));
+        }
+    }
+    struct CombinePopup {
+        int count{}, target_id{};
+        minidayz::items::ui::Rect rect{};
+        std::array<int,4> actions{};
+        std::array<const char*,4> labels{};
+        void clear() noexcept {
+            count=0; target_id=0; rect={};
+        }
+        void add(int action,const char* label) noexcept {
+            if(count>=static_cast<int>(actions.size()))return;
+            actions[static_cast<std::size_t>(count)]=action;
+            labels[static_cast<std::size_t>(count++)]=label;
+        }
+    };
+    static const char* source_craft_action_label(std::size_t index) noexcept {
+        // Source submenu labels (l_eng_ui 308-311/317/389 and l_eng_new
+        // 625/663/664/665/615) attached to the original Craft functions.
+        switch(index){
+        case 0:return "Craft bow";
+        case 1:return "Craft bag";
+        case 2:return "Craft backpack";
+        case 3:case 4:case 5:return "Craft campfire kit";
+        case 6:case 7:case 8:return "Craft arrows";
+        case 9:return "Craft rope";
+        case 10:case 11:return "Combine";
+        case 12:return "Craft molotov";
+        case 13:return "Craft canvas";
+        case 14:return "Craft suppressor";
+        case 15:return "Craft fishing rod";
+        default:return "Craft";
+        }
+    }
+    bool open_combine_popup(int from_slot,int to_slot) noexcept {
+        using namespace minidayz::items;
+        using namespace minidayz::items::ui;
+        combine_popup_.clear();
+        if(from_slot<0 || to_slot<0 || from_slot==to_slot) return false;
+        const auto* source=inventory_.slot(static_cast<std::size_t>(from_slot));
+        const auto* target=inventory_.slot(static_cast<std::size_t>(to_slot));
+        if(!source || source->empty() || !target || target->empty()) return false;
+        Rect anchor{};
+        bool found=false;
+        for(int local=0;local<16;++local)
+            if(visible_inventory_index(local,inventory_page_)==to_slot){
+                anchor=visible_inventory_cell(local); found=true; break;
+            }
+        if(!found) return false;
+        const auto a=source->item_id, b=target->item_id;
+        for(std::size_t i=0;i<kSourceCraftRecipeCount;++i){
+            const auto* recipe=source_craft_recipe(i);
+            if(!recipe || recipe->selected_stack_only) continue;
+            const auto& i0=recipe->ingredients[0];
+            const auto& i1=recipe->ingredients[1];
+            const bool same_item=i1.count==0;
+            const bool match=same_item
+                ? (i0.count>1 && a==i0.item_id && b==a)
+                : ((a==i0.item_id && b==i1.item_id) ||
+                   (a==i1.item_id && b==i0.item_id));
+            if(!match) continue;
+            if(!can_craft_from_inventory(inventory_,ground_loot_,
+                    player_.state().x,player_.state().y,i)) continue;
+            combine_popup_.add(static_cast<int>(i),
+                source_craft_action_label(i));
+        }
+        using namespace minidayz::world_source;
+        const auto bed=[&](std::uint16_t hide,std::uint8_t variant){
+            if(((a==kSourceBedWoodpiles && b==hide) ||
+                (a==hide && b==kSourceBedWoodpiles)) &&
+               source_bed_materials_available(inventory_,variant))
+                combine_popup_.add(100+variant,"Craft bed");
+        };
+        bed(kSourceBedDeerskin,0);
+        bed(kSourceBedBearHide,1);
+        if(!combine_popup_.count) return false;
+        combine_popup_.target_id=b;
+        combine_popup_.rect=item_popup(anchor,combine_popup_.count);
+        return true;
+    }
+    void render_craft_combine_popup(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::items;
+        using namespace minidayz::items::ui;
+        if(!combine_popup_.count) return;
+        const auto box=combine_popup_.rect;
+        renderer.draw_solid_rect(box.x,box.y,box.w,box.h,
+                                 C2D_Color32(20,17,14,255),0.885f);
+        const auto head=item_popup_row(box,0);
+        renderer.draw_solid_rect(head.x+1,head.y+1,head.w-2,head.h-2,
+                                 C2D_Color32(52,47,39,255),0.89f);
+        const char* name=source_item_name(combine_popup_.target_id);
+        (void)renderer.draw_source_sprite_fitted(292,0,0,head.x+4,head.y+5,
+                                                 9,9,0.91f);
+        if(name) renderer.draw_text(name,head.x+15,head.y+4,0.21f,
+                                    C2D_Color32(229,224,210,255));
+        for(int i=0;i<combine_popup_.count;++i){
+            const auto row=item_popup_row(box,i+1);
+            (void)renderer.draw_source_sprite_fitted(292,0,0,row.x+1,row.y+1,
+                                                     row.w-2,row.h-2,0.89f);
+            renderer.draw_text(combine_popup_.labels[static_cast<std::size_t>(i)],
+                               row.x+5,row.y+4,0.25f,
+                               C2D_Color32(255,255,255,255));
         }
     }
     struct NearbyLootPage {
@@ -8211,6 +8224,30 @@ private:
         return false;
     }
 
+    void attempt_source_craft(std::size_t recipe) noexcept {
+        using namespace minidayz::items;
+        const auto* source_recipe=source_craft_recipe(recipe);
+        if(!source_recipe ||
+           pending_craft_recipe_<kSourceCraftRecipeCount) return;
+        if(source_recipe->delay_seconds>0.0f){
+            if(can_craft_from_inventory(inventory_,ground_loot_,
+                    player_.state().x,player_.state().y,recipe)){
+                pending_craft_recipe_=recipe;
+                pending_craft_seconds_=source_recipe->delay_seconds;
+                crafting_feedback_=CraftFeedback::pending;
+            }else{
+                crafting_feedback_=CraftFeedback::missing_or_full;
+            }
+        }else{
+            const bool crafted=craft_from_inventory(inventory_,ground_loot_,
+                player_.state().x,player_.state().y,recipe);
+            crafting_feedback_=crafted
+                ?CraftFeedback::success:CraftFeedback::missing_or_full;
+            if(crafted)stage2_audio_.play_crafting();
+        }
+        crafting_feedback_elapsed_=0.0f;
+    }
+
     bool begin_source_bed_craft(std::uint8_t variant) noexcept {
         using namespace minidayz::world_source;
         if(source_bed_build_.active ||
@@ -8805,6 +8842,7 @@ private:
         drag_equipped_source_slot_=-1;
         drag_target_slot_=-1;
         drag_target_equipment_slot_=-1;
+        combine_popup_.clear();
         autosave_.reset();
         new_game_generation_ = true;
         death_saved_ = false;
@@ -9291,6 +9329,7 @@ private:
     std::size_t crafting_page_{};
     std::size_t perk_page_{};
     enum class CraftFeedback : std::uint8_t { none, success, missing_or_full, pending };
+    CombinePopup combine_popup_{};
     CraftFeedback crafting_feedback_{CraftFeedback::none};
     float crafting_feedback_elapsed_{};
     std::size_t pending_craft_recipe_{minidayz::items::kSourceCraftRecipeCount};
