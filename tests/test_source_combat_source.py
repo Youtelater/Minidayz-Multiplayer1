@@ -12,6 +12,9 @@ def main():
     subprocess.run(
         [sys.executable, str(ROOT / "tools/stage2/build_source_combat_catalog.py"),
          "--check"], check=True, cwd=ROOT)
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/stage2/build_source_ballistics_catalog.py"),
+         "--check"], check=True, cwd=ROOT)
     header = (ROOT / "include/minidayz/generated/source_combat_catalog.hpp").read_text()
     for needle in (
             "kSourceFirearmStatsCount = 81",
@@ -32,6 +35,37 @@ def main():
     # Combined source item 244 has no ranged wear row; it stays melee-only.
     if "{244," in header.split("kSourceFirearmStats[]", 1)[1].split("};", 1)[0]:
         raise SystemExit("Item 244 must not carry invented ranged wear")
+    ballistics = (ROOT / "include/minidayz/generated/source_ballistics_catalog.hpp").read_text()
+    for needle in (
+            "kSourceBallisticsCount = 66",
+            "kSourceScopeBonusCount = 119",
+            "kSourceMeleeBaseCount = 18",
+            "{151,0,186,28,600,1,3,true,false}",
+            "{154,0,227,30,700,5,3,false,true}",
+            "{156,0,188,105,1000,1,3,true,false}",
+            "{163,51,394,50,500,1,3,true,false}",
+            "{163,52,395,75,550,1,3,true,false}",
+            "{164,51,394,50,500,1,3,true,false}",
+            "{168,0,563,95,1000,1,3,true,false}",
+            "{231,0,563,95,1000,1,3,true,false}",
+            "{236,0,188,105,1000,1,3,true,false}",
+            "{242,0,1370,340,1000,1,3,true,false}",
+            "{243,0,1389,10,400,1,3,false,false}",
+            "{244,0,563,95,1000,1,3,true,false}",
+            "{156,17,5,25}",
+            "{159,17,7,12}",
+            "{151,18,1,10}",
+            "{187,0,0,5}",
+            "{199,0,0,15}",
+            "{236,0,0,25}",
+            "{42,8,20,255}",
+            "{43,9,19,10}",
+            "{44,7,21,20}",
+            "{204,5,60,255}",
+            "kSourceLongRangePrimaryItems[] = {156,157,167,168,185,186,195,231,233,242}",
+            "kSourceLongRangeQuickItems[] = {236}"):
+        if needle not in ballistics:
+            raise SystemExit(f"Missing generated ballistics row: {needle}")
     runtime = (ROOT / "source/main.cpp").read_text()
     for needle in (
             '#include "minidayz/source_combat.hpp"',
@@ -40,7 +74,14 @@ def main():
             "input.pressed & KEY_ZL",
             "input.pressed & KEY_B) (void)try_reload_active();",
             "try_reload_active()",
-            "source_stimulant_.active()?20.0f:0.0f",
+            "source_stimulant_.active(),hs_class",
+            "source_ballistics(item,loaded.ammo)",
+            "source_bullet_range_px(",
+            "source_bullet_hs_class_for_distance(hit_distance)",
+            "source_dispersion_.at_resting(item,quick,mods)",
+            "source_scope_headshot_bonus(\n            item,state.scope,state.silencer)",
+            "ballistics->pellets",
+            "source_melee_hit(hands,*stats,damage_unit,",
             "source_reload_seconds(",
             "consume_loaded_ammo(quick)",
             "damage_quick_pistol_hundredths(stats->wear_hundredths)",
@@ -68,6 +109,8 @@ def main():
     workflow = (ROOT / ".github/workflows/player-tests.yml").read_text()
     if "build_source_combat_catalog.py --check" not in workflow:
         raise SystemExit("Step 5 combat verification missing from CI workflow")
+    if "build_source_ballistics_catalog.py --check" not in workflow:
+        raise SystemExit("Step 5 ballistics verification missing from CI workflow")
     print("Step 5 source combat contract OK")
 
 

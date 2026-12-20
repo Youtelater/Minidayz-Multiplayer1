@@ -93,6 +93,66 @@ int main() {
     assert(dispersion.update(156, false, 22.0f, false, none));
     assert(std::fabs(dispersion.current() - 3.0f) < 0.001f);
 
+    // Decoded ballistics catalog from firing events and bullet templates.
+    assert(kSourceBallisticsCount == 66);
+    assert(kSourceScopeBonusCount == 119);
+    assert(kSourceMeleeBaseCount == 18);
+    const auto* fnx_bullet = source_ballistics(151);
+    assert(fnx_bullet && fnx_bullet->bullet == 186 && fnx_bullet->damage == 28);
+    assert(fnx_bullet->speed == 600 && fnx_bullet->pellets == 1);
+    assert(fnx_bullet->hs_class == 3 && fnx_bullet->headshot_at_rest);
+    const auto* mosin_bullet = source_ballistics(156);
+    assert(mosin_bullet && mosin_bullet->bullet == 188 && mosin_bullet->damage == 105);
+    assert(mosin_bullet->speed == 1000 && mosin_bullet->hs_class == 3);
+    const auto* izh_bullet = source_ballistics(154);
+    assert(izh_bullet && izh_bullet->bullet == 227 && izh_bullet->damage == 30);
+    assert(izh_bullet->speed == 700 && izh_bullet->pellets == 5);
+    assert(!izh_bullet->headshot_at_rest && izh_bullet->var9_rest_neg1);
+    const auto* bow_crafted = source_ballistics(163, 51);
+    const auto* bow_composite = source_ballistics(163, 52);
+    assert(bow_crafted && bow_crafted->bullet == 394 && bow_crafted->damage == 50);
+    assert(bow_crafted->speed == 500);
+    assert(bow_composite && bow_composite->bullet == 395 && bow_composite->damage == 75);
+    assert(bow_composite->speed == 550);
+    const auto* svd_bullet = source_ballistics(168);
+    assert(svd_bullet && svd_bullet->bullet == 563 && svd_bullet->damage == 95);
+    const auto* osv_bullet = source_ballistics(242);
+    assert(osv_bullet && osv_bullet->bullet == 1370 && osv_bullet->damage == 340);
+    const auto* blaze_bullet = source_ballistics(231);
+    assert(blaze_bullet && blaze_bullet->bullet == 563 && blaze_bullet->damage == 95);
+    const auto* longhorn_bullet = source_ballistics(236);
+    assert(longhorn_bullet && longhorn_bullet->bullet == 188 &&
+           longhorn_bullet->damage == 105);
+    const auto* romero_bullet = source_ballistics(244);
+    assert(romero_bullet && romero_bullet->bullet == 563 &&
+           romero_bullet->damage == 95);
+    assert(source_ballistics(230) == nullptr); // grenade launcher uses object 947
+
+    // Decoded scope headshot bonus tables (bullet var9).
+    assert(source_scope_headshot_bonus(156, 5, 0) == 25);
+    assert(source_scope_headshot_bonus(156, 2, 0) == 15);
+    assert(source_scope_headshot_bonus(156, 0, 0) == 0);
+    assert(source_scope_headshot_bonus(159, 7, 0) == 12);
+    assert(source_scope_headshot_bonus(168, 7, 0) == 12);
+    assert(source_scope_headshot_bonus(151, 0, 1) == 10);
+    assert(source_scope_headshot_bonus(151, 0, 0) == 0);
+    assert(source_scope_headshot_bonus(187, 0, 0) == 5);
+    assert(source_scope_headshot_bonus(199, 0, 0) == 15);
+    assert(source_scope_headshot_bonus(236, 0, 0) == 25);
+
+    // Decoded range and bullet headshot distance class.
+    assert(source_bullet_range_px(156, false, 0) == 640.0f);
+    assert(source_bullet_range_px(156, false, 5) == 940.0f);
+    assert(source_bullet_range_px(177, false, 2) == 520.0f);
+    assert(source_bullet_range_px(156, false, 7) == 700.0f);
+    assert(source_bullet_range_px(158, false, 0) == 440.0f);
+    assert(source_bullet_range_px(236, true, 0) == 640.0f);
+    assert(source_bullet_range_px(151, true, 0) == 440.0f);
+    assert(source_bullet_hs_class_for_distance(99.0f) == 3);
+    assert(source_bullet_hs_class_for_distance(100.0f) == 2);
+    assert(source_bullet_hs_class_for_distance(219.0f) == 2);
+    assert(source_bullet_hs_class_for_distance(220.0f) == 1);
+
     // Decoded bullet damage expression and headshot branches.
     assert(source_firearm_base_damage(*fnx, 0.0f) == 21.0f);
     assert(source_firearm_base_damage(*fnx, 0.999f) == 35.0f);
@@ -103,33 +163,42 @@ int main() {
     assert(source_bullet_hit_damage(40.0f, 0.5f, true, 1) == 80.0f);
     assert(source_bullet_hit_damage(40.0f, 0.5f, true, 2) == 104.0f);
     assert(source_bullet_hit_damage(0.0f, 0.5f, true, 2) == 0.0f);
-    assert(source_headshot_chance_percent(0.0f, 0) == 0);
-    assert(source_headshot_chance_percent(0.0f, 0, true) == 20);
-    assert(source_headshot_chance_percent(0.0f, 1) == 10);
-    assert(source_headshot_chance_percent(15.0f, 1) == 25);
-    assert(source_headshot_chance_percent(15.0f, 1, true) == 45);
-    assert(source_headshot_chance_percent(100.0f, 2) == 100);
-    assert(source_headshot_chance_percent(100.0f, 2, true) == 100);
-    assert(source_scope_headshot_bonus(744, false, 0, 0) == 15.0f);
-    assert(source_scope_headshot_bonus(159, false, 3, 0) == 15.0f);
-    assert(source_scope_headshot_bonus(158, false, 1, 0) == 5.0f);
-    assert(source_scope_headshot_bonus(158, false, 0, 0) == 0.0f);
+    assert(source_headshot_chance_percent(0.0f, 0, false, 3) == 15);
+    assert(source_headshot_chance_percent(0.0f, 0, true, 3) == 35);
+    assert(source_headshot_chance_percent(0.0f, 1, false, 3) == 25);
+    assert(source_headshot_chance_percent(0.0f, 0, false, 2) == 10);
+    assert(source_headshot_chance_percent(0.0f, 0, false, 1) == 5);
+    assert(source_headshot_chance_percent(25.0f, 1, false, 2) == 45);
+    assert(source_headshot_chance_percent(25.0f, 1, true, 1) == 60);
+    assert(source_headshot_chance_percent(100.0f, 2, false, 3) == 100);
+    assert(source_headshot_chance_percent(100.0f, 2, true, 1) == 100);
 
-    // Melee uses the description's damage, crit chance and weapon speed;
-    // source event 8812533622820611 doubles critical damage, Puncher level 1
-    // adds 10% crit chance and level 2 adds 30% of the doubled value.
+    // Decoded melee swing values (obj204 var0) and source crit guards.
+    assert(source_melee_base(42)->base_damage == 20);
+    assert(source_melee_base(43)->base_damage == 19);
+    assert(source_melee_base(44)->base_damage == 21);
+    assert(source_melee_base(43)->crit_percent == 10);
+    assert(source_melee_base(44)->crit_percent == 20);
+    assert(source_melee_base(202) && source_melee_base(202)->base_damage == 50);
+    assert(source_melee_base(204) && source_melee_base(204)->base_damage == 60);
+    assert(source_melee_base(209) && source_melee_base(209)->base_damage == 75);
+    assert(source_melee_base(208) && source_melee_base(208)->crit_percent == 40);
     assert(source_melee_base_damage(*knife, 0.0f) == 15.0f);
     assert(source_melee_base_damage(*knife, 0.5f) == 20.0f);
-    const auto normal = source_melee_hit(*knife, 0.5f, 0.14f, 0);
+    const auto normal = source_melee_hit(42, *knife, 0.5f, 0.14f, 0);
     assert(normal.damage == 40.0f && normal.critical);
-    const auto no_crit = source_melee_hit(*knife, 0.5f, 0.15f, 0);
+    const auto no_crit = source_melee_hit(42, *knife, 0.5f, 0.15f, 0);
     assert(no_crit.damage == 20.0f && !no_crit.critical);
-    const auto puncher1 = source_melee_hit(*knife, 0.5f, 0.20f, 1);
+    const auto puncher1 = source_melee_hit(42, *knife, 0.5f, 0.20f, 1);
     assert(puncher1.critical && puncher1.damage == 40.0f);
-    const auto puncher2 = source_melee_hit(*knife, 0.5f, 0.10f, 2);
+    const auto puncher2 = source_melee_hit(42, *knife, 0.5f, 0.10f, 2);
     assert(puncher2.critical && puncher2.damage == 52.0f);
-    const auto axe_hit = source_melee_hit(*axe, 0.999f, 0.0f, 0);
-    assert(axe_hit.critical && axe_hit.damage == 126.0f);
+    const auto axe_hit = source_melee_hit(202, *axe, 0.999f, 0.0f, 0);
+    assert(axe_hit.critical && axe_hit.damage == 124.0f);
+    const auto* army = source_melee_stats(43);
+    assert(army != nullptr);
+    const auto army_hit = source_melee_hit(43, *army, 0.0f, 0.05f, 0);
+    assert(army_hit.critical && army_hit.damage == 28.0f);
 
     // Source Mag_reload callers shorten the Wait when gun var19 matches the
     // attachment value: ammo belt (item 83, value 1) or rubber magazine pull

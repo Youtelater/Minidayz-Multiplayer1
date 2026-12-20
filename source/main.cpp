@@ -360,19 +360,18 @@ public:
             minidayz::items::source_reload_cue_gain(family,step));
     }
     // Step 5 combat: native ZR fires the active firearm toward player facing
-    // and ZL strikes with the hands-slot melee item. All damage, spread, aim
-    // recovery, fire delay, crit chance and wear come from source_combat.hpp
-    // and the verified original item descriptions.
-    static constexpr float kSourceBulletSpeed = 520.0f;
-    static constexpr float kSourceBulletRange = 650.0f;
+    // and ZL strikes with the hands-slot melee item. Spread, aim recovery,
+    // fire delay and wear come from verified item descriptions; bullet damage,
+    // speed, pellet count, range, headshot distance class, scope bonus and
+    // melee swing base come from the decoded original Construct data.
     static constexpr float kSourceBulletHitRadius = 12.0f;
     static constexpr float kSourceMeleeReach = 46.0f;
     static constexpr std::size_t kSourceBulletCapacity = 32;
     struct SourceCombatBullet {
-        float x{}, y{}, vx{}, vy{}, remaining{};
+        float x{}, y{}, vx{}, vy{}, remaining{}, travelled{};
         float base_damage{};
-        std::uint8_t headshot_percent{};
-        bool active{};
+        std::uint8_t hs_class{}, scope_bonus{};
+        bool can_headshot{}, active{};
     };
     std::array<SourceCombatBullet,kSourceBulletCapacity> source_bullets_{};
     std::size_t source_bullet_cursor_{};
@@ -451,20 +450,26 @@ public:
         return quick?equipment_.quick_pistol():
             equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
     }
-    void source_spawn_bullet(float angle,float base_damage,
-                             std::uint8_t headshot_percent) noexcept {
+    void source_spawn_bullet(float angle,
+                             const minidayz::items::SourceBallisticsRow& ballistics,
+                             float range_px,std::uint8_t scope_bonus,
+                             bool can_headshot) noexcept {
         SourceCombatBullet& bullet=
             source_bullets_[source_bullet_cursor_%kSourceBulletCapacity];
         ++source_bullet_cursor_;
+        const float speed=static_cast<float>(ballistics.speed);
         const float dx=std::cos(angle),dy=std::sin(angle);
         const auto& p=player_.state();
         bullet.x=p.x+dx*8.0f;
         bullet.y=p.y+dy*8.0f-2.0f;
-        bullet.vx=dx*kSourceBulletSpeed;
-        bullet.vy=dy*kSourceBulletSpeed;
-        bullet.remaining=kSourceBulletRange;
-        bullet.base_damage=base_damage;
-        bullet.headshot_percent=headshot_percent;
+        bullet.vx=dx*speed;
+        bullet.vy=dy*speed;
+        bullet.remaining=range_px;
+        bullet.travelled=0.0f;
+        bullet.base_damage=static_cast<float>(ballistics.damage);
+        bullet.hs_class=ballistics.hs_class;
+        bullet.scope_bonus=scope_bonus;
+        bullet.can_headshot=can_headshot;
         bullet.active=true;
     }
     bool source_try_firearm() noexcept {
@@ -481,23 +486,33 @@ public:
             source_combat_cooldown_ms_=120.0f;
             return true;
         }
+        const auto* ballistics=
+            minidayz::items::source_ballistics(item,loaded.ammo);
+        if(!ballistics){
+            source_combat_set_feedback("NO SOURCE",0.8f);
+            return false;
+        }
         const auto mods=source_aim_modifiers(item,quick);
+        const bool rested=source_dispersion_.at_resting(item,quick,mods);
         const float spread=source_dispersion_.shot_spread(item,quick,mods);
+        const auto state=equipment_.weapon_state(quick);
+        const float range_px=minidayz::items::source_bullet_range_px(
+            item,quick,state.scope);
+        const std::uint8_t scope_bonus=minidayz::items::source_scope_headshot_bonus(
+            item,state.scope,state.silencer);
+        const bool can_headshot=rested && ballistics->headshot_at_rest &&
+                                !ballistics->var9_rest_neg1;
         float fx=0.0f,fy=0.0f;
         source_facing_unit(fx,fy);
         const float facing_angle=std::atan2(fy,fx);
         auto& random=world_.source_random();
-        const float spread_unit=minidayz::items::source_shot_unit(random());
-        const float damage_unit=minidayz::items::source_shot_unit(random());
-        const float angle=facing_angle+(spread_unit*2.0f-1.0f)*spread*0.01745329f;
-        const float base=minidayz::items::source_firearm_base_damage(*stats,damage_unit);
-        const auto state=equipment_.weapon_state(quick);
-        const float scope_bonus=minidayz::items::source_scope_headshot_bonus(
-            item,quick,state.scope,state.silencer);
-        const std::uint8_t headshot_percent=
-            minidayz::items::source_headshot_chance_percent(scope_bonus,
-                perks_.level(minidayz::items::SourcePerk::header));
-        source_spawn_bullet(angle,base,headshot_percent);
+        for(std::uint8_t i=0;i<ballistics->pellets;++i){
+            const float spread_unit=minidayz::items::source_shot_unit(random());
+            const float angle=facing_angle+
+                (spread_unit*2.0f-1.0f)*spread*0.01745329f;
+            source_spawn_bullet(angle,*ballistics,range_px,scope_bonus,
+                                can_headshot);
+        }
         (void)equipment_.consume_loaded_ammo(quick);
         if(quick) (void)equipment_.damage_quick_pistol_hundredths(stats->wear_hundredths);
         else (void)equipment_.damage_condition_hundredths(
@@ -546,7 +561,7 @@ public:
         }
         const float damage_unit=minidayz::items::source_shot_unit(random());
         const float crit_unit=minidayz::items::source_shot_unit(random());
-        const auto hit=minidayz::items::source_melee_hit(*stats,damage_unit,
+        const auto hit=minidayz::items::source_melee_hit(hands,*stats,damage_unit,
             crit_unit,perks_.level(minidayz::items::SourcePerk::meleeatk));
         npcs_.damage(static_cast<std::size_t>(best),hit.damage);
         if(stats->wear_hundredths)
@@ -594,7 +609,6 @@ public:
             const float nx=bullet.x+bullet.vx*step;
             const float ny=bullet.y+bullet.vy*step;
             const float travel=std::hypot(bullet.vx,bullet.vy)*step;
-            bullet.remaining-=travel;
             int hit_index=-1;
             float hit_t=2.0f;
             for(std::size_t i=0;i<npcs_.count();++i){
@@ -610,13 +624,22 @@ public:
             if(hit_index>=0){
                 auto& random=world_.source_random();
                 const float damage_unit=minidayz::items::source_shot_unit(random());
-                // Source Bullets_dmg_deal adds +20 HS_power while the
-                // stimulant (perk_ssxs) is active at hit time.
-                const float headshot_chance=std::min(100.0f,
-                    static_cast<float>(bullet.headshot_percent)+
-                    (source_stimulant_.active()?20.0f:0.0f));
-                const bool headshot=minidayz::items::source_shot_unit(random())*100.0f <
-                    headshot_chance;
+                const float hit_distance=bullet.travelled+travel*hit_t;
+                const std::uint8_t range_class=
+                    minidayz::items::source_bullet_hs_class_for_distance(hit_distance);
+                const std::uint8_t hs_class=std::min(bullet.hs_class,range_class);
+                bool headshot=false;
+                if(bullet.can_headshot){
+                    // Source Bullets_dmg_deal adds +20 HS_power while the
+                    // stimulant (perk_ssxs) is active at hit time.
+                    const std::uint8_t headshot_chance=
+                        minidayz::items::source_headshot_chance_percent(
+                            static_cast<float>(bullet.scope_bonus),
+                            perks_.level(minidayz::items::SourcePerk::header),
+                            source_stimulant_.active(),hs_class);
+                    headshot=minidayz::items::source_shot_unit(random())*100.0f <
+                        static_cast<float>(headshot_chance);
+                }
                 const float damage=minidayz::items::source_bullet_hit_damage(
                     bullet.base_damage,damage_unit,headshot,
                     perks_.level(minidayz::items::SourcePerk::header));
@@ -624,6 +647,8 @@ public:
                 bullet.active=false;
                 continue;
             }
+            bullet.remaining-=travel;
+            bullet.travelled+=travel;
             if(blocked(this,nx,ny) || bullet.remaining<=0.0f ||
                step<=0.0f){
                 bullet.active=false;
