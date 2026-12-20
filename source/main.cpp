@@ -3596,13 +3596,11 @@ public:
             update_bridge_crossing(input,dt);
             return;
         }
+        // Original map is a Pad page (Pad_current_tab 4), so the world
+        // keeps running and the survivor can still move and run while the
+        // map is open. Y opens and closes the map; B stays the run button.
         if ((input.pressed & KEY_Y) && !source_bed_build_.active && !nearby_open_) {
             minimap_open_=!minimap_open_;
-            touch_down_=input.touching;
-            return;
-        }
-        if (minimap_open_) {
-            if (input.pressed & KEY_B) minimap_open_=false;
             touch_down_=input.touching;
             return;
         }
@@ -4671,7 +4669,7 @@ public:
                 renderer.draw_solid_rect(marker_x-1.0f,marker_y-8.0f,2.0f,16.0f,red,0.84f);
             }
         }
-        renderer.draw_text("Y / B  CLOSE",157,222,0.37f);
+        renderer.draw_text("Y  CLOSE",157,222,0.37f);
     }
 
     void render_bottom(minidayz::Renderer& renderer) noexcept override {

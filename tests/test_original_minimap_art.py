@@ -20,6 +20,11 @@ assert 'case 99: return CellKind::gas_station;' in (ROOT/"include/minidayz/sourc
 assert "render_source_map" not in main
 assert "WORLD MAP" not in main and "TOUCH A MARKER" not in main
 assert "minimap_open_=!minimap_open_" in main
+# The map stays open while the survivor moves or runs (source Pad page), so
+# B must not close the map and the open-map branch must not freeze update().
+assert "if (input.pressed & KEY_B) minimap_open_=false;" not in main
+assert "Y / B  CLOSE" not in main
+assert '"Y  CLOSE"' in main
 map_block=main.split("    void draw_original_minimap(",1)[1].split(
     "    void render_bottom(",1)[0]
 assert "original_minimap_frame(grid,*marker)" in map_block
