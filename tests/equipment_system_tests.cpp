@@ -693,7 +693,7 @@ int main() {
         assert(eq.restore_loaded_ammo(empty_snapshot));
         SourceReloadTimeline animation;
         unsigned events=0;
-        assert(animation.begin(*rule,false,[&](unsigned family,unsigned step){
+        assert(animation.begin(*rule,false,rule->seconds,[&](unsigned family,unsigned step){
             assert(family==rule->family && step==events);++events;
         }));
         assert(events==1 && animation.frame()==0);

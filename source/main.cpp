@@ -654,7 +654,9 @@ public:
         if(!rule)return false;
         active_quick_pistol_=quick;
         if(!quick)active_held_slot_=minidayz::items::EquipmentSlot::weapon;
-        return reload_timeline_.begin(*rule,quick,
+        const float seconds=minidayz::items::source_reload_seconds(
+            *rule,equipment_.weapon_state(quick).belt);
+        return reload_timeline_.begin(*rule,quick,seconds,
             [this](unsigned family,unsigned step){emit_reload_cue(family,step);});
     }
     bool collect_source_filter_water(std::size_t slot) noexcept {

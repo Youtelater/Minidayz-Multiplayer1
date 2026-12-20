@@ -41,6 +41,7 @@ def main():
             "input.pressed & KEY_B) (void)try_reload_active();",
             "try_reload_active()",
             "source_stimulant_.active()?20.0f:0.0f",
+            "source_reload_seconds(",
             "consume_loaded_ammo(quick)",
             "damage_quick_pistol_hundredths(stats->wear_hundredths)",
             "source_combat_reset();"):

@@ -130,5 +130,34 @@ int main() {
     assert(puncher2.critical && puncher2.damage == 52.0f);
     const auto axe_hit = source_melee_hit(*axe, 0.999f, 0.0f, 0);
     assert(axe_hit.critical && axe_hit.damage == 126.0f);
+
+    // Source Mag_reload callers shorten the Wait when gun var19 matches the
+    // attachment value: ammo belt (item 83, value 1) or rubber magazine pull
+    // (item 89, values 2 and 3). Without the matching attachment the base
+    // Wait stays active.
+    const auto* m4_rule = source_reload_rule(175, 138);
+    assert(m4_rule && m4_rule->seconds == 2.5f && m4_rule->fast_var19 == 3);
+    assert(source_reload_seconds(*m4_rule, 0) == 2.5f);
+    assert(source_reload_seconds(*m4_rule, 2) == 2.5f);
+    assert(source_reload_seconds(*m4_rule, 3) == 1.75f);
+    const auto* aks_rule = source_reload_rule(159, 14);
+    assert(aks_rule && source_reload_seconds(*aks_rule, 2) == 1.75f);
+    assert(source_reload_seconds(*aks_rule, 3) == 2.5f);
+    const auto* mosin_rule = source_reload_rule(156, 13);
+    assert(mosin_rule && source_reload_seconds(*mosin_rule, 1) == 2.8f);
+    assert(source_reload_seconds(*mosin_rule, 0) == 4.0f);
+    const auto* fn_rule = source_reload_rule(151, 12);
+    assert(fn_rule && fn_rule->fast_var19 == 0);
+    assert(source_reload_seconds(*fn_rule, 1) == 2.0f);
+    // The spinner timeline uses the shortened Wait and finishes on time.
+    SourceReloadTimeline short_timeline;
+    unsigned cues = 0;
+    const float short_seconds = source_reload_seconds(*m4_rule, 3);
+    assert(short_timeline.begin(*m4_rule, false, short_seconds,
+        [&](unsigned, unsigned step) { assert(step == cues); ++cues; }));
+    short_timeline.update(short_seconds * 0.5f, [&](unsigned, unsigned) { ++cues; });
+    assert(cues == 2 && short_timeline.frame() == 9);
+    short_timeline.update(short_seconds, [&](unsigned, unsigned) { ++cues; });
+    assert(cues == 3 && !short_timeline.busy());
     return 0;
 }
