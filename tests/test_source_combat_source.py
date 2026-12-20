@@ -38,7 +38,7 @@ def main():
             "source_combat_update(input,dt);",
             "input.pressed & KEY_ZR",
             "input.pressed & KEY_ZL",
-            "input.pressed & KEY_SELECT",
+            "input.pressed & KEY_B) (void)try_reload_active();",
             "try_reload_active()",
             "source_stimulant_.active()?20.0f:0.0f",
             "consume_loaded_ammo(quick)",

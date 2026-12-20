@@ -574,7 +574,7 @@ public:
                 else source_try_melee();
             }
             if(input.pressed & KEY_ZL) source_try_melee();
-            if(input.pressed & KEY_SELECT) (void)try_reload_active();
+            if(input.pressed & KEY_B) (void)try_reload_active();
         }
         for(auto& bullet:source_bullets_){
             if(!bullet.active)continue;
@@ -633,7 +633,7 @@ public:
             bullet.y=ny;
         }
     }
-    // Physical reload button (KEY_SELECT): find the first inventory slot that
+    // Physical reload button (KEY_B; B is also the run button): find the first inventory slot that
     // holds matching ammunition for the active firearm and start the original
     // Mag_reload timeline through the same touch-inventory reload path.
     bool try_reload_active() noexcept {
