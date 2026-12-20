@@ -1,4 +1,5 @@
 #include "minidayz/source_combat.hpp"
+#include "minidayz/source_combat_extra.hpp"
 #include <cassert>
 #include <cmath>
 
@@ -228,5 +229,99 @@ int main() {
     assert(cues == 2 && short_timeline.frame() == 9);
     short_timeline.update(short_seconds, [&](unsigned, unsigned) { ++cues; });
     assert(cues == 3 && !short_timeline.busy());
+
+    // DecodedStep 5 extras: GL object 947, Romero alt, flamethrower, fire
+    // modes, melee object 204 arc and Player_get_hit.
+    assert(source_gl_launcher(230) && source_gl_launcher(234));
+    assert(!source_gl_launcher(184) && source_gl_alt_weapon(184));
+    assert(source_romero_alt_weapon(244) && source_romero_alt_weapon(785));
+    assert(source_gl_ammo(230) == 105 && source_gl_ammo(234) == 105);
+    assert(SourceGrenadeLauncher::kObject == 947);
+    assert(SourceGrenadeLauncher::kSpeed == 350.0f);
+    assert(SourceGrenadeLauncher::kFragments == 12);
+    assert(SourceGrenadeLauncher::kFragmentDamage == 45.0f);
+    assert(SourceGrenadeLauncher::kFragmentSpread == 4);
+    assert(SourceGrenadeLauncher::kFragmentArcDegrees == 90.0f);
+    assert(SourceRomeroAlt::kPellets == 5);
+    assert(SourceRomeroAlt::kPelletDamage == 30);
+    assert(SourceRomeroAlt::kPelletSpeed == 700);
+
+    assert(source_weapon_needs_fuel_pack(243));
+    assert(std::fabs(source_fuel_after_tick(0.25f) - 0.15f) < 0.0001f);
+    assert(source_fuel_after_tick(0.05f) == 0.0f);
+    assert(std::fabs(source_fuel_refuel(100.0f, 25.0f) - 125.0f) < 0.001f);
+    assert(source_fuel_refuel(180.0f, 25.0f) == 200.0f);
+    assert(source_fuel_refuel(195.0f, 10.0f) == 200.0f);
+    assert(std::fabs(source_fuel_refuel(190.0f, 5.0f) - 195.0f) < 0.001f);
+    assert(source_fuel_refuel(200.0f, 25.0f) == 200.0f);
+
+    SourceFireModeState modes;
+    assert(modes.burst_size(188, 5) == 1);
+    assert(modes.toggle(188) && modes.is_auto(188));
+    assert(modes.burst_size(188, 5) == 2);
+    assert(modes.burst_size(188, 1) == 1);
+    assert(modes.toggle(191) && modes.burst_size(191, 5) == 3);
+    assert(modes.burst_size(191, 2) == 2 && modes.burst_size(191, 1) == 1);
+    assert(modes.toggle(232) && modes.burst_size(232, 3) == 3);
+    assert(!modes.toggle(151));
+    assert(SourceFireModeState::kBurstSpacingSeconds == 0.05f);
+    modes.clear();
+    assert(!modes.is_auto(188) && !modes.is_auto(191) && !modes.is_auto(232));
+
+    assert(source_melee_arc_contains(40.0f, 0.0f, 0.0f));
+    assert(!source_melee_arc_contains(40.0f, 18.0f, 0.0f));
+    assert(!source_melee_arc_contains(-40.0f, 0.0f, 0.0f));
+    assert(source_melee_arc_contains(0.0f, 40.0f, 1.5707963f));
+    assert(!source_melee_arc_contains(18.0f, 40.0f, 1.5707963f));
+    assert(source_melee_base_override(244) == 50);
+    assert(source_melee_base_override(0) == 10);
+    const auto quick_hit = source_melee_hit_with_override(
+        244, source_melee_stats(244), 0.5f, 0.9f, 0);
+    assert(quick_hit.damage == 50.0f && !quick_hit.critical);
+    const auto fist_hit = source_melee_hit_with_override(
+        0, nullptr, 0.5f, 0.0f, 2);
+    assert(fist_hit.damage == 10.0f && !fist_hit.critical);
+    const auto torch_hit = source_melee_hit_with_override(
+        216, source_melee_stats(216), 0.5f, 0.0f, 0);
+    assert(torch_hit.damage == 10.0f);
+
+    assert(source_helmet_category(259) == 3);
+    assert(source_outerwear_category(355) == 10);
+    assert(source_pants_category(306) == 7);
+    assert(source_vest_category(402) == 2);
+    minidayz::PlayerArmorProtection armor{};
+    armor.helmet = 2; armor.outerwear = 3; armor.vest = 4; armor.pants = 1;
+    assert(source_player_hit_damage(10.0f, armor) == 2.0f);
+    assert(source_player_hit_damage(11.0f, armor) == 1.0f);
+    assert(source_player_hit_damage(20.0f, armor) == 10.0f);
+    assert(source_player_hit_damage(0.0f, armor) == 0.0f);
+    SourcePlayerHitInput hit_in{};
+    hit_in.bullet = true;
+    hit_in.outerwear_category = 10;
+    hit_in.perk_ssxs_1 = true;
+    assert(source_player_def_percent(hit_in) == 0);
+    hit_in = SourcePlayerHitInput{};
+    hit_in.helmet_category = 3;
+    hit_in.outerwear_category = 10;
+    hit_in.pants_category = 8;
+    hit_in.vest_category = 9;
+    hit_in.active_melee_category = 5;
+    hit_in.perk_meleedef = 2;
+    hit_in.perk_ssxs_1 = true;
+    hit_in.perk_shoutao_2 = true;
+    hit_in.has_item_1024 = true;
+    hit_in.perk_pilao_2 = true;
+    assert(source_player_def_percent(hit_in) == 100);
+    hit_in.quick_category_18 = true;
+    hit_in.active_melee_category = 0;
+    assert(source_player_def_percent(hit_in) == 95);
+    hit_in.quick_category_18 = false;
+    hit_in.active_melee_category = 19;
+    hit_in.perk_dianju = true;
+    assert(source_player_def_percent(hit_in) == 115);
+    assert(!source_player_hit_lands(0, 0.0f));
+    assert(source_player_hit_lands(0, 0.1f));
+    assert(!source_player_hit_lands(30, 29.9f));
+    assert(source_player_hit_lands(30, 30.1f));
     return 0;
 }

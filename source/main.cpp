@@ -54,6 +54,7 @@
 #include "minidayz/source_terminal_visuals.hpp"
 #include "minidayz/source_throwable.hpp"
 #include "minidayz/source_combat.hpp"
+#include "minidayz/source_combat_extra.hpp"
 #include "minidayz/source_c4.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
@@ -365,17 +366,40 @@ public:
     // speed, pellet count, range, headshot distance class, scope bonus and
     // melee swing base come from the decoded original Construct data.
     static constexpr float kSourceBulletHitRadius = 12.0f;
-    static constexpr float kSourceMeleeReach = 46.0f;
     static constexpr std::size_t kSourceBulletCapacity = 32;
+    static constexpr std::size_t kSourceFlameCapacity = 160;
+    static constexpr std::size_t kSourceGlCapacity = 4;
     struct SourceCombatBullet {
         float x{}, y{}, vx{}, vy{}, remaining{}, travelled{};
         float base_damage{};
         std::uint8_t hs_class{}, scope_bonus{};
         bool can_headshot{}, active{};
     };
+    struct SourceFlameBullet {
+        float x{}, y{}, vx{}, vy{}, remaining{};
+        bool active{};
+    };
+    struct SourceGlProjectile {
+        float x{}, y{}, vx{}, vy{}, remaining{}, base_angle{};
+        bool active{};
+    };
     std::array<SourceCombatBullet,kSourceBulletCapacity> source_bullets_{};
     std::size_t source_bullet_cursor_{};
+    std::array<SourceFlameBullet,kSourceFlameCapacity> source_flames_{};
+    std::size_t source_flame_cursor_{};
+    std::array<SourceGlProjectile,kSourceGlCapacity> source_gl_projectiles_{};
+    std::size_t source_gl_cursor_{};
     minidayz::items::SourceCombatDispersion source_dispersion_{};
+    minidayz::items::SourceFireModeState source_fire_modes_{};
+    float source_fuel_pack_fuel_{minidayz::items::SourceFlamethrower::kStartFuel};
+    bool source_fuel_pack_had_{};
+    float source_flame_spawn_accum_{};
+    float source_flame_damage_accum_{};
+    std::uint8_t source_burst_remaining_{};
+    float source_burst_timer_{};
+    std::uint16_t source_burst_item_{};
+    bool source_burst_quick_{};
+    bool source_alt_armed_{};
     float source_combat_cooldown_ms_{};
     float source_combat_feedback_seconds_{};
     char source_combat_feedback_[40]{};
@@ -383,14 +407,225 @@ public:
     void source_combat_reset() noexcept {
         source_bullets_.fill(SourceCombatBullet{});
         source_bullet_cursor_=0;
+        source_flames_.fill(SourceFlameBullet{});
+        source_flame_cursor_=0;
+        source_gl_projectiles_.fill(SourceGlProjectile{});
+        source_gl_cursor_=0;
+        source_dispersion_.clear();
+        source_fire_modes_.clear();
+        source_fuel_pack_fuel_=minidayz::items::SourceFlamethrower::kStartFuel;
+        source_fuel_pack_had_=false;
+        source_flame_spawn_accum_=0.0f;
+        source_flame_damage_accum_=0.0f;
+        source_burst_remaining_=0;
+        source_burst_timer_=0.0f;
+        source_burst_item_=0;
+        source_burst_quick_=false;
+        source_alt_armed_=false;
         source_combat_cooldown_ms_=0.0f;
         source_combat_feedback_seconds_=0.0f;
         source_combat_feedback_[0]='\0';
-        source_dispersion_.clear();
     }
     void source_combat_set_feedback(const char* text, float seconds) noexcept {
         std::snprintf(source_combat_feedback_,sizeof(source_combat_feedback_),"%s",text);
         source_combat_feedback_seconds_=seconds;
+    }
+    bool source_consume_inventory_item(std::uint16_t item,std::uint8_t amount) noexcept {
+        for(std::size_t slot=0;slot<inventory_.capacity();++slot){
+            const auto* stack=inventory_.slot(slot);
+            if(!stack || stack->item_id!=item || stack->count<amount)continue;
+            return inventory_.remove(slot,amount);
+        }
+        return false;
+    }
+    void source_spawn_flame_bullet(float angle) noexcept {
+        using namespace minidayz::items;
+        SourceFlameBullet& bullet=
+            source_flames_[source_flame_cursor_%kSourceFlameCapacity];
+        ++source_flame_cursor_;
+        const float dx=std::cos(angle),dy=std::sin(angle);
+        const auto& p=player_.state();
+        bullet.x=p.x+dx*8.0f;
+        bullet.y=p.y+dy*8.0f-2.0f;
+        bullet.vx=dx*SourceFlamethrower::kSpeed;
+        bullet.vy=dy*SourceFlamethrower::kSpeed;
+        bullet.remaining=SourceFlamethrower::kMaxRangePx;
+        bullet.active=true;
+    }
+    bool source_gl_obstacles_clear() noexcept {
+        float fx=0.0f,fy=0.0f;
+        source_facing_unit(fx,fy);
+        const auto& p=player_.state();
+        // Function Check_gl_obstacles (UID 679893611554081): sensor 953
+        // overlapping 1051/1048/786/1057 returns 0, otherwise 1.
+        return !blocked(this,p.x+fx*25.0f,p.y+fy*25.0f);
+    }
+    void source_spawn_gl(float angle,float range_px) noexcept {
+        using namespace minidayz::items;
+        SourceGlProjectile& gl=
+            source_gl_projectiles_[source_gl_cursor_%kSourceGlCapacity];
+        ++source_gl_cursor_;
+        const float dx=std::cos(angle),dy=std::sin(angle);
+        const auto& p=player_.state();
+        gl.x=p.x+dx*8.0f;
+        gl.y=p.y+dy*8.0f-2.0f;
+        gl.vx=dx*SourceGrenadeLauncher::kSpeed;
+        gl.vy=dy*SourceGrenadeLauncher::kSpeed;
+        gl.remaining=range_px;
+        gl.base_angle=angle;
+        gl.active=true;
+    }
+    bool source_try_gl_launcher(std::uint16_t item,bool quick,
+                                const minidayz::items::SourceFirearmStats* stats) noexcept {
+        using namespace minidayz::items;
+        if(!source_gl_launcher(item) || !stats)return false;
+        const auto loaded=equipment_.loaded_ammo(quick);
+        if(loaded.count==0){
+            stage2_audio_.play_original_combat_sound("empty_click",0.7f);
+            source_combat_set_feedback("RELOAD",0.8f);
+            source_combat_cooldown_ms_=120.0f;
+            return true;
+        }
+        if(!source_gl_obstacles_clear()){
+            source_combat_set_feedback("BLOCKED",0.6f);
+            source_combat_cooldown_ms_=120.0f;
+            return true;
+        }
+        float fx=0.0f,fy=0.0f;
+        source_facing_unit(fx,fy);
+        source_spawn_gl(std::atan2(fy,fx),SourceGrenadeLauncher::kMaxRangePx);
+        (void)equipment_.consume_loaded_ammo(quick);
+        if(stats->wear_hundredths){
+            if(quick) (void)equipment_.damage_quick_pistol_hundredths(
+                stats->wear_hundredths);
+            else (void)equipment_.damage_condition_hundredths(
+                EquipmentSlot::weapon,stats->wear_hundredths);
+        }
+        source_combat_cooldown_ms_=static_cast<float>(stats->shot_delay_ms);
+        stage2_audio_.play_original_combat_sound("gl_shot",0.9f);
+        source_combat_set_feedback("GL",0.5f);
+        return true;
+    }
+    void source_try_romero_alt() noexcept {
+        using namespace minidayz::items;
+        if(source_combat_firearm_busy())return;
+        if(!source_alt_armed_){
+            // Alternate attacks 282677008425580 / Check_ammo_inventory(17):
+            // arming needs 12 Cal Ammo in the inventory; 875054325568454
+            // then fires five object 227 pellets and clears G21.
+            if(inventory_.count(17)>0){
+                source_alt_armed_=true;
+                source_combat_set_feedback("ALT READY",0.7f);
+            }else source_combat_set_feedback("NEED 12 CAL",0.8f);
+            return;
+        }
+        source_alt_armed_=false;
+        float fx=0.0f,fy=0.0f;
+        source_facing_unit(fx,fy);
+        const float facing_angle=std::atan2(fy,fx);
+        auto& random=world_.source_random();
+        const SourceBallisticsRow pellet{244,0,
+            SourceRomeroAlt::kPelletObject,SourceRomeroAlt::kPelletDamage,
+            SourceRomeroAlt::kPelletSpeed,1,SourceRomeroAlt::kPelletHsClass,
+            false,false};
+        const float range_px=source_bullet_range_px(244,true,0);
+        for(int i=0;i<SourceRomeroAlt::kPellets;++i){
+            const float unit=source_shot_unit(random);
+            const float angle=facing_angle+(unit*2.0f-1.0f)*0.10f;
+            source_spawn_bullet(angle,pellet,range_px,0,false);
+        }
+        const char* wav=(random()&1u)?"izh_1":"izh_2";
+        stage2_audio_.play_original_combat_sound(wav,0.9f);
+        source_combat_set_feedback("SHOTGUN",0.5f);
+    }
+    void source_combat_alt_action(std::uint16_t item,bool quick) noexcept {
+        using namespace minidayz::items;
+        (void)quick;
+        if(item==SourceFlamethrower::kWeaponItem){
+            if(inventory_.count(SourceFlamethrower::kFuelPackItem)==0){
+                source_combat_set_feedback("NO FUEL PACK",0.8f);
+                return;
+            }
+            if(source_fuel_pack_fuel_>=SourceFlamethrower::kMaxFuel){
+                source_combat_set_feedback("FUEL FULL",0.7f);
+                return;
+            }
+            if(!source_consume_inventory_item(SourceFlamethrower::kGasolineItem,1)){
+                source_combat_set_feedback("NEED GASOLINE",0.8f);
+                return;
+            }
+            source_fuel_pack_fuel_=source_fuel_refuel(source_fuel_pack_fuel_,
+                SourceFlamethrower::kRefuelChunk);
+            char text[32];
+            std::snprintf(text,sizeof(text),"FUEL %d%%",
+                static_cast<int>(source_fuel_pack_fuel_+0.5f));
+            source_combat_set_feedback(text,1.2f);
+            return;
+        }
+        if(source_romero_alt_weapon(item)){
+            source_try_romero_alt();
+            return;
+        }
+        if(source_gl_alt_weapon(item)){
+            // Groza 184: G21 arms with VOG-25 inventory (item 106), then
+            // alternate attack 162037744694251 launches object 947.
+            if(source_alt_armed_){
+                if(!source_gl_obstacles_clear()){
+                    source_combat_set_feedback("BLOCKED",0.6f);
+                    return;
+                }
+                source_alt_armed_=false;
+                float fx=0.0f,fy=0.0f;
+                source_facing_unit(fx,fy);
+                source_spawn_gl(std::atan2(fy,fx),
+                    SourceGrenadeLauncher::kMaxRangePx);
+                stage2_audio_.play_original_combat_sound("gl_shot",0.9f);
+                source_combat_set_feedback("GL",0.5f);
+            }else if(inventory_.count(106)>0){
+                source_alt_armed_=true;
+                source_combat_set_feedback("GL READY",0.7f);
+            }else source_combat_set_feedback("NEED VOG-25",0.8f);
+            return;
+        }
+        if(source_fire_modes_.toggle(item)){
+            source_combat_set_feedback(
+                source_fire_modes_.is_auto(item)?"AUTO":"SINGLE",0.8f);
+        }
+    }
+    void source_apply_player_hit(bool bullet,float amount) noexcept {
+        using namespace minidayz::items;
+        if(!player_.state().alive || !(amount>0.0f))return;
+        const auto armor=equipment_.protection();
+        const std::uint16_t helmet=equipment_.equipped(EquipmentSlot::head);
+        const std::uint16_t outer=equipment_.equipped(EquipmentSlot::outerwear);
+        const std::uint16_t vest=equipment_.equipped(EquipmentSlot::vest);
+        const std::uint16_t pants=equipment_.equipped(EquipmentSlot::pants);
+        const std::uint16_t hands=equipment_.equipped(EquipmentSlot::hands);
+        const bool quick18=active_quick_pistol_ &&
+            source_romero_alt_weapon(equipment_.quick_pistol());
+        const auto* melee_base=source_melee_base(hands);
+        SourcePlayerHitInput in{};
+        in.bullet=bullet;
+        in.helmet_category=source_helmet_category(helmet);
+        in.outerwear_category=source_outerwear_category(outer);
+        in.vest_category=source_vest_category(vest);
+        in.pants_category=source_pants_category(pants);
+        in.active_melee_category=quick18?0:
+            (melee_base?melee_base->category:0);
+        in.quick_category_18=quick18;
+        in.perk_ssxs_1=source_stimulant_.active();
+        in.has_item_1024=inventory_.count(1024)>0;
+        in.perk_meleedef=perks_.level(SourcePerk::meleedef);
+        if(!bullet){
+            const int def_percent=source_player_def_percent(in);
+            auto& random=world_.source_random();
+            const float roll=source_shot_unit(random)*100.0f;
+            if(!source_player_hit_lands(def_percent,roll)){
+                source_combat_set_feedback("BLOCK",0.5f);
+                return;
+            }
+        }
+        player_.apply_damage(source_player_hit_damage(amount,armor));
     }
     void source_facing_unit(float& dx, float& dy) const noexcept {
         using minidayz::PlayerFacing;
@@ -421,6 +656,7 @@ public:
         case 170: { static constexpr const char* s[]={"glock19_single_1","glock19_single_2"}; return s[draw&1u]; }
         case 154: case 171: { static constexpr const char* s[]={"izh_1","izh_2"}; return s[draw&1u]; }
         case 155: { static constexpr const char* s[]={"remington_1","remington_2"}; return s[draw&1u]; }
+        case 244: case 785: { static constexpr const char* s[]={"mosin_1","mosin_2","mosin_3"}; return s[draw%3u]; }
         case 156: case 172: { static constexpr const char* s[]={"mosin_1","mosin_2","mosin_3"}; return s[draw%3u]; }
         case 157: { static constexpr const char* s[]={"SKS_close_0","SKS_close_1"}; return s[draw&1u]; }
         case 158: { static constexpr const char* s[]={"m4_single_2","m4_single_1"}; return s[draw&1u]; }
@@ -472,33 +708,41 @@ public:
         bullet.can_headshot=can_headshot;
         bullet.active=true;
     }
-    bool source_try_firearm() noexcept {
-        if(source_combat_firearm_busy() || source_combat_cooldown_ms_>0.0f)
+    bool source_try_firearm(bool burst_shot=false) noexcept {
+        if(source_combat_firearm_busy() ||
+           (!burst_shot && source_combat_cooldown_ms_>0.0f))
             return false;
+        using namespace minidayz::items;
         bool quick=false;
         const std::uint16_t item=source_active_firearm(quick);
-        const auto* stats=minidayz::items::source_firearm_stats(item);
-        if(!stats)return false;
+        if(source_gl_launcher(item))
+            return source_try_gl_launcher(item,quick,source_firearm_stats(item));
+        const auto* stats=source_firearm_stats(item);
+        const bool romero=source_romero_alt_weapon(item);
+        if(!stats && !romero)return false;
         const auto loaded=equipment_.loaded_ammo(quick);
         if(loaded.count==0){
-            stage2_audio_.play_original_combat_sound("empty_click",0.7f);
+            if(!burst_shot)
+                stage2_audio_.play_original_combat_sound("empty_click",0.7f);
             source_combat_set_feedback("RELOAD",0.8f);
             source_combat_cooldown_ms_=120.0f;
-            return true;
+            return false;
         }
-        const auto* ballistics=
-            minidayz::items::source_ballistics(item,loaded.ammo);
+        const auto* ballistics=source_ballistics(item,loaded.ammo);
         if(!ballistics){
             source_combat_set_feedback("NO SOURCE",0.8f);
             return false;
         }
         const auto mods=source_aim_modifiers(item,quick);
-        const bool rested=source_dispersion_.at_resting(item,quick,mods);
-        const float spread=source_dispersion_.shot_spread(item,quick,mods);
+        bool rested=true;
+        float spread=0.0f;
+        if(stats){
+            rested=source_dispersion_.at_resting(item,quick,mods);
+            spread=source_dispersion_.shot_spread(item,quick,mods);
+        }
         const auto state=equipment_.weapon_state(quick);
-        const float range_px=minidayz::items::source_bullet_range_px(
-            item,quick,state.scope);
-        const std::uint8_t scope_bonus=minidayz::items::source_scope_headshot_bonus(
+        const float range_px=source_bullet_range_px(item,quick,state.scope);
+        const std::uint8_t scope_bonus=source_scope_headshot_bonus(
             item,state.scope,state.silencer);
         const bool can_headshot=rested && ballistics->headshot_at_rest &&
                                 !ballistics->var9_rest_neg1;
@@ -507,17 +751,20 @@ public:
         const float facing_angle=std::atan2(fy,fx);
         auto& random=world_.source_random();
         for(std::uint8_t i=0;i<ballistics->pellets;++i){
-            const float spread_unit=minidayz::items::source_shot_unit(random());
+            const float spread_unit=source_shot_unit(random());
             const float angle=facing_angle+
                 (spread_unit*2.0f-1.0f)*spread*0.01745329f;
             source_spawn_bullet(angle,*ballistics,range_px,scope_bonus,
                                 can_headshot);
         }
         (void)equipment_.consume_loaded_ammo(quick);
-        if(quick) (void)equipment_.damage_quick_pistol_hundredths(stats->wear_hundredths);
+        const std::uint8_t wear=stats?stats->wear_hundredths:
+            static_cast<std::uint8_t>(25);
+        if(quick) (void)equipment_.damage_quick_pistol_hundredths(wear);
         else (void)equipment_.damage_condition_hundredths(
-            minidayz::items::EquipmentSlot::weapon,stats->wear_hundredths);
-        source_combat_cooldown_ms_=static_cast<float>(stats->shot_delay_ms);
+            EquipmentSlot::weapon,wear);
+        source_combat_cooldown_ms_=burst_shot?0.0f:
+            static_cast<float>(stats?stats->shot_delay_ms:0u);
         if(const char* wav=source_firearm_sound_name(item,quick,
                static_cast<std::uint32_t>(random()))){
             stage2_audio_.play_original_combat_sound(wav,0.9f);
@@ -525,12 +772,17 @@ public:
         return true;
     }
     void source_try_melee() noexcept {
+        using namespace minidayz::items;
         if(source_combat_firearm_busy() || source_combat_cooldown_ms_>0.0f)
             return;
-        const std::uint16_t hands=equipment_.equipped(
-            minidayz::items::EquipmentSlot::hands);
-        const auto* stats=minidayz::items::source_melee_stats(hands);
-        if(!stats){
+        const std::uint16_t hands=equipment_.equipped(EquipmentSlot::hands);
+        const std::uint16_t quick_item=equipment_.quick_pistol();
+        std::uint16_t melee_item=hands;
+        if(melee_item==0 && active_quick_pistol_ && quick_item &&
+           source_romero_alt_weapon(quick_item) && source_melee_stats(quick_item))
+            melee_item=quick_item;
+        const auto* stats=source_melee_stats(melee_item);
+        if(melee_item!=0 && !stats){
             source_combat_set_feedback("NO MELEE WEAPON",0.8f);
             return;
         }
@@ -539,34 +791,39 @@ public:
             stage2_audio_.play_original_combat_sound(wav,0.85f);
         float fx=0.0f,fy=0.0f;
         source_facing_unit(fx,fy);
+        const float facing_angle=std::atan2(fy,fx);
+        const float cooldown=stats?static_cast<float>(stats->attack_speed_ms)
+            :(melee_item==0?500.0f:SourceMeleeSwing::kQuick3gCooldownMs);
+        source_combat_cooldown_ms_=cooldown;
+        // Torch item 216 (event 791741637642872) spawns flame bullet 1389
+        // at the crosshair while its swing keeps base damage 10.
+        if(melee_item==216) source_spawn_flame_bullet(facing_angle);
         int best=-1;
-        float best_distance=kSourceMeleeReach+12.0f;
+        float best_distance=1.0e9f;
         for(std::size_t i=0;i<npcs_.count();++i){
             const auto* actor=npcs_.actor(i);
             if(!actor || !actor->alive)continue;
             const float dx=actor->x-player_.state().x;
             const float dy=actor->y-player_.state().y;
-            const float forward=dx*fx+dy*fy;
-            if(forward<0.0f)continue;
+            if(!source_melee_arc_contains(dx,dy,facing_angle))continue;
             const float distance=std::hypot(dx,dy);
             if(distance<best_distance){
                 best_distance=distance;
                 best=static_cast<int>(i);
             }
         }
-        source_combat_cooldown_ms_=static_cast<float>(stats->attack_speed_ms);
         if(best<0){
             source_combat_set_feedback("NO TARGET",0.6f);
             return;
         }
-        const float damage_unit=minidayz::items::source_shot_unit(random());
-        const float crit_unit=minidayz::items::source_shot_unit(random());
-        const auto hit=minidayz::items::source_melee_hit(hands,*stats,damage_unit,
-            crit_unit,perks_.level(minidayz::items::SourcePerk::meleeatk));
+        const float damage_unit=source_shot_unit(random());
+        const float crit_unit=source_shot_unit(random());
+        const auto hit=source_melee_hit_with_override(melee_item,stats,
+            damage_unit,crit_unit,perks_.level(SourcePerk::meleeatk));
         npcs_.damage(static_cast<std::size_t>(best),hit.damage);
-        if(stats->wear_hundredths)
+        if(melee_item==hands && stats && stats->wear_hundredths)
             (void)equipment_.damage_condition_hundredths(
-                minidayz::items::EquipmentSlot::hands,stats->wear_hundredths);
+                EquipmentSlot::hands,stats->wear_hundredths);
         source_combat_set_feedback(hit.critical?"CRITICAL HIT":"HIT",0.5f);
     }
     void source_combat_update(const minidayz::InputState& input,float dt) noexcept {
@@ -584,10 +841,90 @@ public:
         if(player_.state().alive && !minimap_open_ &&
            !crafting_open_ && !nearby_open_ && !storage_open_ &&
            !perks_open_ && !details_open_ && !source_throwable_.active()){
-            if(input.pressed & KEY_ZR){
-                if(minidayz::items::source_firearm_stats(firearm)) (void)source_try_firearm();
-                else source_try_melee();
+            using namespace minidayz::items;
+            // Fuel Pack item 462 carries object 1390 fuel; template var6=100.
+            const bool has_pack=inventory_.count(SourceFlamethrower::kFuelPackItem)>0;
+            if(has_pack && !source_fuel_pack_had_)
+                source_fuel_pack_fuel_=SourceFlamethrower::kStartFuel;
+            source_fuel_pack_had_=has_pack;
+            source_fuel_pack_fuel_=std::max(0.0f,std::min(
+                SourceFlamethrower::kMaxFuel,source_fuel_pack_fuel_));
+            if((input.pressed & KEY_L) && selected_inventory_slot_<0)
+                source_combat_alt_action(firearm,quick);
+            // Burst branches repeat Ammoleft with Wait loopindex*0.05.
+            if(source_burst_remaining_>0){
+                bool bquick=false;
+                const std::uint16_t bitem=source_active_firearm(bquick);
+                if(bitem!=source_burst_item_ || bquick!=source_burst_quick_ ||
+                   equipment_.loaded_ammo(bquick).count==0){
+                    source_burst_remaining_=0;
+                }else{
+                    source_burst_timer_-=step;
+                    while(source_burst_remaining_>0 && source_burst_timer_<=0.0f){
+                        if(source_try_firearm(true)){
+                            --source_burst_remaining_;
+                            source_burst_timer_+=SourceFireModeState::kBurstSpacingSeconds;
+                        }else{
+                            source_burst_remaining_=0;
+                            break;
+                        }
+                    }
+                }
             }
+            const bool trigger=(input.pressed|input.held)&KEY_ZR;
+            if(input.pressed & KEY_ZR){
+                if(firearm==SourceFlamethrower::kWeaponItem){
+                    // Held trigger drains fuel continuously below.
+                }else if(source_gl_launcher(firearm) ||
+                         source_romero_alt_weapon(firearm)){
+                    (void)source_try_firearm();
+                }else if(source_firearm_stats(firearm)){
+                    if(!source_combat_firearm_busy() &&
+                       source_combat_cooldown_ms_<=0.0f){
+                        const auto loaded=equipment_.loaded_ammo(quick);
+                        const auto burst=source_fire_modes_.burst_size(firearm,
+                            static_cast<std::uint8_t>(std::min<std::uint32_t>(
+                                loaded.count,255u)));
+                        if(burst>1){
+                            if(source_try_firearm(true)){
+                                source_burst_remaining_=static_cast<std::uint8_t>(burst-1);
+                                source_burst_timer_=SourceFireModeState::kBurstSpacingSeconds;
+                                source_burst_item_=firearm;
+                                source_burst_quick_=quick;
+                            }
+                        }else (void)source_try_firearm();
+                    }
+                }else source_try_melee();
+            }
+            // 230 Milkor MGL runs Every 0.3s while the trigger is held;
+            // 243 flamethrower runs Every 0.01s while fuel pack has fuel.
+            if(firearm==230 && trigger) (void)source_try_firearm();
+            if(firearm==SourceFlamethrower::kWeaponItem && trigger){
+                if(inventory_.count(SourceFlamethrower::kFuelPackItem)==0){
+                    source_combat_set_feedback("NO FUEL PACK",0.5f);
+                    source_flame_spawn_accum_=0.0f;
+                }else if(source_fuel_pack_fuel_<=0.0f){
+                    source_combat_set_feedback("NO FUEL",0.5f);
+                    source_flame_spawn_accum_=0.0f;
+                }else if(!source_combat_firearm_busy()){
+                    float fx=0.0f,fy=0.0f;
+                    source_facing_unit(fx,fy);
+                    const float angle=std::atan2(fy,fx);
+                    source_flame_spawn_accum_=std::min(0.05f,
+                        source_flame_spawn_accum_+step);
+                    while(source_flame_spawn_accum_>=SourceFlamethrower::kSpawnInterval &&
+                          source_fuel_pack_fuel_>0.0f){
+                        source_flame_spawn_accum_-=SourceFlamethrower::kSpawnInterval;
+                        source_spawn_flame_bullet(angle);
+                        source_fuel_pack_fuel_=source_fuel_after_tick(
+                            source_fuel_pack_fuel_);
+                        char text[32];
+                        std::snprintf(text,sizeof(text),"FUEL %d%%",
+                            static_cast<int>(source_fuel_pack_fuel_+0.5f));
+                        source_combat_set_feedback(text,0.15f);
+                    }
+                }
+            }else source_flame_spawn_accum_=0.0f;
             if(input.pressed & KEY_ZL) source_try_melee();
             if(input.pressed & KEY_B) (void)try_reload_active();
         }
@@ -656,6 +993,75 @@ public:
             }
             bullet.x=nx;
             bullet.y=ny;
+        }
+        // Flame bullet 1389 movement and Molotov_damage tick (15 damage
+        // every 0.1s to NPCs overlapping 900/901/1389).
+        for(auto& flame:source_flames_){
+            if(!flame.active)continue;
+            const float nx=flame.x+flame.vx*step;
+            const float ny=flame.y+flame.vy*step;
+            const float travel=std::hypot(flame.vx,flame.vy)*step;
+            flame.remaining-=travel;
+            if(step<=0.0f || flame.remaining<=0.0f || blocked(this,nx,ny)){
+                flame.active=false;
+                continue;
+            }
+            flame.x=nx;
+            flame.y=ny;
+        }
+        source_flame_damage_accum_+=step;
+        while(source_flame_damage_accum_>=
+              minidayz::items::SourceFlamethrower::kFireInterval){
+            source_flame_damage_accum_-=
+                minidayz::items::SourceFlamethrower::kFireInterval;
+            for(std::size_t i=0;i<npcs_.count();++i){
+                const auto* actor=npcs_.actor(i);
+                if(!actor || !actor->alive)continue;
+                bool burning=false;
+                for(const auto& flame:source_flames_){
+                    if(!flame.active)continue;
+                    const float dx=flame.x-actor->x;
+                    const float dy=flame.y-(actor->y-2.0f);
+                    if(dx*dx+dy*dy<=
+                       kSourceBulletHitRadius*kSourceBulletHitRadius){
+                        burning=true;
+                        break;
+                    }
+                }
+                if(burning) npcs_.damage(i,
+                    minidayz::items::SourceFlamethrower::kFireDamage);
+            }
+        }
+        // Grenade launcher 947 travel and explosion event 374139560228209.
+        for(auto& gl:source_gl_projectiles_){
+            if(!gl.active)continue;
+            const float nx=gl.x+gl.vx*step;
+            const float ny=gl.y+gl.vy*step;
+            const float travel=std::hypot(gl.vx,gl.vy)*step;
+            bool explode=step<=0.0f || gl.remaining<=travel || blocked(this,nx,ny);
+            if(!explode){
+                for(std::size_t i=0;i<npcs_.count();++i){
+                    const auto* actor=npcs_.actor(i);
+                    if(!actor || !actor->alive)continue;
+                    const float dx=nx-actor->x;
+                    const float dy=ny-(actor->y-2.0f);
+                    if(dx*dx+dy*dy<=
+                       kSourceBulletHitRadius*kSourceBulletHitRadius){
+                        explode=true;
+                        break;
+                    }
+                }
+            }
+            if(explode){
+                gl.active=false;
+                spawn_source_gl_fragments(gl.x,gl.y,gl.base_angle);
+                stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
+                source_combat_set_feedback("BOOM",0.5f);
+                continue;
+            }
+            gl.remaining-=travel;
+            gl.x=nx;
+            gl.y=ny;
         }
     }
     // Physical reload button (KEY_B; B is also the run button): find the first inventory slot that
@@ -2815,6 +3221,30 @@ public:
     }
     void spawn_source_shrapnel(float x,float y) noexcept {
         spawn_source_pellets(x,y,24);
+    }
+    // Grenade launcher event 374139560228209: 12 fragments 273 at
+    // 947.Bullet angle + random(-90,90) degrees. Each fragment var0 is
+    // Frag_Damage 45; event 780678725173507 applies 45 - random(0..4).
+    void spawn_source_gl_fragments(float x,float y,float base_angle) noexcept {
+        using namespace minidayz::items;
+        for(int n=0;n<SourceGrenadeLauncher::kFragments;++n){
+            std::size_t target=source_shrapnel_.size();
+            for(std::size_t k=0;k<source_shrapnel_.size();++k){
+                const std::size_t i=(next_source_pellet_+k)%source_shrapnel_.size();
+                if(!source_shrapnel_[i].active){target=i;break;}
+            }
+            if(target==source_shrapnel_.size())
+                target=next_source_pellet_%source_shrapnel_.size();
+            next_source_pellet_=(target+1)%source_shrapnel_.size();
+            const float unit=static_cast<float>(
+                world_.source_random()()>>8)/16777216.0f;
+            const float half=SourceGrenadeLauncher::kFragmentArcDegrees*0.01745329f;
+            const float angle=base_angle+(unit*2.0f-1.0f)*half;
+            auto& pellet=source_shrapnel_[target];
+            pellet={x,y,std::cos(angle)*kSourceShrapnelSpeed,
+                    std::sin(angle)*kSourceShrapnelSpeed,
+                    kSourceShrapnelSeconds,true};
+        }
     }
     void advance_source_throwable(float dt) noexcept {
         const float step=std::isfinite(dt)&&dt>0.0f?dt:0.0f;
@@ -5735,6 +6165,16 @@ public:
             renderer.draw_solid_rect(bullet.x-2.0f,bullet.y-1.0f,4.0f,2.0f,
                 C2D_Color32(255,236,170,255),throw_depth+0.003f);
         }
+        for(const auto& flame:source_flames_){
+            if(!flame.active)continue;
+            renderer.draw_solid_rect(flame.x-3.0f,flame.y-3.0f,6.0f,6.0f,
+                C2D_Color32(255,140,40,255),throw_depth+0.0025f);
+        }
+        for(const auto& gl:source_gl_projectiles_){
+            if(!gl.active)continue;
+            renderer.draw_solid_rect(gl.x-4.0f,gl.y-4.0f,8.0f,8.0f,
+                C2D_Color32(190,190,120,255),throw_depth+0.003f);
+        }
 
         };
         const auto draw_player=[&](bool reserve_only){
@@ -7571,7 +8011,7 @@ private:
             passage_strike_cooldown_=0.4f;
         }
         if (range<18 && passage_hit_cooldown_==0 && passage_npcs_.actor(nearest)->alive) {
-            equipment_.apply_damage(player_,10.0f);
+            source_apply_player_hit(false,10.0f);
             passage_hit_cooldown_=1.0f;
             if (!player_.state().alive) bridge_crossing_.leave();
         }

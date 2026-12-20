@@ -66,9 +66,32 @@ def main():
             "kSourceLongRangeQuickItems[] = {236}"):
         if needle not in ballistics:
             raise SystemExit(f"Missing generated ballistics row: {needle}")
+    extra = (ROOT / "include/minidayz/source_combat_extra.hpp").read_text()
+    for needle in (
+            "SourceGrenadeLauncher",
+            "kFragments = 12", "kFragmentDamage = 45.0f",
+            "kFragmentSpread = 4", "kFragmentArcDegrees = 90.0f",
+            "374139560228209", "780678725173507",
+            "SourceRomeroAlt", "kPellets = 5", "kPelletDamage = 30",
+            "kPelletSpeed = 700", "875054325568454",
+            "SourceFlamethrower", "kWeaponItem = 243",
+            "kFuelPackItem = 462", "kFlameBulletObject = 1389",
+            "kFuelPerTick = 0.1f", "kStartFuel = 100.0f",
+            "kMaxFuel = 200.0f", "kFireDamage = 15.0f",
+            "kFireInterval = 0.1f", "135587282793853",
+            "SourceFireModeState", "kBurstSpacingSeconds = 0.05f",
+            "663588958587363", "970279700239217", "608318684929814",
+            "SourceMeleeSwing", "kWidth = 10.0f", "kHeight = 21.0f",
+            "kQuick3gBaseDamage = 50", "791741637642872",
+            "source_player_def_percent", "560999510356077",
+            "source_helmet_category", "source_outerwear_category",
+            "source_pants_category", "source_vest_category"):
+        if needle not in extra:
+            raise SystemExit(f"Missing decoded extra combat rule: {needle}")
     runtime = (ROOT / "source/main.cpp").read_text()
     for needle in (
             '#include "minidayz/source_combat.hpp"',
+            '#include "minidayz/source_combat_extra.hpp"',
             "source_combat_update(input,dt);",
             "input.pressed & KEY_ZR",
             "input.pressed & KEY_ZL",
@@ -81,10 +104,26 @@ def main():
             "source_dispersion_.at_resting(item,quick,mods)",
             "source_scope_headshot_bonus(\n            item,state.scope,state.silencer)",
             "ballistics->pellets",
-            "source_melee_hit(hands,*stats,damage_unit,",
+            "source_melee_hit_with_override(melee_item,stats,",
+            "source_melee_arc_contains(dx,dy,facing_angle)",
+            "source_try_gl_launcher", "source_gl_obstacles_clear",
+            "spawn_source_gl_fragments", "gl_explode",
+            "source_try_romero_alt", "SourceRomeroAlt::kPellets",
+            "SourceFlamethrower::kWeaponItem",
+            "SourceFlamethrower::kFuelPackItem",
+            "source_spawn_flame_bullet",
+            "SourceFlamethrower::kFireDamage",
+            "source_fuel_after_tick", "source_fuel_refuel",
+            "KEY_L) && selected_inventory_slot_<0",
+            "source_fire_modes_.burst_size",
+            "SourceFireModeState::kBurstSpacingSeconds",
+            "source_apply_player_hit(false,10.0f)",
+            "source_player_hit_damage(amount,armor)",
+            "source_gl_launcher(firearm)",
+            "SourceGrenadeLauncher::kFragments",
             "source_reload_seconds(",
             "consume_loaded_ammo(quick)",
-            "damage_quick_pistol_hundredths(stats->wear_hundredths)",
+            "damage_quick_pistol_hundredths",
             "source_combat_reset();"):
         if needle not in runtime:
             raise SystemExit(f"Missing native combat wiring: {needle}")
@@ -102,7 +141,8 @@ def main():
         "svd_single_0", "svd_single_1", "mp5k_single_0", "mp5k_single_1",
         "ump45_single_1", "ump45_single_2", "fn_fal_single_1",
         "fn_fal_single_2", "vss_shot_3", "saiga12",
-        "empty_click", "punch_swipes_0", "punch_swipes_1")
+        "empty_click", "punch_swipes_0", "punch_swipes_1",
+        "gl_shot", "gl_explode")
     missing = [name for name in used if f"{name}.wav" not in available]
     if missing:
         raise SystemExit("Missing original combat WAV files: " + ", ".join(missing))

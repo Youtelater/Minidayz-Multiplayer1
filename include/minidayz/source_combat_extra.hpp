@@ -1,0 +1,361 @@
+#pragma once
+
+#include "minidayz/source_combat.hpp"
+#include "minidayz/generated/item_equipment_catalog.hpp"
+#include "minidayz/player.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace minidayz::items {
+
+// Step 5 extra combat rules decoded from the original Construct data:
+//  - grenade launcher object 947 (events 846198092367991, 231895891849463,
+//    162037744694251, 374139560228209, 780678725173507);
+//  - item 244 alternate fire 5x object 227 (event 875054325568454);
+//  - flamethrower item 243, fuel pack 462 / object 1390, flame bullet 1389
+//    (event 135587282793853 and Molotov_damage events such as 366874236958038);
+//  - fire mode toggles perk_zidong1/2/3 and burst branches 663588958587363 /
+//    970279700239217 / 608318684929814;
+//  - melee swing object 204 (10x21), unarmed Fist and quick 3g path
+//    (spawns 2144307765286239 / 2098275646157213 / 170372186759389; torch
+//    216 event 791741637642872 spawns flame bullet 1389);
+//  - Player_get_hit (5825591609025338) armor and block percent rules.
+
+// ---------------------------------------------------------------- GL / 947
+struct SourceGrenadeLauncher {
+    static constexpr std::uint16_t kObject = 947;
+    static constexpr std::uint16_t kFragmentObject = 273;
+    static constexpr float kSpeed = 350.0f;
+    static constexpr int kFragments = 12;
+    static constexpr float kFragmentDamage = 45.0f;
+    static constexpr int kFragmentSpread = 4;
+    static constexpr float kFragmentArcDegrees = 90.0f;
+    static constexpr float kMaxRangePx = 440.0f;
+};
+constexpr bool source_gl_launcher(std::uint16_t item) noexcept {
+    return item == 230 || item == 234;
+}
+constexpr bool source_gl_alt_weapon(std::uint16_t item) noexcept {
+    // 184 OTs-14 Groza alternate fire 162037744694251; 244 Romero alternate
+    // fire is the 5x227 path (875054325568454), not object 947.
+    return item == 184;
+}
+constexpr bool source_romero_alt_weapon(std::uint16_t item) noexcept {
+    return item == 244 || item == 785;
+}
+struct SourceRomeroAlt {
+    static constexpr std::uint16_t kPelletObject = 227;
+    static constexpr int kPellets = 5;
+    static constexpr std::uint16_t kPelletDamage = 30;
+    static constexpr std::uint16_t kPelletSpeed = 700;
+    static constexpr std::uint8_t kPelletHsClass = 3;
+};
+constexpr std::uint16_t source_gl_ammo(std::uint16_t item) noexcept {
+    // Reload table: 230/234 use item 105 (40mm Grenade Shot). Groza 184
+    // launches from VOG-25 inventory (item 106, Check_gl_avalible) while
+    // its magazine uses 9x39 item 101.
+    return (item == 230 || item == 234) ? 105 : 0;
+}
+
+// ------------------------------------------------------------- flamethrower
+struct SourceFlamethrower {
+    static constexpr std::uint16_t kWeaponItem = 243;
+    static constexpr std::uint16_t kFuelPackItem = 462;
+    static constexpr std::uint16_t kFuelPackObject = 1390;
+    static constexpr std::uint16_t kFlameBulletObject = 1389;
+    static constexpr std::uint16_t kVisualObject = 904;
+    static constexpr std::uint16_t kGasolineItem = 53;
+    static constexpr std::uint16_t kDamage = 10;
+    static constexpr float kSpeed = 400.0f;
+    static constexpr float kSpawnInterval = 0.01f;
+    static constexpr float kFuelPerTick = 0.1f;
+    static constexpr float kStartFuel = 100.0f;
+    static constexpr float kMaxFuel = 200.0f;
+    static constexpr float kRefuelChunk = 25.0f;
+    static constexpr float kFireDamage = 15.0f;
+    static constexpr float kFireInterval = 0.1f;
+    static constexpr float kMaxRangePx = 440.0f;
+    static constexpr std::uint16_t kFuelChoices[6] = {25, 25, 50, 50, 75, 100};
+};
+constexpr bool source_weapon_needs_fuel_pack(std::uint16_t item) noexcept {
+    return item == SourceFlamethrower::kWeaponItem;
+}
+// Events 1390 var6 writes (135587282793853) and 499789423323479 clamp.
+inline float source_fuel_after_tick(float fuel) noexcept {
+    return std::max(0.0f, fuel - SourceFlamethrower::kFuelPerTick);
+}
+// Events 238884169841604 / 900690604972645 / 596410466651477 /
+// 295537143132021: Gasoline Can use pours its param1 fuel into object 1390
+// var6 in 25-unit steps, capped at 200.
+inline float source_fuel_refuel(float fuel, float can_fuel) noexcept {
+    fuel = std::max(0.0f, std::min(SourceFlamethrower::kMaxFuel, fuel));
+    can_fuel = std::max(0.0f, can_fuel);
+    if (fuel >= SourceFlamethrower::kMaxFuel || can_fuel <= 0.0f) return fuel;
+    if (can_fuel >= SourceFlamethrower::kRefuelChunk) {
+        if (fuel > SourceFlamethrower::kMaxFuel -
+                    SourceFlamethrower::kRefuelChunk)
+            return SourceFlamethrower::kMaxFuel;
+        return std::min(SourceFlamethrower::kMaxFuel,
+                        fuel + SourceFlamethrower::kRefuelChunk);
+    }
+    return std::min(SourceFlamethrower::kMaxFuel, fuel + can_fuel);
+}
+
+// --------------------------------------------------------------- fire modes
+enum class SourceFireModeGroup : std::uint8_t { none, an94, m16, famas };
+// Original toggle parents: P181.v1 categories 31 (item 188), 33/40 (M16
+// items 191 and 198) and 44 (FAMAS item 232).
+constexpr SourceFireModeGroup source_fire_mode_group(std::uint16_t item) noexcept {
+    switch (item) {
+    case 188: return SourceFireModeGroup::an94;
+    case 191: case 198: return SourceFireModeGroup::m16;
+    case 232: return SourceFireModeGroup::famas;
+    default: return SourceFireModeGroup::none;
+    }
+}
+class SourceFireModeState {
+public:
+    static constexpr float kBurstSpacingSeconds = 0.05f; // Wait loopindex*0.05
+    void clear() noexcept { an94_ = m16_ = famas_ = false; }
+    bool toggle(std::uint16_t item) noexcept {
+        switch (source_fire_mode_group(item)) {
+        case SourceFireModeGroup::an94: an94_ = !an94_; return true;
+        case SourceFireModeGroup::m16: m16_ = !m16_; return true;
+        case SourceFireModeGroup::famas: famas_ = !famas_; return true;
+        default: return false;
+        }
+    }
+    bool is_auto(std::uint16_t item) const noexcept {
+        switch (source_fire_mode_group(item)) {
+        case SourceFireModeGroup::an94: return an94_;
+        case SourceFireModeGroup::m16: return m16_;
+        case SourceFireModeGroup::famas: return famas_;
+        default: return false;
+        }
+    }
+    // Burst branches set Ammoleft = 2 if G3 > 1 else 1 (AN-94), and
+    // 3/2/1 by remaining G3 (M16, FAMAS), then Repeat Ammoleft.
+    std::uint8_t burst_size(std::uint16_t item, std::uint8_t loaded) const noexcept {
+        if (!loaded || !is_auto(item)) return 1;
+        switch (source_fire_mode_group(item)) {
+        case SourceFireModeGroup::an94: return std::min<std::uint8_t>(2, loaded);
+        case SourceFireModeGroup::m16:
+        case SourceFireModeGroup::famas: return std::min<std::uint8_t>(3, loaded);
+        default: return 1;
+        }
+    }
+private:
+    bool an94_{}, m16_{}, famas_{};
+};
+
+// ------------------------------------------------------------------- melee
+struct SourceMeleeSwing {
+    static constexpr std::uint16_t kObject = 204;
+    static constexpr float kWidth = 10.0f;   // Object 204 size 10x21
+    static constexpr float kHeight = 21.0f;
+    static constexpr float kCenterDistance = 34.0f;
+    static constexpr float kTargetRadius = 12.0f;
+    static constexpr std::uint16_t kFistBaseDamage = 10;
+    static constexpr std::uint16_t kQuick3gBaseDamage = 50; // P4 category 18
+    static constexpr float kQuick3gCooldownMs = 1500.0f;    // Wpn_cooldown 1.5
+};
+// Rotated 10x21 rectangle placed along the facing direction. The original
+// 204 sprite is spawned at crosshair 507; the native port uses the player's
+// decoded facing ray as the aim point.
+inline bool source_melee_arc_contains(float dx, float dy, float facing_angle,
+                                      float target_radius =
+                                          SourceMeleeSwing::kTargetRadius) noexcept {
+    const float c = std::cos(facing_angle), s = std::sin(facing_angle);
+    const float along = dx * c + dy * s;
+    const float side = -dx * s + dy * c;
+    return std::fabs(along - SourceMeleeSwing::kCenterDistance) <=
+               SourceMeleeSwing::kHeight * 0.5f + target_radius &&
+           std::fabs(side) <=
+               SourceMeleeSwing::kWidth * 0.5f + target_radius;
+}
+// Quick-pistol 3g (item 244/785) uses P4 category 18 var0 50; unarmed Fist
+// has no category branch and keeps object 204 template var0 10.
+constexpr std::uint16_t source_melee_base_override(std::uint16_t item) noexcept {
+    if (item == 244 || item == 785) return SourceMeleeSwing::kQuick3gBaseDamage;
+    if (item == 0) return SourceMeleeSwing::kFistBaseDamage;
+    return 0;
+}
+inline SourceMeleeHit source_melee_hit_with_override(
+        std::uint16_t item, const SourceMeleeStats* stats,
+        float damage_unit, float crit_unit, std::uint8_t puncher_level) noexcept {
+    const std::uint16_t override_damage = source_melee_base_override(item);
+    if (override_damage && item != 0) {
+        SourceMeleeHit hit{};
+        const float base = static_cast<float>(override_damage);
+        const float clamped = std::max(0.0f, std::min(1.0f, damage_unit));
+        const float quarter = base * 0.25f;
+        hit.damage = std::max(0.0f,
+            std::floor(base + (-quarter + 2.0f * quarter * clamped)));
+        unsigned chance = stats ? stats->crit_percent : 25u;
+        if (puncher_level >= 1u) chance += 10u;
+        if (chance > 100u) chance = 100u;
+        const float crit_clamped =
+            std::max(0.0f, std::min(0.999999f, crit_unit));
+        hit.critical =
+            static_cast<unsigned>(std::floor(crit_clamped * 100.0f)) < chance;
+        if (hit.critical) {
+            hit.damage += hit.damage;
+            if (puncher_level >= 2u)
+                hit.damage += std::floor((hit.damage / 100.0f) * 30.0f);
+        }
+        return hit;
+    }
+    if (item == 0) {
+        SourceMeleeHit hit{};
+        const float base = static_cast<float>(SourceMeleeSwing::kFistBaseDamage);
+        const float clamped = std::max(0.0f, std::min(1.0f, damage_unit));
+        const float quarter = base * 0.25f;
+        hit.damage = std::max(0.0f,
+            std::floor(base + (-quarter + 2.0f * quarter * clamped)));
+        hit.critical = false;
+        return hit;
+    }
+    if (stats) return source_melee_hit(item, *stats, damage_unit, crit_unit,
+                                       puncher_level);
+    return {};
+}
+
+// ------------------------------------------------------------ player damage
+// Player_get_hit armor category variables P181.v7 (helmet), v17 (outerwear),
+// v19 (pants), v11 (vest). Categories are decoded from the original pickup
+// equip events (object -> item map in item_behavior_trace.json).
+struct SourceEquipCategoryRow {
+    std::uint16_t item;
+    std::uint8_t category;
+};
+inline constexpr SourceEquipCategoryRow kSourceHelmetCategories[] = {
+    {250,11},{251,2},{252,1},{253,1},{254,5},{255,7},{256,4},{257,8},
+    {258,6},{259,3},{260,12},{261,13},{262,14},{263,15},{264,16},{265,17},
+    {266,18},{267,19},{268,20},{269,21},{270,22},{271,23},{272,24},{273,25},
+    {274,26},{275,27},{276,28},{277,29}
+};
+inline constexpr SourceEquipCategoryRow kSourceOuterwearCategories[] = {
+    {350,11},{352,2},{353,7},{354,8},{355,10},{356,4},{357,5},{358,9},
+    {359,13},{360,12},{361,14},{362,15},{363,16},{364,17},{365,18},{366,19},
+    {367,20},{368,21}
+};
+inline constexpr SourceEquipCategoryRow kSourcePantsCategories[] = {
+    {300,1},{301,2},{302,3},{303,4},{304,6},{305,5},{306,7},{307,8}
+};
+// Vest names from Player_get_hit equip events: bulletproof vest 1, assault
+// vest 2, press vest 3, high capacity vest 4, soviet_vest 6, m vest 9.
+inline constexpr SourceEquipCategoryRow kSourceVestCategories[] = {
+    {404,1},{402,2},{401,3},{403,4},{405,6},{408,9}
+};
+constexpr std::uint8_t source_equip_category(
+        const SourceEquipCategoryRow* rows, std::size_t count,
+        std::uint16_t item) noexcept {
+    for (std::size_t i = 0; i < count; ++i)
+        if (rows[i].item == item) return rows[i].category;
+    return 0;
+}
+constexpr std::uint8_t source_helmet_category(std::uint16_t item) noexcept {
+    return source_equip_category(kSourceHelmetCategories,
+        sizeof(kSourceHelmetCategories)/sizeof(kSourceHelmetCategories[0]), item);
+}
+constexpr std::uint8_t source_outerwear_category(std::uint16_t item) noexcept {
+    return source_equip_category(kSourceOuterwearCategories,
+        sizeof(kSourceOuterwearCategories)/sizeof(kSourceOuterwearCategories[0]), item);
+}
+constexpr std::uint8_t source_pants_category(std::uint16_t item) noexcept {
+    return source_equip_category(kSourcePantsCategories,
+        sizeof(kSourcePantsCategories)/sizeof(kSourcePantsCategories[0]), item);
+}
+constexpr std::uint8_t source_vest_category(std::uint16_t item) noexcept {
+    return source_equip_category(kSourceVestCategories,
+        sizeof(kSourceVestCategories)/sizeof(kSourceVestCategories[0]), item);
+}
+
+// Player_get_hit base def_percent from the active melee / quick 18 item.
+constexpr int source_player_parry_percent(std::uint8_t category,
+                                          bool perk_dianju) noexcept {
+    switch (category) {
+    case 7: case 8: case 9: return 5;
+    case 3: case 4: case 6: case 12: return 15;
+    case 1: case 5: case 15: case 17: return 25;
+    case 2: case 10: case 11: case 16: return 35;
+    case 18: return 20;
+    case 19: return perk_dianju ? 40 : 0;
+    default: return 0;
+    }
+}
+struct SourcePlayerHitInput {
+    bool bullet{};
+    std::uint8_t helmet_category{};
+    std::uint8_t outerwear_category{};
+    std::uint8_t vest_category{};
+    std::uint8_t pants_category{};
+    std::uint8_t active_melee_category{};
+    bool quick_category_18{};
+    bool perk_dianju{};
+    bool perk_pilao_2{};
+    bool has_item_1024{};
+    bool perk_ssxs_1{};
+    bool perk_shoutao_2{};
+    std::uint8_t perk_meleedef{};
+};
+inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
+    // Incoming bullet branch 466569700463853 resets def_percent to zero.
+    if (in.bullet) return 0;
+    int def = 0;
+    def += source_player_parry_percent(in.active_melee_category,
+                                       in.perk_dianju);
+    if (in.quick_category_18) def += 20;
+    switch (in.helmet_category) {
+    case 3: case 20: case 2: case 25: case 26: case 27: case 28:
+        def += 5; break;
+    case 1: case 15: case 21: case 22: case 29: def += 10; break;
+    case 19: def += 15; break;
+    default: break;
+    }
+    switch (in.outerwear_category) {
+    case 8: case 17: case 20: def += 5; break;
+    case 10: def += 10; break;
+    case 21: def += 15; break;
+    default: break;
+    }
+    switch (in.pants_category) {
+    case 7: case 8: def += 5; break;
+    case 4: def += 10; break;
+    default: break;
+    }
+    switch (in.vest_category) {
+    case 2: case 3: case 4: def += 5; break;
+    case 1: case 5: case 6: case 11: def += 10; break;
+    case 9: case 12: def += 15; break;
+    default: break;
+    }
+    if (in.perk_pilao_2) def -= 20;
+    if (in.has_item_1024) def += 20;
+    if (in.perk_ssxs_1) def += 20;
+    if (in.perk_shoutao_2) def += 5;
+    if (in.perk_meleedef == 1) def += 5;
+    else if (in.perk_meleedef >= 2) def += 15;
+    return def;
+}
+// Dealt_damage = param1 - v24 - v23 - v26 - v25, then event 560999510356077
+// raises any value below 1 to 2.
+inline float source_player_hit_damage(float incoming,
+                                      const PlayerArmorProtection& armor) noexcept {
+    if (!(incoming > 0.0f)) return 0.0f;
+    const float flat = std::max(0.0f, armor.helmet) +
+                       std::max(0.0f, armor.outerwear) +
+                       std::max(0.0f, armor.vest) +
+                       std::max(0.0f, armor.pants);
+    const float dealt = incoming - flat;
+    return dealt < 1.0f ? 2.0f : dealt;
+}
+// Event 507277126763612: def_percent < random(0,100) applies damage; else
+// the attack is deflected (spark object 802, no health loss).
+inline bool source_player_hit_lands(int def_percent, float random_0_100) noexcept {
+    return static_cast<float>(def_percent) < random_0_100;
+}
+
+} // namespace minidayz::items
