@@ -530,7 +530,7 @@ public:
             false,false};
         const float range_px=source_bullet_range_px(244,true,0);
         for(int i=0;i<SourceRomeroAlt::kPellets;++i){
-            const float unit=source_shot_unit(random);
+            const float unit=source_shot_unit(random());
             const float angle=facing_angle+(unit*2.0f-1.0f)*0.10f;
             source_spawn_bullet(angle,pellet,range_px,0,false);
         }
@@ -619,7 +619,7 @@ public:
         if(!bullet){
             const int def_percent=source_player_def_percent(in);
             auto& random=world_.source_random();
-            const float roll=source_shot_unit(random)*100.0f;
+            const float roll=source_shot_unit(random())*100.0f;
             if(!source_player_hit_lands(def_percent,roll)){
                 source_combat_set_feedback("BLOCK",0.5f);
                 return;
