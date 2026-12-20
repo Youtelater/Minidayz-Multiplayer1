@@ -38,6 +38,9 @@ def main():
             "source_combat_update(input,dt);",
             "input.pressed & KEY_ZR",
             "input.pressed & KEY_ZL",
+            "input.pressed & KEY_SELECT",
+            "try_reload_active()",
+            "source_stimulant_.active()?20.0f:0.0f",
             "consume_loaded_ammo(quick)",
             "damage_quick_pistol_hundredths(stats->wear_hundredths)",
             "source_combat_reset();"):

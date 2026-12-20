@@ -104,27 +104,31 @@ int main() {
     assert(source_bullet_hit_damage(40.0f, 0.5f, true, 2) == 104.0f);
     assert(source_bullet_hit_damage(0.0f, 0.5f, true, 2) == 0.0f);
     assert(source_headshot_chance_percent(0.0f, 0) == 0);
+    assert(source_headshot_chance_percent(0.0f, 0, true) == 20);
     assert(source_headshot_chance_percent(0.0f, 1) == 10);
     assert(source_headshot_chance_percent(15.0f, 1) == 25);
+    assert(source_headshot_chance_percent(15.0f, 1, true) == 45);
     assert(source_headshot_chance_percent(100.0f, 2) == 100);
+    assert(source_headshot_chance_percent(100.0f, 2, true) == 100);
     assert(source_scope_headshot_bonus(744, false, 0, 0) == 15.0f);
     assert(source_scope_headshot_bonus(159, false, 3, 0) == 15.0f);
     assert(source_scope_headshot_bonus(158, false, 1, 0) == 5.0f);
     assert(source_scope_headshot_bonus(158, false, 0, 0) == 0.0f);
 
     // Melee uses the description's damage, crit chance and weapon speed;
-    // Puncher level 1 adds 10% crit chance and level 2 adds 30% crit damage.
+    // source event 8812533622820611 doubles critical damage, Puncher level 1
+    // adds 10% crit chance and level 2 adds 30% of the doubled value.
     assert(source_melee_base_damage(*knife, 0.0f) == 15.0f);
     assert(source_melee_base_damage(*knife, 0.5f) == 20.0f);
     const auto normal = source_melee_hit(*knife, 0.5f, 0.14f, 0);
-    assert(normal.damage == 20.0f && normal.critical);
+    assert(normal.damage == 40.0f && normal.critical);
     const auto no_crit = source_melee_hit(*knife, 0.5f, 0.15f, 0);
     assert(no_crit.damage == 20.0f && !no_crit.critical);
     const auto puncher1 = source_melee_hit(*knife, 0.5f, 0.20f, 1);
-    assert(puncher1.critical && puncher1.damage == 20.0f);
+    assert(puncher1.critical && puncher1.damage == 40.0f);
     const auto puncher2 = source_melee_hit(*knife, 0.5f, 0.10f, 2);
-    assert(puncher2.critical && puncher2.damage == 26.0f);
+    assert(puncher2.critical && puncher2.damage == 52.0f);
     const auto axe_hit = source_melee_hit(*axe, 0.999f, 0.0f, 0);
-    assert(axe_hit.critical && axe_hit.damage == 63.0f);
+    assert(axe_hit.critical && axe_hit.damage == 126.0f);
     return 0;
 }

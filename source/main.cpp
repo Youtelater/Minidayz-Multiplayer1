@@ -574,6 +574,7 @@ public:
                 else source_try_melee();
             }
             if(input.pressed & KEY_ZL) source_try_melee();
+            if(input.pressed & KEY_SELECT) (void)try_reload_active();
         }
         for(auto& bullet:source_bullets_){
             if(!bullet.active)continue;
@@ -609,8 +610,13 @@ public:
             if(hit_index>=0){
                 auto& random=world_.source_random();
                 const float damage_unit=minidayz::items::source_shot_unit(random());
+                // Source Bullets_dmg_deal adds +20 HS_power while the
+                // stimulant (perk_ssxs) is active at hit time.
+                const float headshot_chance=std::min(100.0f,
+                    static_cast<float>(bullet.headshot_percent)+
+                    (source_stimulant_.active()?20.0f:0.0f));
                 const bool headshot=minidayz::items::source_shot_unit(random())*100.0f <
-                    static_cast<float>(bullet.headshot_percent);
+                    headshot_chance;
                 const float damage=minidayz::items::source_bullet_hit_damage(
                     bullet.base_damage,damage_unit,headshot,
                     perks_.level(minidayz::items::SourcePerk::header));
@@ -626,6 +632,20 @@ public:
             bullet.x=nx;
             bullet.y=ny;
         }
+    }
+    // Physical reload button (KEY_SELECT): find the first inventory slot that
+    // holds matching ammunition for the active firearm and start the original
+    // Mag_reload timeline through the same touch-inventory reload path.
+    bool try_reload_active() noexcept {
+        if(source_combat_firearm_busy() || source_combat_cooldown_ms_>0.0f)
+            return false;
+        bool quick=false;
+        if(!source_active_firearm(quick)) return false;
+        for(std::size_t slot=0;slot<inventory_.capacity();++slot){
+            if(!inventory_.slot(slot)) continue;
+            if(try_reload_from_inventory(slot,quick)) return true;
+        }
+        return false;
     }
     bool try_reload_from_inventory(std::size_t slot,bool quick) noexcept {
         if(reload_timeline_.busy() || item_use_runtime_.busy() ||

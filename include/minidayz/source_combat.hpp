@@ -178,10 +178,18 @@ inline float source_bullet_hit_damage(float base_damage, float unit,
     return std::floor(damage);
 }
 
+// Decoded original HS_power (Bullets_dmg_deal group): the hit roll is
+// floor(random(100)) < HS_power + bullet variable 9 (scope bonus).
+// Sharpshooter (perk_header > 0) adds 10 to HS_power and the active
+// stimulant (perk_ssxs, UID 9820426092173208) adds 20. The per-bullet caliber
+// class base (5/10/15) has no decoded native source class yet, so it stays
+// out of the native chance instead of being guessed.
 inline std::uint8_t source_headshot_chance_percent(
-        float scope_bonus_percent, std::uint8_t sharpshooter_level) noexcept {
+        float scope_bonus_percent, std::uint8_t sharpshooter_level,
+        bool stimulant_active = false) noexcept {
     float chance = scope_bonus_percent;
     if (sharpshooter_level >= 1u) chance += 10.0f;
+    if (stimulant_active) chance += 20.0f;
     chance = std::max(0.0f, std::min(100.0f, chance));
     return static_cast<std::uint8_t>(std::lround(chance));
 }
@@ -210,9 +218,9 @@ struct SourceMeleeHit {
 };
 
 // Melee descriptions supply crit chance and Puncher (meleeatk) raises it by
-// 10% at level 1; level 2 adds 30% critical damage. Base roll is the displayed
-// Damage min-max. Exact melee critical damage outside Puncher is still an
-// open event-tree item, so base critical damage stays 1x until decoded.
+// 10% at level 1. Source event UID 8812533622820611 doubles a critical hit
+// (action obj204:83 adds var204[0] to itself) and child UID 6448953256031301
+// then adds 30% of that doubled value when Puncher level 2 is owned.
 inline SourceMeleeHit source_melee_hit(const SourceMeleeStats& stats,
                                        float damage_unit, float crit_unit,
                                        std::uint8_t puncher_level) noexcept {
@@ -223,8 +231,11 @@ inline SourceMeleeHit source_melee_hit(const SourceMeleeStats& stats,
     if (chance > 100u) chance = 100u;
     const float clamped = std::max(0.0f, std::min(0.999999f, crit_unit));
     hit.critical = static_cast<unsigned>(std::floor(clamped * 100.0f)) < chance;
-    if (hit.critical && puncher_level >= 2u) {
-        hit.damage += std::floor((hit.damage / 100.0f) * 30.0f);
+    if (hit.critical) {
+        hit.damage += hit.damage;
+        if (puncher_level >= 2u) {
+            hit.damage += std::floor((hit.damage / 100.0f) * 30.0f);
+        }
     }
     return hit;
 }
