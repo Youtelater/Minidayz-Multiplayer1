@@ -787,5 +787,22 @@ int main() {
     assert(recovered.move(10,9));
     assert(recovered.slot(10)->empty() && recovered.slot(9)->item_id==18);
     }
+    {
+    // Gasoline Can item 53 condition 100 is four 25-unit pours; the
+    // fourth pour destroys the empty can.
+    InventorySystem can;
+    assert(can.add(53,1));
+    assert(can.slot(0) && can.slot(0)->condition==100 &&
+           can.slot(0)->fractional_loss==0);
+    for(int use=0;use<3;++use){
+        assert(can.damage_condition_hundredths(0,2500));
+        assert(can.slot(0) && can.slot(0)->item_id==53);
+        assert(can.slot(0)->condition==75-use*25);
+        assert(can.slot(0)->fractional_loss==0);
+    }
+    assert(can.damage_condition_hundredths(0,2500));
+    assert(!can.slot(0) || can.slot(0)->empty());
+    assert(can.count(53)==0);
+    }
     return 0;
 }

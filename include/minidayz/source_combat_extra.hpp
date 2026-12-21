@@ -58,6 +58,16 @@ constexpr std::uint16_t source_gl_ammo(std::uint16_t item) noexcept {
     // its magazine uses 9x39 item 101.
     return (item == 230 || item == 234) ? 105 : 0;
 }
+// Alternate-fire arming calls Check_ammo_inventory(item) -> item_activate.
+// Item 106 branch 272857519327106 (weapon 1030.v16==184) and item 17
+// branch 630066337543509 consume one round from the inventory stack, set
+// G21=1, call Mag_reload(2,2) and Check_gl_avalible. A G21==1 re-arm is
+// rejected as Mismatch (131065476074953).
+constexpr std::uint16_t source_alt_arm_ammo(std::uint16_t item) noexcept {
+    if (source_gl_alt_weapon(item)) return 106;
+    if (source_romero_alt_weapon(item)) return 17;
+    return 0;
+}
 
 // ------------------------------------------------------------- flamethrower
 struct SourceFlamethrower {
@@ -88,19 +98,24 @@ inline float source_fuel_after_tick(float fuel) noexcept {
 }
 // Events 238884169841604 / 900690604972645 / 596410466651477 /
 // 295537143132021: Gasoline Can use pours its param1 fuel into object 1390
-// var6 in 25-unit steps, capped at 200.
-inline float source_fuel_refuel(float fuel, float can_fuel) noexcept {
+// var6 in 25-unit steps, capped at 200. The can keeps the rest: item 53
+// condition 100 is 4 uses of 25 (l_eng_items "Uses: 4").
+struct SourceRefuelResult {
+    float fuel{};
+    float can_fuel{};
+    float poured{};
+};
+inline SourceRefuelResult source_fuel_refuel_once(
+        float fuel, float can_fuel) noexcept {
     fuel = std::max(0.0f, std::min(SourceFlamethrower::kMaxFuel, fuel));
     can_fuel = std::max(0.0f, can_fuel);
-    if (fuel >= SourceFlamethrower::kMaxFuel || can_fuel <= 0.0f) return fuel;
-    if (can_fuel >= SourceFlamethrower::kRefuelChunk) {
-        if (fuel > SourceFlamethrower::kMaxFuel -
-                    SourceFlamethrower::kRefuelChunk)
-            return SourceFlamethrower::kMaxFuel;
-        return std::min(SourceFlamethrower::kMaxFuel,
-                        fuel + SourceFlamethrower::kRefuelChunk);
-    }
-    return std::min(SourceFlamethrower::kMaxFuel, fuel + can_fuel);
+    const float room = SourceFlamethrower::kMaxFuel - fuel;
+    const float poured = std::max(0.0f,
+        std::min(SourceFlamethrower::kRefuelChunk, std::min(can_fuel, room)));
+    return {fuel + poured, can_fuel - poured, poured};
+}
+inline float source_fuel_refuel(float fuel, float can_fuel) noexcept {
+    return source_fuel_refuel_once(fuel, can_fuel).fuel;
 }
 
 // --------------------------------------------------------------- fire modes
@@ -114,6 +129,15 @@ constexpr SourceFireModeGroup source_fire_mode_group(std::uint16_t item) noexcep
     case 232: return SourceFireModeGroup::famas;
     default: return SourceFireModeGroup::none;
     }
+}
+// Source l_eng_ui.xml text 510 "Full-auto mode" / 511 "Semi / burst mode"
+// shown by the weapon submenu action (Call_sub_menu 384527002489662 /
+// 708499472355497).
+inline const char* source_fire_mode_action_label(std::uint16_t item,
+        bool is_auto) noexcept {
+    if (source_fire_mode_group(item) == SourceFireModeGroup::none)
+        return nullptr;
+    return is_auto ? "Semi / burst mode" : "Full-auto mode";
 }
 class SourceFireModeState {
 public:
@@ -157,6 +181,7 @@ struct SourceMeleeSwing {
     static constexpr float kHeight = 21.0f;
     static constexpr float kCenterDistance = 34.0f;
     static constexpr float kTargetRadius = 12.0f;
+    static constexpr float kVisualSeconds = 0.2f;
     static constexpr std::uint16_t kFistBaseDamage = 10;
     static constexpr std::uint16_t kQuick3gBaseDamage = 50; // P4 category 18
     static constexpr float kQuick3gCooldownMs = 1500.0f;    // Wpn_cooldown 1.5

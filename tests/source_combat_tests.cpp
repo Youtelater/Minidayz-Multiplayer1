@@ -2,6 +2,7 @@
 #include "minidayz/source_combat_extra.hpp"
 #include <cassert>
 #include <cmath>
+#include <cstring>
 
 using namespace minidayz::items;
 
@@ -254,6 +255,21 @@ int main() {
     assert(source_fuel_refuel(195.0f, 10.0f) == 200.0f);
     assert(std::fabs(source_fuel_refuel(190.0f, 5.0f) - 195.0f) < 0.001f);
     assert(source_fuel_refuel(200.0f, 25.0f) == 200.0f);
+    // Gasoline Can 53 keeps its remainder; one pour is min(can, 25, room).
+    const auto pour_full = source_fuel_refuel_once(100.0f, 100.0f);
+    assert(pour_full.fuel == 125.0f && pour_full.can_fuel == 75.0f &&
+           pour_full.poured == 25.0f);
+    const auto pour_part = source_fuel_refuel_once(190.0f, 100.0f);
+    assert(pour_part.fuel == 200.0f && pour_part.can_fuel == 90.0f &&
+           pour_part.poured == 10.0f);
+    const auto pour_last = source_fuel_refuel_once(100.0f, 10.0f);
+    assert(pour_last.fuel == 110.0f && pour_last.can_fuel == 0.0f &&
+           pour_last.poured == 10.0f);
+    const auto pour_empty = source_fuel_refuel_once(100.0f, 0.0f);
+    assert(pour_empty.fuel == 100.0f && pour_empty.poured == 0.0f);
+    assert(source_alt_arm_ammo(184) == 106);
+    assert(source_alt_arm_ammo(244) == 17 && source_alt_arm_ammo(785) == 17);
+    assert(source_alt_arm_ammo(0) == 0 && source_alt_arm_ammo(230) == 0);
 
     SourceFireModeState modes;
     assert(modes.burst_size(188, 5) == 1);
@@ -267,6 +283,15 @@ int main() {
     assert(SourceFireModeState::kBurstSpacingSeconds == 0.05f);
     modes.clear();
     assert(!modes.is_auto(188) && !modes.is_auto(191) && !modes.is_auto(232));
+    assert(std::strcmp(source_fire_mode_action_label(188, false),
+                       "Full-auto mode") == 0);
+    assert(std::strcmp(source_fire_mode_action_label(188, true),
+                       "Semi / burst mode") == 0);
+    assert(source_fire_mode_action_label(151, true) == nullptr);
+    SourcePlayerHitInput gloves{};
+    assert(source_player_def_percent(gloves) == 0);
+    gloves.perk_shoutao_2 = true;
+    assert(source_player_def_percent(gloves) == 5);
 
     assert(source_melee_arc_contains(40.0f, 0.0f, 0.0f));
     assert(!source_melee_arc_contains(40.0f, 18.0f, 0.0f));
