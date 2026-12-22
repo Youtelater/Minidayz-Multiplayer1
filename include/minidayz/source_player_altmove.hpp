@@ -62,9 +62,9 @@ constexpr float source_player_terrain_slowdown(int ground_frame,
 }
 inline float source_player_altmove_max_speed(
     const SourcePlayerAltMoveModifiers& m) noexcept {
-    return std::max(0.0f,100.0f-m.damage_slowdown-m.terrain_slowdown-
-                    m.fatigue_penalty+m.energy_boost+m.runner_bonus+
-                    m.regen_bonus+m.equipment_bonus+m.adrenaline_boost+
-                    m.stimulant_boost);
+    const float base=100.0f-m.damage_slowdown-m.terrain_slowdown+
+                    m.energy_boost+m.runner_bonus+m.regen_bonus+
+                    m.equipment_bonus+m.adrenaline_boost+m.stimulant_boost;
+    return std::max(0.0f,base-m.fatigue_penalty);
 }
 } // namespace minidayz::stage1
