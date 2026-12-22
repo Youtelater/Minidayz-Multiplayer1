@@ -20,6 +20,7 @@ struct SourcePlayerAltMoveModifiers {
     float equipment_bonus{};  // PlayerBase var8: source equipment events
     float adrenaline_boost{}; // PlayerBase var3: item45 perk_mf +20
     float stimulant_boost{};  // PlayerBase var3: item710 perk_ssxs +20
+    float fatigue_penalty{};  // PlayerBase var3: perk_pilao==2 subtracts 10
 };
 // Game_events 9428524688494565 starts the named Barbwire timer on
 // collision entry. Continuing overlap does not restart it.
@@ -61,8 +62,9 @@ constexpr float source_player_terrain_slowdown(int ground_frame,
 }
 inline float source_player_altmove_max_speed(
     const SourcePlayerAltMoveModifiers& m) noexcept {
-    return std::max(0.0f,100.0f-m.damage_slowdown-m.terrain_slowdown+
-                    m.energy_boost+m.runner_bonus+m.regen_bonus+
-                    m.equipment_bonus+m.adrenaline_boost+m.stimulant_boost);
+    return std::max(0.0f,100.0f-m.damage_slowdown-m.terrain_slowdown-
+                    m.fatigue_penalty+m.energy_boost+m.runner_bonus+
+                    m.regen_bonus+m.equipment_bonus+m.adrenaline_boost+
+                    m.stimulant_boost);
 }
 } // namespace minidayz::stage1

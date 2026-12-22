@@ -95,6 +95,12 @@ struct BasicSavedGame {
     minidayz::items::CampfireSystem::Snapshot campfires{};
     // Step 4B karma, Q_status and repaired vehicle state. Optional next trailer.
     minidayz::items::Step4bProgressSnapshot progress{};
+    // Original Fuel Pack object 1390 var6 fuel, default 100, range 0..200.
+    // Optional trailer; older saves start at the source default 100.
+    float source_fuel_pack_fuel{100.0f};
+    // World rules bits: 1 = perk_wxnj Immortal, 2 = perk_xgzz Blood Bath.
+    // Optional trailer; older saves default to 0.
+    std::uint8_t source_world_rules{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -127,6 +133,8 @@ struct BasicSavedGame {
         step4b=b.step4b;
         campfires=b.campfires;
         progress=b.progress;
+        source_fuel_pack_fuel=b.source_fuel_pack_fuel;
+        source_world_rules=b.source_world_rules;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -177,7 +185,9 @@ bool write_saved_game(std::uint32_t seed,
                       const stage1::SourceStimulant* source_stimulant = nullptr,
                       const items::Step4bRuntimeSnapshot* step4b = nullptr,
                       const items::CampfireSystem::Snapshot* campfires = nullptr,
-                      const items::Step4bProgressSnapshot* progress = nullptr) noexcept;
+                      const items::Step4bProgressSnapshot* progress = nullptr,
+                      const float* fuel_pack_fuel = nullptr,
+                      std::uint8_t world_rules = 0) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -216,5 +226,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                const stage1::SourceStimulant* source_stimulant = nullptr,
                                const items::Step4bRuntimeSnapshot* step4b = nullptr,
                                const items::CampfireSystem::Snapshot* campfires = nullptr,
-                               const items::Step4bProgressSnapshot* progress = nullptr) noexcept;
+                               const items::Step4bProgressSnapshot* progress = nullptr,
+                               const float* fuel_pack_fuel = nullptr,
+                               std::uint8_t world_rules = 0) noexcept;
 } // namespace minidayz::persistence

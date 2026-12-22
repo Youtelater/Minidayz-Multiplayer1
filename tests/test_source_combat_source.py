@@ -89,7 +89,17 @@ def main():
             "kQuick3gBaseDamage = 50", "791741637642872",
             "source_player_def_percent", "560999510356077",
             "source_helmet_category", "source_outerwear_category",
-            "source_pants_category", "source_vest_category"):
+            "source_pants_category", "source_vest_category",
+            "SourceBipodState", "821158120822186", "489033732785477",
+            "105203357334643", "918617200427244", "811521373369041",
+            "SourceFatigueState", "853359980490513", "938478289326891",
+            "944079452724415", "kEveningStart = 1140",
+            "kMorningStart = 360", "kMorningEnd = 420",
+            "source_fatigue_speed_penalty",
+            "kSourceShotParticles", "{523,7,10.0f,true}",
+            "{524,7,10.0f,true}", "{526,1,0.0f,false}",
+            "source_shell_object", "source_npc_damage_multiplier",
+            "865556630856137"):
         if needle not in extra:
             raise SystemExit(f"Missing decoded extra combat rule: {needle}")
     runtime = (ROOT / "source/main.cpp").read_text()
@@ -137,7 +147,19 @@ def main():
             "source_reload_seconds(",
             "consume_loaded_ammo(quick)",
             "damage_quick_pistol_hundredths",
-            "source_combat_reset();"):
+            "source_combat_reset();",
+            "mods.perk_gunjiaojia=source_bipod_.active();",
+            "source_bipod_.update(step,!quick && firearm!=0,moving,false,aim_code);",
+            "source_fatigue_.tick(source_world_rule_xgzz_,",
+            "in.perk_pilao_2=source_fatigue_.fatigued();",
+            "speed_effects.fatigue_penalty=",
+            "source_spawn_shot_particles(loaded.ammo,fx,fy);",
+            "source_world_rule_wxnj_",
+            "source_fatigue_.reset();",
+            "BootPage::world_rules",
+            "kWorldRulesStartButton"):
+        if needle not in runtime:
+            raise SystemExit(f"Missing native combat wiring: {needle}")
         if needle not in runtime:
             raise SystemExit(f"Missing native combat wiring: {needle}")
     # Every combat WAV used by the native mappings must be in the ROM filesystem

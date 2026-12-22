@@ -383,4 +383,111 @@ inline bool source_player_hit_lands(int def_percent, float random_0_100) noexcep
     return static_cast<float>(def_percent) < random_0_100;
 }
 
+// --------------------------------------------------- bipod (perk_gunjiaojia)
+// Events 821158120822186 (Every 1 s adds perk_gunjiaojia_time while not
+// moving, weapon var3==1 primary firearm, perk_gunjiaojia==0, perk_cn==0),
+// 489033732785477 (time>=4 and perk_cn==0: timer=0, perk_gunjiaojia=1),
+// 105203357334643 (moving and active: active=0) and 918617200427244 (active
+// and weapon aim code not one of 22/39/30/44/49/50/53: timer=0, active=0).
+// set_wpn_dispersion_f 413031251531079 multiplies dispersion_pershot by 0.2
+// while perk_gunjiaojia==1 (event 811521373369041).
+constexpr bool source_bipod_aim_code(std::uint8_t code) noexcept {
+    return code == 22 || code == 39 || code == 30 || code == 44 ||
+           code == 49 || code == 50 || code == 53;
+}
+class SourceBipodState {
+public:
+    static constexpr std::uint8_t kStandTicks = 4;
+    void reset() noexcept { timer_=0; second_=0.0f; active_=false; }
+    bool active() const noexcept { return active_; }
+    std::uint8_t timer() const noexcept { return timer_; }
+    void update(float dt,bool primary_firearm,bool moving,bool in_vehicle,
+                std::uint8_t aim_code) noexcept {
+        if (active_ && moving) active_=false;
+        if (active_ && !source_bipod_aim_code(aim_code)) {
+            active_=false;
+            timer_=0;
+        }
+        if (!std::isfinite(dt) || !(dt>0.0f)) return;
+        second_+=dt;
+        while (second_>=1.0f) {
+            second_-=1.0f;
+            if (primary_firearm && !moving && !active_ && !in_vehicle &&
+                timer_<255) ++timer_;
+            if (timer_>=kStandTicks && !in_vehicle) {
+                timer_=0;
+                active_=source_bipod_aim_code(aim_code);
+            }
+        }
+    }
+private:
+    std::uint8_t timer_{};
+    float second_{};
+    bool active_{};
+};
+
+// ------------------------------------------------------ fatigue (perk_pilao)
+// Timer_ALL tick 3025805513527444: 853359980490513 sets perk_pilao=1 when
+// perk_xgzz (World Rule: Blood Bath) is active and Timer_ALL>=1140 (19:00);
+// 938478289326891 sets perk_pilao=2 during 360<=Timer_ALL<420 (06:00-06:59).
+// 944079452724415 subtracts 10 from PlayerBase var3 (speed) and sets the
+// Grayscale effect to 20. Sleep 927813765637396, energy drink 435941792839578
+// and Resolve 3763965325798157 reset it.
+class SourceFatigueState {
+public:
+    static constexpr std::uint16_t kEveningStart = 1140;
+    static constexpr std::uint16_t kMorningStart = 360;
+    static constexpr std::uint16_t kMorningEnd = 420;
+    void reset() noexcept { level_=0; }
+    std::uint8_t level() const noexcept { return level_; }
+    bool fatigued() const noexcept { return level_==2; }
+    void tick(bool blood_bath_rule,unsigned timer_all) noexcept {
+        if (blood_bath_rule && timer_all>=kEveningStart && level_==0)
+            level_=1;
+        if (level_==1 && timer_all>=kMorningStart && timer_all<kMorningEnd)
+            level_=2;
+    }
+private:
+    std::uint8_t level_{};
+};
+constexpr float source_fatigue_speed_penalty(std::uint8_t level) noexcept {
+    return level==2 ? 10.0f : 0.0f;
+}
+
+// ------------------------------------------------------- shot particles
+// Objects 523 (shell casing), 524 (12 cal shell) and 526 (muzzle dust).
+// 523/524 Default animation has 7 frames at 10 fps non-looping. 526 is one
+// frame of images/muzzle_dust.png.
+struct SourceShotParticleSpec {
+    std::uint16_t object;
+    std::uint8_t frames;
+    float frames_per_second;
+    bool shell;
+};
+inline constexpr SourceShotParticleSpec kSourceShotParticles[] = {
+    {523,7,10.0f,true},
+    {524,7,10.0f,true},
+    {526,1,0.0f,false},
+};
+// Shotgun firing events spawn object 524 instead of 523; item 17 is the
+// original 12 Cal Ammo used by those weapons.
+constexpr std::uint16_t source_shell_object(std::uint16_t ammo) noexcept {
+    return ammo == 17u ? 524u : 523u;
+}
+
+// NPC_get_damage body (event 865556630856137) dispatches param0 by the
+// overlapped NPC object and writes param2 (damage) to its variable. Only
+// objects 1062 (param0 3), 716 (4), 849 (5) and 934 (12) scale damage:
+// param2*byt_hp when fs_buff is true, else param2*0.5*byt_hp.
+struct SourceNpcDamageMul { std::uint16_t object; float multiplier; };
+constexpr SourceNpcDamageMul source_npc_damage_multiplier(
+        std::uint16_t npc_object,bool fs_buff,float byt_hp) noexcept {
+    switch(npc_object) {
+    case 1062: case 716: case 849: case 934:
+        return {npc_object, byt_hp*(fs_buff?1.0f:0.5f)};
+    default:
+        return {npc_object, 1.0f};
+    }
+}
+
 } // namespace minidayz::items

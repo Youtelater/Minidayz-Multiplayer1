@@ -222,6 +222,11 @@ public:
             source_adrenaline_.clear();
         if (restored && !source_stimulant_.restore(restored->source_stimulant_seconds))
             source_stimulant_.clear();
+        if (restored) {
+            source_fuel_pack_fuel_ = restored->source_fuel_pack_fuel;
+            source_world_rule_wxnj_ = (restored->source_world_rules & 1u) != 0u;
+            source_world_rule_xgzz_ = (restored->source_world_rules & 2u) != 0u;
+        }
         if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
         // Preview-only movement tuning. Source-equivalent values still need
@@ -298,6 +303,9 @@ public:
                 !equipment_.restore_weapon_state(restored->equipped_weapon_state[1],true))return false;
         reload_timeline_.clear();
         source_combat_reset();
+        source_fuel_pack_fuel_=restored->source_fuel_pack_fuel;
+        source_world_rule_wxnj_=(restored->source_world_rules&1u)!=0u;
+        source_world_rule_xgzz_=(restored->source_world_rules&2u)!=0u;
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
@@ -391,6 +399,17 @@ public:
     std::size_t source_gl_cursor_{};
     minidayz::items::SourceCombatDispersion source_dispersion_{};
     minidayz::items::SourceFireModeState source_fire_modes_{};
+    minidayz::items::SourceBipodState source_bipod_{};
+    minidayz::items::SourceFatigueState source_fatigue_{};
+    struct SourceShotParticle {
+        std::uint16_t object{};
+        float x{},y{},age{},lifetime{};
+    };
+    static constexpr std::size_t kSourceShotParticleCapacity=96;
+    std::array<SourceShotParticle,kSourceShotParticleCapacity> source_shot_particles_{};
+    std::size_t source_shot_particle_cursor_{};
+    bool source_world_rule_xgzz_{};
+    bool source_world_rule_wxnj_{};
     float source_fuel_pack_fuel_{minidayz::items::SourceFlamethrower::kStartFuel};
     float source_melee_swing_seconds_{};
     float source_flame_spawn_accum_{};
@@ -413,6 +432,10 @@ public:
         source_gl_cursor_=0;
         source_dispersion_.clear();
         source_fire_modes_.clear();
+        source_bipod_.reset();
+        source_fatigue_.reset();
+        source_shot_particles_.fill(SourceShotParticle{});
+        source_shot_particle_cursor_=0;
         source_fuel_pack_fuel_=minidayz::items::SourceFlamethrower::kStartFuel;
         source_melee_swing_seconds_=0.0f;
         source_flame_spawn_accum_=0.0f;
@@ -495,7 +518,7 @@ public:
         source_facing_unit(fx,fy);
         source_spawn_gl(std::atan2(fy,fx),SourceGrenadeLauncher::kMaxRangePx);
         (void)equipment_.consume_loaded_ammo(quick);
-        if(stats->wear_hundredths){
+        if(!source_world_rule_wxnj_ && stats->wear_hundredths){
             if(quick) (void)equipment_.damage_quick_pistol_hundredths(
                 stats->wear_hundredths);
             else (void)equipment_.damage_condition_hundredths(
@@ -535,6 +558,7 @@ public:
             const float angle=facing_angle+(unit*2.0f-1.0f)*0.10f;
             source_spawn_bullet(angle,pellet,range_px,0,false);
         }
+        source_spawn_shot_particles(17,fx,fy);
         const char* wav=(random()&1u)?"izh_1":"izh_2";
         stage2_audio_.play_original_combat_sound(wav,0.9f);
         source_combat_set_feedback("SHOTGUN",0.5f);
@@ -638,6 +662,7 @@ public:
         in.active_melee_category=quick18?0:
             (melee_base?melee_base->category:0);
         in.quick_category_18=quick18;
+        in.perk_pilao_2=source_fatigue_.fatigued();
         in.perk_ssxs_1=source_stimulant_.active();
         // Combat Gloves item 137 maps to perk_shoutao=2 (source_glove_swap).
         in.perk_shoutao_2=source_survival_.accessory(0).item==137;
@@ -668,8 +693,8 @@ public:
         mods.var17=state.scope;
         mods.var18=state.silencer;
         mods.var20=state.grip;
-        // gunjiaojia is not one of the 16 SourcePerk entries.
-        mods.perk_gunjiaojia=false;
+        // perk_gunjiaojia is the decoded standing bipod state, not a SourcePerk.
+        mods.perk_gunjiaojia=source_bipod_.active();
         (void)item;
         return mods;
     }
@@ -735,6 +760,32 @@ public:
         bullet.can_headshot=can_headshot;
         bullet.active=true;
     }
+    void source_spawn_shot_particles(std::uint16_t ammo,float fx,float fy) noexcept {
+        using namespace minidayz::items;
+        auto& random=world_.source_random();
+        const auto& p=player_.state();
+        const float shell_jx=static_cast<float>(random()%5u)-2.0f;
+        const float shell_jy=static_cast<float>(random()%5u)-2.0f;
+        const float dust_jx=static_cast<float>(random()%5u)-2.0f;
+        const float dust_jy=static_cast<float>(random()%5u)-2.0f;
+        auto& shell=source_shot_particles_[
+            source_shot_particle_cursor_%kSourceShotParticleCapacity];
+        ++source_shot_particle_cursor_;
+        shell.object=source_shell_object(ammo);
+        shell.x=p.x+shell_jx;
+        shell.y=p.y+shell_jy;
+        shell.age=0.0f;
+        shell.lifetime=7.0f/10.0f; // 7 Default frames at 10 fps.
+        auto& dust=source_shot_particles_[
+            source_shot_particle_cursor_%kSourceShotParticleCapacity];
+        ++source_shot_particle_cursor_;
+        dust.object=526;
+        dust.x=p.x+fx*8.0f+dust_jx;
+        dust.y=p.y+fy*8.0f-2.0f+dust_jy;
+        dust.age=0.0f;
+        // Parsed data names the Fade behavior but not its duration.
+        dust.lifetime=0.12f;
+    }
     bool source_try_firearm(bool burst_shot=false) noexcept {
         if(source_combat_firearm_busy() ||
            (!burst_shot && source_combat_cooldown_ms_>0.0f))
@@ -785,11 +836,15 @@ public:
                                 can_headshot);
         }
         (void)equipment_.consume_loaded_ammo(quick);
-        const std::uint8_t wear=stats?stats->wear_hundredths:
-            static_cast<std::uint8_t>(25);
-        if(quick) (void)equipment_.damage_quick_pistol_hundredths(wear);
-        else (void)equipment_.damage_condition_hundredths(
-            EquipmentSlot::weapon,wear);
+        source_spawn_shot_particles(loaded.ammo,fx,fy);
+        // Root firing events cancel Wear per shot when perk_wxnj==1.
+        if(!source_world_rule_wxnj_){
+            const std::uint8_t wear=stats?stats->wear_hundredths:
+                static_cast<std::uint8_t>(25);
+            if(quick) (void)equipment_.damage_quick_pistol_hundredths(wear);
+            else (void)equipment_.damage_condition_hundredths(
+                EquipmentSlot::weapon,wear);
+        }
         source_combat_cooldown_ms_=burst_shot?0.0f:
             static_cast<float>(stats?stats->shot_delay_ms:0u);
         if(const char* wav=source_firearm_sound_name(item,quick,
@@ -851,7 +906,8 @@ public:
         const auto hit=source_melee_hit_with_override(melee_item,stats,
             damage_unit,crit_unit,perks_.level(SourcePerk::meleeatk));
         npcs_.damage(static_cast<std::size_t>(best),hit.damage);
-        if(melee_item==hands && stats && stats->wear_hundredths)
+        if(!source_world_rule_wxnj_ && melee_item==hands && stats &&
+           stats->wear_hundredths)
             (void)equipment_.damage_condition_hundredths(
                 EquipmentSlot::hands,stats->wear_hundredths);
         source_combat_set_feedback(hit.critical?"CRITICAL HIT":"HIT",0.5f);
@@ -864,11 +920,21 @@ public:
             source_combat_feedback_seconds_-step);
         source_melee_swing_seconds_=std::max(0.0f,
             source_melee_swing_seconds_-step);
+        for(auto& particle:source_shot_particles_){
+            if(particle.lifetime<=0.0f)continue;
+            particle.age+=step;
+            if(particle.age>=particle.lifetime)particle.lifetime=0.0f;
+        }
         bool quick=false;
         const std::uint16_t firearm=source_active_firearm(quick);
-        const auto mods=source_aim_modifiers(firearm,quick);
         const auto intent=read_player_movement(input);
         const bool moving=std::hypot(intent.move_x,intent.move_y)>0.001f;
+        const auto* aim_binding=minidayz::items::source_combat_aim_binding(firearm);
+        const std::uint8_t aim_code=(!quick && aim_binding)?aim_binding->code:0u;
+        source_bipod_.update(step,!quick && firearm!=0,moving,false,aim_code);
+        source_fatigue_.tick(source_world_rule_xgzz_,
+            day_night_.snapshot().timer_all);
+        const auto mods=source_aim_modifiers(firearm,quick);
         (void)source_dispersion_.update(firearm,quick,step,moving,mods);
         if(player_.state().alive && !minimap_open_ &&
            !crafting_open_ && !nearby_open_ && !storage_open_ &&
@@ -3525,7 +3591,8 @@ public:
         if(!minidayz::items::apply_source_item_use_effect(id,secondary,
                scene->player_,scene->preview_rules_,scene->perks_.item_use_flags()))
             return false;
-        (void)scene->source_energy_drink_.on_successful_item_use(id,secondary,true);
+        if(scene->source_energy_drink_.on_successful_item_use(id,secondary,true))
+            scene->source_fatigue_.reset();
         scene->source_survival_.complete_item(id,secondary);
         if(id==62 && !secondary){
             scene->stage2_audio_.play_original_world_sound(minidayz::OriginalWorldSound::nuko);
@@ -3590,7 +3657,7 @@ public:
         }
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u))))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -3806,7 +3873,9 @@ public:
                 if((input.pressed & KEY_B) ||
                     (tap && minidayz::menu::kSubpageBack.contains(
                         input.touch.px,input.touch.py))){
-                    if(menu_detail_open_ &&
+                    if(menu_page_==minidayz::menu::BootPage::world_rules){
+                        menu_page_=minidayz::menu::BootPage::difficulty;
+                    }else if(menu_detail_open_ &&
                        (menu_page_==minidayz::menu::BootPage::achievements ||
                         menu_page_==minidayz::menu::BootPage::unlocks)){
                         menu_detail_open_=false;
@@ -3854,7 +3923,31 @@ public:
                         preview_rules_.min_temperature=0.0f;
                         preview_rules_.max_temperature=100.0f;
                         persist_menu_settings();
-                        start_new_game();
+                        // Legend difficulty enables Blood Bath (739990884755613);
+                        // Immortal always starts off (739990884755613 resets it).
+                        source_world_rule_wxnj_=false;
+                        source_world_rule_xgzz_=(chosen==2);
+                        world_rules_selection_=0;
+                        menu_page_=minidayz::menu::BootPage::world_rules;
+                    }
+                } else if(menu_page_==minidayz::menu::BootPage::world_rules){
+                    if(input.pressed & (KEY_DUP|KEY_DDOWN)){
+                        world_rules_selection_=(world_rules_selection_+1)%3;
+                    }
+                    if(input.pressed & KEY_A){
+                        if(world_rules_selection_==0)
+                            source_world_rule_wxnj_=!source_world_rule_wxnj_;
+                        else if(world_rules_selection_==1)
+                            source_world_rule_xgzz_=!source_world_rule_xgzz_;
+                        else start_new_game();
+                    }
+                    if(tap){
+                        const int rule=minidayz::menu::world_rule_at(
+                            input.touch.px,input.touch.py);
+                        if(rule==0)source_world_rule_wxnj_=!source_world_rule_wxnj_;
+                        else if(rule==1)source_world_rule_xgzz_=!source_world_rule_xgzz_;
+                        else if(minidayz::menu::kWorldRulesStartButton.contains(
+                            input.touch.px,input.touch.py))start_new_game();
                     }
                 } else if(menu_page_==minidayz::menu::BootPage::achievements ||
                           menu_page_==minidayz::menu::BootPage::unlocks){
@@ -4966,6 +5059,9 @@ public:
         speed_effects.adrenaline_boost=source_adrenaline_.speed_bonus();
         // Player stats event 478728625906973: perk_ssxs adds 20 to var3.
         speed_effects.stimulant_boost=source_stimulant_.speed_bonus();
+        // Player stats event 944079452724415: perk_pilao==2 subtracts 10.
+        speed_effects.fatigue_penalty=
+            minidayz::items::source_fatigue_speed_penalty(source_fatigue_.level());
         update_wire_contacts(old_x,old_y,dt);
         speed_effects.damage_slowdown=wire_slowdown_.penalty();
         speed_effects.terrain_slowdown=source_terrain_movement_penalty(old_x,old_y);
@@ -5401,8 +5497,32 @@ public:
                         i==1?125.0f:133.0f,
                         minidayz::menu::kDifficultyRows[i].y()+9.0f,0.41f);
                 }
-                renderer.draw_text("A / TOUCH : START NEW GAME",
-                    46.0f,194.0f,0.28f);
+                renderer.draw_text("A / TOUCH : NEXT (WORLD RULES)",
+                    36.0f,194.0f,0.28f);
+                back();
+                break;
+            }
+            case BootPage::world_rules:{
+                renderer.draw_text("WORLD RULES",93.0f,14.0f,0.47f);
+                const bool rule_value[2]={source_world_rule_wxnj_,
+                                           source_world_rule_xgzz_};
+                static constexpr const char* rule_name[2]={
+                    "IMMORTAL","BLOOD BATH"};
+                for(int i=0;i<2;++i){
+                    wood(minidayz::menu::kWorldRuleRows[i],
+                        world_rules_selection_==static_cast<std::size_t>(i),true);
+                    char line[40]{};
+                    std::snprintf(line,sizeof(line),"%s : %s",rule_name[i],
+                        rule_value[i]?"ON":"OFF");
+                    renderer.draw_text(line,
+                        i==0?102.0f:96.0f,
+                        minidayz::menu::kWorldRuleRows[i].y()+9.0f,0.38f);
+                }
+                wood(minidayz::menu::kWorldRulesStartButton,
+                    world_rules_selection_==2,true);
+                renderer.draw_text("START NEW GAME",104.0f,173.0f,0.38f);
+                renderer.draw_text("UP/DOWN + A : SELECT / TOGGLE",
+                    51.0f,205.0f,0.25f);
                 back();
                 break;
             }
@@ -6907,6 +7027,25 @@ public:
         draw_npcs();
         draw_world_through(31);
         if(p.alive)draw_player(false);
+        // Source shot particles on layer player_weapons: shell 523/524 and
+        // muzzle dust 526. Frames follow the source 10 fps animation speed.
+        for(const auto& particle:source_shot_particles_){
+            if(particle.lifetime<=0.0f)continue;
+            if(particle.x<camera_x-8.0f || particle.x>camera_x+view_w+8.0f ||
+               particle.y<camera_y-8.0f || particle.y>camera_y+view_h+8.0f)
+                continue;
+            const bool shell=particle.object!=526u;
+            const std::uint32_t frame=shell?
+                std::min<std::uint32_t>(6u,
+                    static_cast<std::uint32_t>(particle.age*10.0f)):0u;
+            const float opacity=std::max(0.0f,
+                1.0f-particle.age/particle.lifetime);
+            (void)renderer.draw_source_sprite(particle.object,0,frame,
+                particle.x,particle.y,1.0f,1.0f,
+                minidayz::stage1::source_player_layer_depth(
+                    minidayz::stage1::kSourcePlayerWeaponLayer)+0.002f,
+                0.0f,opacity);
+        }
         for(std::size_t vi=0;vi<source_c4_visuals_.size();++vi){
             const auto& visuals=source_c4_visuals_[vi];
             if(!visuals.active)continue;
@@ -9238,12 +9377,11 @@ private:
 
         // The native X chop replaces the original held-tool melee strike.
         // Root Melee_2_auto event 2098275646157213, action 622291358919957:
-        // subtract 0.25 condition (unless perk_wxnj == 1). That perk is
-        // not currently represented by the native perk system.
-        // Wear only once for an accepted chop, including the final hit.
+        // subtract 0.25 condition (unless perk_wxnj == 1). Wear only once for
+        // an accepted chop, including the final hit.
         (void)equipment_.apply_verified_wear_action(EquipmentSlot::hands,
             3528035038609865ULL,2098275646157213ULL,622291358919957ULL,
-            true,false);
+            true,source_world_rule_wxnj_);
 
         constexpr const char* chop_names[]{"chop","chop2","chop3","chop4"};
         constexpr OriginalWorldSound chop_cues[]{
@@ -9342,6 +9480,7 @@ private:
         }
         // Root 717349066493382: floor(sleep_seconds/1.5) time ticks.
         (void)day_night_.update(static_cast<float>(minutes)*1.5f);
+        source_fatigue_.reset(); // Source sleep event 927813765637396.
         source_temperature_initialized_=false;
         stage2_audio_.set_environment_ambience(
             !day_night_.day_mode(),world_level_==4);
@@ -10066,6 +10205,7 @@ private:
     bool menu_active_{true};
     minidayz::menu::StartInputGate boot_input_gate_{};
     minidayz::menu::BootPage menu_page_{minidayz::menu::BootPage::main};
+    std::size_t world_rules_selection_{};
     minidayz::menu::MenuEntry menu_selection_{minidayz::menu::MenuEntry::new_game};
     minidayz::SurvivalDifficulty selected_difficulty_{minidayz::SurvivalDifficulty::regular};
     std::size_t difficulty_index_{1};

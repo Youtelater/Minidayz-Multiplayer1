@@ -363,6 +363,19 @@ int main() {
     assert(resumed_energy.restore(restored.source_energy_seconds));
     assert(resumed_energy.remaining()==47.5f &&
            resumed_energy.bonus()==15.0f);
+
+    // Fuel Pack object 1390 var6 fuel and World Rule flags roundtrip through
+    // optional trailers. Absent trailers keep fuel 100 and rules 0.
+    const float saved_fuel=37.5f;
+    assert(write_saved_game_to_paths(47, player, inventory, equipment,
+        ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+        false, false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, &saved_fuel, 3));
+    assert(load_saved_game_from_path(restored, kFile));
+    assert(restored.seed==47 && restored.source_fuel_pack_fuel==37.5f &&
+           restored.source_world_rules==3);
     resumed_energy.update(47.5f);
     assert(resumed_energy.bonus()==0.0f);
 

@@ -26,7 +26,8 @@ struct TouchBounds {
 // These 320x240 hitboxes are screen adaptations, but share geometry with
 // the renderer and physical D-Pad selection.
 enum class BootPage : std::uint8_t {
-    main, character, difficulty, achievements, unlocks, options, multiplayer
+    main, character, difficulty, world_rules, achievements, unlocks, options,
+    multiplayer
 };
 enum class MenuEntry : std::uint8_t {
     continue_game, new_game, achievements, unlocks, options, none
@@ -58,6 +59,17 @@ inline constexpr const char* kDifficultyLabels[3]={
 constexpr int difficulty_at(int x,int y) noexcept {
     for(int i=0;i<3;++i)
         if(kDifficultyRows[i].contains(x,y))return i;
+    return -1;
+}
+// World rules decoded from the original menu: 1298 World Rule: Immortal
+// (perk_wxnj) and 1304 World Rule: Blood Bath (perk_xgzz).
+inline constexpr TouchBounds kWorldRuleRows[2]={
+    {38,65,282,98}, {38,105,282,138}
+};
+inline constexpr TouchBounds kWorldRulesStartButton{38,161,282,194};
+constexpr int world_rule_at(int x,int y) noexcept {
+    for(int i=0;i<2;++i)
+        if(kWorldRuleRows[i].contains(x,y))return i;
     return -1;
 }
 

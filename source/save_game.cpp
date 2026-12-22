@@ -1,4 +1,5 @@
 #include "minidayz/save_game.hpp"
+#include "minidayz/source_combat_extra.hpp"
 #include "minidayz/world.hpp"
 #include "minidayz/crafting.hpp"
 #include <array>
@@ -398,6 +399,10 @@ constexpr int kStep4bPrefix=0x34;
 constexpr int kCampfirePrefix=0x35;
 // Step 4B karma, Q_status and vehicle repair state. Optional trailer.
 constexpr int kProgressPrefix=0x36;
+// Original Fuel Pack object 1390 var6 fuel. Optional trailer.
+constexpr int kFuelPackPrefix=0x37;
+// Source World Rule flags: Immortal (perk_wxnj) and Blood Bath (perk_xgzz).
+constexpr int kWorldRulesPrefix=0x38;
 bool read_terminal_state(std::FILE* f,items::SourceRadiationTerminal::Snapshot& s) noexcept {
     int fuel=0,active=0,map_fs=0,phase=0;
     if(std::fread(&fuel,sizeof(int),1,f)!=1 ||
@@ -929,6 +934,20 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             items::valid_step4b_progress(candidate.progress);
         if(body_ok)next=std::fgetc(file);
     }
+    candidate.source_fuel_pack_fuel=items::SourceFlamethrower::kStartFuel;
+    if(body_ok && next==kFuelPackPrefix){
+        body_ok=std::fread(&candidate.source_fuel_pack_fuel,sizeof(float),1,file)==1 &&
+            std::isfinite(candidate.source_fuel_pack_fuel) &&
+            candidate.source_fuel_pack_fuel>=0.0f &&
+            candidate.source_fuel_pack_fuel<=items::SourceFlamethrower::kMaxFuel;
+        if(body_ok)next=std::fgetc(file);
+    }
+    candidate.source_world_rules=0;
+    if(body_ok && next==kWorldRulesPrefix){
+        body_ok=std::fread(&candidate.source_world_rules,sizeof(candidate.source_world_rules),1,file)==1 &&
+            (candidate.source_world_rules&~3u)==0;
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1065,7 +1084,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       const stage1::SourceStimulant* source_stimulant,
                       const items::Step4bRuntimeSnapshot* step4b,
                       const items::CampfireSystem::Snapshot* campfires,
-                      const items::Step4bProgressSnapshot* progress) noexcept {
+                      const items::Step4bProgressSnapshot* progress,
+                      const float* fuel_pack_fuel,
+                      std::uint8_t world_rules) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -1084,6 +1105,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     else if(!items::reset_step4b_runtime(save.step4b))return false;
     save.campfires=campfires?*campfires:items::CampfireSystem::Snapshot{};
     save.progress=progress?*progress:items::Step4bProgressSnapshot{};
+    save.source_fuel_pack_fuel=fuel_pack_fuel?*fuel_pack_fuel:
+        items::SourceFlamethrower::kStartFuel;
+    save.source_world_rules=world_rules;
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
@@ -1120,6 +1144,10 @@ bool write_saved_game_to_paths(std::uint32_t seed,
         !items::valid_step4b_snapshot(save.step4b) ||
         !items::CampfireSystem::valid_snapshot(save.campfires) ||
         !items::valid_step4b_progress(save.progress) ||
+        !std::isfinite(save.source_fuel_pack_fuel) ||
+        save.source_fuel_pack_fuel<0.0f ||
+        save.source_fuel_pack_fuel>items::SourceFlamethrower::kMaxFuel ||
+        (save.source_world_rules&~3u)!=0u ||
         !std::isfinite(save.player.x) || !std::isfinite(save.player.y) ||
         save.player.x < 0.0f || save.player.y < 0.0f ||
         save.player.x > minidayz::WorldSystem::kSourceMapWidth ||
@@ -1224,6 +1252,12 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          (!items::progress_has_state(save.progress) ||
                             (std::fputc(kProgressPrefix,file)!=EOF &&
                              std::fwrite(&save.progress,sizeof(save.progress),1,file)==1)) &&
+                         (save.source_fuel_pack_fuel==items::SourceFlamethrower::kStartFuel ||
+                            (std::fputc(kFuelPackPrefix,file)!=EOF &&
+                             std::fwrite(&save.source_fuel_pack_fuel,sizeof(float),1,file)==1)) &&
+                         (save.source_world_rules==0u ||
+                            (std::fputc(kWorldRulesPrefix,file)!=EOF &&
+                             std::fwrite(&save.source_world_rules,sizeof(std::uint8_t),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1277,13 +1311,15 @@ bool write_saved_game(std::uint32_t seed,
                       const stage1::SourceStimulant* source_stimulant,
                       const items::Step4bRuntimeSnapshot* step4b,
                       const items::CampfireSystem::Snapshot* campfires,
-                      const items::Step4bProgressSnapshot* progress) noexcept {
+                      const items::Step4bProgressSnapshot* progress,
+                      const float* fuel_pack_fuel,
+                      std::uint8_t world_rules) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules);
 }
 
 } // namespace minidayz::persistence

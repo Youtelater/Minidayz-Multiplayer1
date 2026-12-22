@@ -1,5 +1,6 @@
 #include "minidayz/source_combat.hpp"
 #include "minidayz/source_combat_extra.hpp"
+#include "minidayz/source_player_altmove.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -348,5 +349,64 @@ int main() {
     assert(source_player_hit_lands(0, 0.1f));
     assert(!source_player_hit_lands(30, 29.9f));
     assert(source_player_hit_lands(30, 30.1f));
+
+    // perk_gunjiaojia bipod: stand four 1 s ticks on supported aim codes.
+    SourceBipodState bipod;
+    assert(source_bipod_aim_code(22) && source_bipod_aim_code(53));
+    assert(!source_bipod_aim_code(2) && !source_bipod_aim_code(0));
+    bipod.update(1.0f, true, false, false, 22);
+    assert(bipod.timer() == 1 && !bipod.active());
+    bipod.update(3.0f, true, false, false, 22);
+    assert(bipod.active() && bipod.timer() == 0);
+    bipod.update(0.05f, true, true, false, 22);
+    assert(!bipod.active());
+    bipod.update(0.95f, true, false, false, 22);
+    assert(bipod.timer() == 1);
+    bipod.update(3.0f, true, false, false, 22);
+    assert(bipod.active());
+    bipod.update(0.01f, true, false, false, 2);
+    assert(!bipod.active() && bipod.timer() == 0);
+    SourceBipodState unsupported;
+    unsupported.update(4.0f, true, false, false, 2);
+    assert(!unsupported.active());
+
+    // perk_pilao fatigue from World Rule: Blood Bath and Timer_ALL.
+    SourceFatigueState fatigue;
+    fatigue.tick(true, 1139);
+    assert(fatigue.level() == 0);
+    fatigue.tick(true, 1140);
+    assert(fatigue.level() == 1 && !fatigue.fatigued());
+    fatigue.tick(true, 359);
+    assert(fatigue.level() == 1);
+    fatigue.tick(true, 360);
+    assert(fatigue.level() == 2 && fatigue.fatigued());
+    assert(source_fatigue_speed_penalty(fatigue.level()) == 10.0f);
+    fatigue.reset();
+    fatigue.tick(false, 1140);
+    fatigue.tick(false, 360);
+    assert(fatigue.level() == 0);
+    minidayz::stage1::SourcePlayerAltMoveModifiers fatigue_speed{};
+    fatigue_speed.fatigue_penalty = 10.0f;
+    assert(std::fabs(minidayz::stage1::source_player_altmove_max_speed(
+        fatigue_speed) - 90.0f) < 0.001f);
+
+    // Shell 523/524 and muzzle dust 526 particle metadata.
+    assert(kSourceShotParticles[0].object == 523 &&
+           kSourceShotParticles[0].frames == 7 &&
+           kSourceShotParticles[0].frames_per_second == 10.0f);
+    assert(kSourceShotParticles[1].object == 524 &&
+           kSourceShotParticles[1].frames == 7);
+    assert(kSourceShotParticles[2].object == 526 &&
+           kSourceShotParticles[2].frames == 1);
+    assert(source_shell_object(17) == 524);
+    assert(source_shell_object(101) == 523);
+
+    // NPC_get_damage body: mutation multipliers on the four special objects.
+    assert(source_npc_damage_multiplier(206, false, 2.0f).multiplier == 1.0f);
+    assert(source_npc_damage_multiplier(1062, true, 2.0f).multiplier == 2.0f);
+    assert(source_npc_damage_multiplier(1062, false, 2.0f).multiplier == 1.0f);
+    assert(source_npc_damage_multiplier(716, true, 1.5f).multiplier == 1.5f);
+    assert(source_npc_damage_multiplier(849, false, 1.5f).multiplier == 0.75f);
+    assert(source_npc_damage_multiplier(934, true, 3.0f).multiplier == 3.0f);
     return 0;
 }
