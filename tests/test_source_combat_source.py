@@ -99,7 +99,16 @@ def main():
             "kSourceShotParticles", "{523,7,10.0f,true}",
             "{524,7,10.0f,true}", "{526,1,0.0f,false}",
             "source_shell_object", "source_npc_damage_multiplier",
-            "865556630856137"):
+            "865556630856137",
+            "kSourceFatigueGrayscale = 20.0f", "source_fatigue_grayscale",
+            "source_grayscale_opacity",
+            "SourceBloodBathEvent", "744639604461086", "485413767876191",
+            "422434553865245", "2114731591979627", "436554923290527",
+            "source_byt_hp_for_level", "524026527516036", "666354997251866",
+            "source_npc_radiation_buff", "368947078411327",
+            "source_vehicle_engine_prefix", "174413933392514",
+            "115496673766182", "228888708525498", "374779095558327",
+            "source_perk_cn", "3763965325798157"):
         if needle not in extra:
             raise SystemExit(f"Missing decoded extra combat rule: {needle}")
     runtime = (ROOT / "source/main.cpp").read_text()
@@ -149,8 +158,16 @@ def main():
             "damage_quick_pistol_hundredths",
             "source_combat_reset();",
             "mods.perk_gunjiaojia=source_bipod_.active();",
-            "source_bipod_.update(step,!quick && firearm!=0,moving,false,aim_code);",
+            "source_bipod_.update(step,!quick && firearm!=0,moving,source_perk_cn_,aim_code);",
             "source_fatigue_.tick(source_world_rule_xgzz_,",
+            "source_blood_bath_.tick(source_world_rule_xgzz_,",
+            "if(!source_blood_bath_.active())",
+            "if(++timer>1440u){timer=0; ++source_day_survived_;}",
+            "render_source_grayscale(renderer,400.0f,240.0f);",
+            "render_source_grayscale(renderer,320.0f,240.0f);",
+            "npcs_.set_all_fs_buff(source_terminal_map_fs_);",
+            "source_byt_hp_",
+            "source_day_survived_",
             "in.perk_pilao_2=source_fatigue_.fatigued();",
             "speed_effects.fatigue_penalty=",
             "source_spawn_shot_particles(loaded.ammo,fx,fy);",

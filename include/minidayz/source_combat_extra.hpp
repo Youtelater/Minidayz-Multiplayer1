@@ -431,8 +431,11 @@ private:
 // perk_xgzz (World Rule: Blood Bath) is active and Timer_ALL>=1140 (19:00);
 // 938478289326891 sets perk_pilao=2 during 360<=Timer_ALL<420 (06:00-06:59).
 // 944079452724415 subtracts 10 from PlayerBase var3 (speed) and sets the
-// Grayscale effect to 20. Sleep 927813765637396, energy drink 435941792839578
-// and Resolve 3763965325798157 reset it.
+// Grayscale effect to 20 (source_fatigue_grayscale). Resets: bed button
+// 422434553865245 at sleep start (only while perk_xieyue==0), GotoSleep
+// 927813765637396, energy drink 435941792839578 and Restart_game
+// 3763965325798157. There is no Resolve item in l_eng_items; the earlier
+// tracker label for 3763965325798157 was wrong.
 class SourceFatigueState {
 public:
     static constexpr std::uint16_t kEveningStart = 1140;
@@ -488,6 +491,104 @@ constexpr SourceNpcDamageMul source_npc_damage_multiplier(
     default:
         return {npc_object, 1.0f};
     }
+}
+
+// ------------------------------------------------- fatigue visuals and events
+// Player stats event 944079452724415 writes 20 to the layout effect
+// ["grayscale","Grayscale",[0]] while perk_pilao==2. Death screens
+// 892927892695847/614361148276564/985744813862478 write 0; Update_Stats
+// 6090484104052963 writes 50 at low health and 0 otherwise (not wired).
+inline constexpr float kSourceFatigueGrayscale = 20.0f;
+constexpr float source_fatigue_grayscale(std::uint8_t level) noexcept {
+    return level==2 ? kSourceFatigueGrayscale : 0.0f;
+}
+// Construct Grayscale mixes the layer toward gray at intensity/100. The
+// native renderer draws a fixed 50% grey rectangle at that alpha instead.
+inline float source_grayscale_opacity(float value) noexcept {
+    return std::max(0.0f,std::min(1.0f,value/100.0f));
+}
+
+// Weekly Blood Bath night event perk_xieyue. Player stats timer ticker
+// 744639604461086 sets perk_xieyue=1 when perk_xgzz==1, Timer_ALL>=1140
+// and Day_survived==perk_xieyuejs. 485413767876191 clears perk_xieyue and
+// sets perk_xieyuejs=Day_survived+7 while 360<=Timer_ALL<1080.
+// Restart_game 3763965325798157 resets both. Timer_ALL rolls 1440->0 and
+// increments Day_survived in 2114731591979627/436554923290527.
+class SourceBloodBathEvent {
+public:
+    static constexpr unsigned kEveningStart=1140;
+    static constexpr unsigned kMorningStart=360;
+    static constexpr unsigned kMorningEnd=1080;
+    static constexpr unsigned kPeriodDays=7;
+    void reset() noexcept { active_=false; vow_day_=0; }
+    bool active() const noexcept { return active_; }
+    unsigned vow_day() const noexcept { return vow_day_; }
+    void tick(bool blood_bath_rule,unsigned timer_all,
+              unsigned day_survived) noexcept {
+        if(blood_bath_rule && timer_all>=kEveningStart &&
+           day_survived==vow_day_)
+            active_=true;
+        if(active_ && timer_all>=kMorningStart && timer_all<kMorningEnd){
+            active_=false;
+            vow_day_=day_survived+kPeriodDays;
+        }
+    }
+private:
+    bool active_{};
+    unsigned vow_day_{};
+};
+
+// --------------------------------------------------- NPC mutation state
+// perk_byt (shop perk) writes byt_hp in events 524026527516036 (CurrentLevel
+// 2 -> 0.666) and 666354997251866 (CurrentLevel 4 -> 0.5); Restart_game
+// 3763965325798157 resets byt_hp=1.
+constexpr float source_byt_hp_for_level(bool perk_byt,int current_level) noexcept {
+    if(!perk_byt) return 1.0f;
+    if(current_level==2) return 0.666f;
+    if(current_level==4) return 0.5f;
+    return 1.0f;
+}
+// Player stats every-0.5s group 481937425817726 (map_fs==1) -> second record
+// of 710373637744358 sets the NPC hp bar animation fs_buff and spawns 1341
+// pinned to objects 1062 (var3==22), 716, 934, 849, 476, 616, 479 and 1222.
+// Leave transition 368947078411327 restores "Default", so fs_buff is true
+// only while map_fs is active.
+constexpr bool source_npc_radiation_buff(std::uint16_t npc_object) noexcept {
+    switch(npc_object){
+    case 1062: case 716: case 934: case 849:
+    case 476: case 616: case 479: case 1222: return true;
+    default: return false;
+    }
+}
+
+// ------------------------------------------------- portable vehicle perk_cn
+// Event 174413933392514 (button 736, frame 6): when vehicle 1067 overlaps
+// the player and the distance is below 30 px, sets Player var45=1,
+// var46=1067.var151 and perk_cn=1. Exit events 115496673766182 (var0==4),
+// 228888708525498 (var0==2) and 374779095558327 (var0==5) play the vehicle
+// engine sound and clear perk_cn. Engine sound prefixes decoded from events
+// 896781049771290/798942095431828: 1/4 uaz, 2 volga, 3/5 hammer.
+inline constexpr std::uint16_t kSourceVehicleObject = 1067;
+inline constexpr float kSourceVehicleEnterDistance = 30.0f;
+constexpr const char* source_vehicle_engine_prefix(std::uint16_t vehicle_type) noexcept {
+    switch(vehicle_type){
+    case 1: case 4: return "uaz_engine_";
+    case 2: return "volga_engine_";
+    case 3: case 5: return "hammer_engine_";
+    default: return nullptr;
+    }
+}
+constexpr bool source_drivable_vehicle(std::uint16_t vehicle_type) noexcept {
+    return source_vehicle_engine_prefix(vehicle_type)!=nullptr;
+}
+constexpr bool source_vehicle_enter_distance(float distance) noexcept {
+    return distance<kSourceVehicleEnterDistance;
+}
+// perk_cn is the in-vehicle flag read by bipod events 821158120822186,
+// 489033732785477 and the wall-trigger-346 sleep shelter check. Driving is
+// not ported yet, so the native flag stays false.
+constexpr bool source_perk_cn(bool in_drivable_vehicle) noexcept {
+    return in_drivable_vehicle;
 }
 
 } // namespace minidayz::items

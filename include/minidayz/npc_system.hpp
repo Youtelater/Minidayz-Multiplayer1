@@ -22,6 +22,9 @@ struct NpcActor {
     std::uint32_t random_state{};
     std::uint8_t animation_index{};
     bool alive{true};
+    // Source 608/609 hp bar animation "fs_buff" while map_fs is active
+    // (radiation visuals 481937425817726 -> 710373637744358).
+    bool fs_buff{};
 };
 
 using NpcCollisionQuery = bool (*)(void*, float, float) noexcept;
@@ -40,10 +43,16 @@ public:
                 void* collision_context = nullptr) noexcept;
     std::size_t count() const noexcept { return actors_.size(); }
     const NpcActor* actor(std::size_t index) const noexcept;
-    void damage(std::size_t index, float amount) noexcept;
+    // NPC_get_damage 865556630856137: mutants 1062/716/849/934 scale by
+    // byt_hp (times 0.5 without fs_buff); other objects take plain damage.
+    void damage(std::size_t index, float amount, float byt_hp = 1.0f) noexcept;
+    void set_fs_buff(std::size_t index, bool buff) noexcept;
+    void set_all_fs_buff(bool buff) noexcept;
+    bool fs_buff_applied() const noexcept { return fs_buff_applied_; }
 
 private:
     std::vector<NpcActor> actors_{};
+    bool fs_buff_applied_{};
 };
 
 } // namespace minidayz

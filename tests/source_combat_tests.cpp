@@ -408,5 +408,59 @@ int main() {
     assert(source_npc_damage_multiplier(716, true, 1.5f).multiplier == 1.5f);
     assert(source_npc_damage_multiplier(849, false, 1.5f).multiplier == 0.75f);
     assert(source_npc_damage_multiplier(934, true, 3.0f).multiplier == 3.0f);
+
+    // Grayscale 20 while fatigued (944079452724415).
+    assert(source_fatigue_grayscale(0) == 0.0f);
+    assert(source_fatigue_grayscale(1) == 0.0f);
+    assert(source_fatigue_grayscale(2) == 20.0f);
+    assert(std::fabs(source_grayscale_opacity(20.0f) - 0.2f) < 0.0001f);
+    assert(source_grayscale_opacity(0.0f) == 0.0f);
+    assert(source_grayscale_opacity(150.0f) == 1.0f);
+
+    // Weekly Blood Bath event perk_xieyue (744639604461086/485413767876191).
+    SourceBloodBathEvent blood_bath;
+    blood_bath.tick(true, 1139, 0);
+    assert(!blood_bath.active());
+    blood_bath.tick(true, 1140, 0);
+    assert(blood_bath.active() && blood_bath.vow_day() == 0);
+    blood_bath.tick(true, 1080, 0);
+    assert(blood_bath.active());
+    blood_bath.tick(true, 359, 1);
+    assert(blood_bath.active());
+    // 485413767876191 clears inside 360..1079 without checking perk_xgzz.
+    blood_bath.tick(false, 360, 1);
+    assert(!blood_bath.active() && blood_bath.vow_day() == 8);
+    blood_bath.tick(true, 1140, 7);
+    assert(!blood_bath.active());
+    blood_bath.tick(true, 1140, 8);
+    assert(blood_bath.active());
+    blood_bath.tick(true, 360, 9);
+    assert(!blood_bath.active() && blood_bath.vow_day() == 16);
+    blood_bath.tick(false, 1140, 16);
+    assert(!blood_bath.active());
+    blood_bath.reset();
+    assert(!blood_bath.active() && blood_bath.vow_day() == 0);
+
+    // perk_byt byt_hp and map_fs radiation buff objects.
+    assert(source_byt_hp_for_level(false, 2) == 1.0f);
+    assert(source_byt_hp_for_level(true, 1) == 1.0f);
+    assert(std::fabs(source_byt_hp_for_level(true, 2) - 0.666f) < 0.0001f);
+    assert(source_byt_hp_for_level(true, 4) == 0.5f);
+    assert(source_npc_radiation_buff(716));
+    assert(source_npc_radiation_buff(1222));
+    assert(!source_npc_radiation_buff(206));
+
+    // Vehicle 1067 occupancy and perk_cn decode.
+    assert(kSourceVehicleObject == 1067);
+    assert(source_perk_cn(true) && !source_perk_cn(false));
+    assert(source_vehicle_enter_distance(29.9f));
+    assert(!source_vehicle_enter_distance(30.0f));
+    assert(std::strcmp(source_vehicle_engine_prefix(1), "uaz_engine_") == 0);
+    assert(std::strcmp(source_vehicle_engine_prefix(2), "volga_engine_") == 0);
+    assert(std::strcmp(source_vehicle_engine_prefix(3), "hammer_engine_") == 0);
+    assert(std::strcmp(source_vehicle_engine_prefix(4), "uaz_engine_") == 0);
+    assert(std::strcmp(source_vehicle_engine_prefix(5), "hammer_engine_") == 0);
+    assert(source_vehicle_engine_prefix(0) == nullptr);
+    assert(source_drivable_vehicle(4) && !source_drivable_vehicle(0));
     return 0;
 }

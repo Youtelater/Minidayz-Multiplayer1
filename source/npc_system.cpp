@@ -1,4 +1,5 @@
 #include "minidayz/npc_system.hpp"
+#include "minidayz/source_combat_extra.hpp"
 #include "minidayz/source_equipment_animation.hpp"
 
 #include <algorithm>
@@ -195,10 +196,22 @@ void NpcSystem::update(float delta_seconds, float player_x, float player_y,
 const NpcActor* NpcSystem::actor(std::size_t index) const noexcept {
     return index < actors_.size() ? &actors_[index] : nullptr;
 }
-void NpcSystem::damage(std::size_t index, float amount) noexcept {
+void NpcSystem::damage(std::size_t index, float amount, float byt_hp) noexcept {
     if (index >= actors_.size() || !std::isfinite(amount) || amount <= 0.0f) return;
     auto& actor = actors_[index];
-    actor.health = std::max(0.0f, actor.health - amount);
+    const float scaled = amount * minidayz::items::source_npc_damage_multiplier(
+        actor.source_object, actor.fs_buff, byt_hp).multiplier;
+    actor.health = std::max(0.0f, actor.health - scaled);
     if (actor.health <= 0.0f) actor.alive = false;
+}
+
+void NpcSystem::set_fs_buff(std::size_t index, bool buff) noexcept {
+    if (index >= actors_.size()) return;
+    actors_[index].fs_buff = buff;
+}
+
+void NpcSystem::set_all_fs_buff(bool buff) noexcept {
+    fs_buff_applied_ = buff;
+    for (auto& actor : actors_) actor.fs_buff = buff;
 }
 } // namespace minidayz

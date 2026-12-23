@@ -401,6 +401,10 @@ public:
     minidayz::items::SourceFireModeState source_fire_modes_{};
     minidayz::items::SourceBipodState source_bipod_{};
     minidayz::items::SourceFatigueState source_fatigue_{};
+    minidayz::items::SourceBloodBathEvent source_blood_bath_{};
+    unsigned source_day_survived_{};
+    float source_byt_hp_{1.0f};
+    bool source_perk_cn_{}; // vehicle 1067 driving is not ported yet
     struct SourceShotParticle {
         std::uint16_t object{};
         float x{},y{},age{},lifetime{};
@@ -434,6 +438,10 @@ public:
         source_fire_modes_.clear();
         source_bipod_.reset();
         source_fatigue_.reset();
+        source_blood_bath_.reset();
+        source_day_survived_=0;
+        source_byt_hp_=1.0f;
+        source_perk_cn_=false;
         source_shot_particles_.fill(SourceShotParticle{});
         source_shot_particle_cursor_=0;
         source_fuel_pack_fuel_=minidayz::items::SourceFlamethrower::kStartFuel;
@@ -452,6 +460,19 @@ public:
     void source_combat_set_feedback(const char* text, float seconds) noexcept {
         std::snprintf(source_combat_feedback_,sizeof(source_combat_feedback_),"%s",text);
         source_combat_feedback_seconds_=seconds;
+    }
+    void render_source_grayscale(minidayz::Renderer& renderer,float width,
+                                 float height) const noexcept {
+        // Player stats 944079452724415 sets the Grayscale layer effect to
+        // 20 while perk_pilao==2. Construct mixes toward gray at intensity/
+        // 100; the fixed-function renderer draws a grey rectangle at that alpha.
+        const float value=minidayz::items::source_fatigue_grayscale(
+            source_fatigue_.level());
+        const float opacity=minidayz::items::source_grayscale_opacity(value);
+        if(!(opacity>0.0f)) return;
+        const auto alpha=static_cast<std::uint8_t>(std::lround(opacity*255.0f));
+        renderer.draw_solid_rect(0.0f,0.0f,width,height,
+            C2D_Color32(128,128,128,alpha),0.98f);
     }
     bool source_consume_inventory_item(std::uint16_t item,std::uint8_t amount) noexcept {
         for(std::size_t slot=0;slot<inventory_.capacity();++slot){
@@ -905,7 +926,7 @@ public:
         const float crit_unit=source_shot_unit(random());
         const auto hit=source_melee_hit_with_override(melee_item,stats,
             damage_unit,crit_unit,perks_.level(SourcePerk::meleeatk));
-        npcs_.damage(static_cast<std::size_t>(best),hit.damage);
+        npcs_.damage(static_cast<std::size_t>(best),hit.damage,source_byt_hp_);
         if(!source_world_rule_wxnj_ && melee_item==hands && stats &&
            stats->wear_hundredths)
             (void)equipment_.damage_condition_hundredths(
@@ -931,9 +952,15 @@ public:
         const bool moving=std::hypot(intent.move_x,intent.move_y)>0.001f;
         const auto* aim_binding=minidayz::items::source_combat_aim_binding(firearm);
         const std::uint8_t aim_code=(!quick && aim_binding)?aim_binding->code:0u;
-        source_bipod_.update(step,!quick && firearm!=0,moving,false,aim_code);
+        source_bipod_.update(step,!quick && firearm!=0,moving,source_perk_cn_,aim_code);
         source_fatigue_.tick(source_world_rule_xgzz_,
             day_night_.snapshot().timer_all);
+        // map_fs radiation visuals 481937425817726 -> 710373637744358 set
+        // fs_buff on objects 1062/716/849/934 while the player is inside the
+        // radiation passage; leave 368947078411327 restores "Default".
+        if(npcs_.fs_buff_applied()!=source_terminal_map_fs_ ||
+           source_terminal_map_fs_)
+            npcs_.set_all_fs_buff(source_terminal_map_fs_);
         const auto mods=source_aim_modifiers(firearm,quick);
         (void)source_dispersion_.update(firearm,quick,step,moving,mods);
         if(player_.state().alive && !minimap_open_ &&
@@ -1077,7 +1104,7 @@ public:
                 const float damage=minidayz::items::source_bullet_hit_damage(
                     bullet.base_damage,damage_unit,headshot,
                     perks_.level(minidayz::items::SourcePerk::header));
-                npcs_.damage(static_cast<std::size_t>(hit_index),damage);
+                npcs_.damage(static_cast<std::size_t>(hit_index),damage,source_byt_hp_);
                 bullet.active=false;
                 continue;
             }
@@ -1126,7 +1153,8 @@ public:
                     }
                 }
                 if(burning) npcs_.damage(i,
-                    minidayz::items::SourceFlamethrower::kFireDamage);
+                    minidayz::items::SourceFlamethrower::kFireDamage,
+                    source_byt_hp_);
             }
         }
         // Grenade launcher 947 travel and explosion event 374139560228209.
@@ -3360,7 +3388,7 @@ public:
                    std::hypot(npc->x-source_fire_.x(),npc->y-source_fire_.y())<=
                        source_fire_.radius())
                     npcs_.damage(i,minidayz::stage1::SourceThrowable::
-                        kSourceFireDamage);
+                        kSourceFireDamage,source_byt_hp_);
             }
         }
         for(auto& pellet:source_shrapnel_){
@@ -3377,7 +3405,8 @@ public:
                         world_.source_random()() %
                         (kSourceShrapnelDamageSpread+1));
                     npcs_.damage(i,std::max(0.0f,
-                        kSourceShrapnelDamage-static_cast<float>(roll)));
+                        kSourceShrapnelDamage-static_cast<float>(roll)),
+                        source_byt_hp_);
                     pellet.active=false;
                     break;
                 }
@@ -4836,7 +4865,15 @@ public:
         // toggling the day/night source cold branch at its real boundary.
         const auto before_twilight=day_night_.snapshot();
         (void)day_night_.update(std::max(0.0f, dt));
-        twilight_fade_.advance(before_twilight,day_night_.snapshot(),std::max(0.0f,dt));
+        const auto after_twilight=day_night_.snapshot();
+        // Timer ticker 2114731591979627/436554923290527 increments
+        // Day_survived when Timer_ALL passes 1440 and resets it to 0.
+        if(after_twilight.timer_all<before_twilight.timer_all)
+            ++source_day_survived_;
+        // Weekly Blood Bath event perk_xieyue: 744639604461086/485413767876191.
+        source_blood_bath_.tick(source_world_rule_xgzz_,
+            after_twilight.timer_all,source_day_survived_);
+        twilight_fade_.advance(before_twilight,after_twilight,std::max(0.0f,dt));
         stage2_audio_.set_environment_ambience(
                     !day_night_.day_mode(),world_level_==4);
         // Original Rain_speed=360s is armed in Start events 8520771380755414.
@@ -6161,6 +6198,7 @@ public:
             }else if(combine_popup_.count)render_craft_combine_popup(renderer);
             else render_selected_item_popup(renderer);
         }
+        render_source_grayscale(renderer,320.0f,240.0f);
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -7217,6 +7255,7 @@ public:
         }
         render_original_survival_hud(renderer);
         render_nearby_item_label(renderer,camera_x,camera_y);
+        render_source_grayscale(renderer,400.0f,240.0f);
     }
 
 private:
@@ -8223,7 +8262,7 @@ private:
         if (nearest==passage_npcs_.count()) return;
         if (strike && passage_strike_cooldown_==0) {
             const auto tool=equipment_.equipped(minidayz::items::EquipmentSlot::hands);
-            passage_npcs_.damage(nearest,tool ? 40.0f : 20.0f);
+            passage_npcs_.damage(nearest,tool ? 40.0f : 20.0f,source_byt_hp_);
             passage_strike_cooldown_=0.4f;
         }
         if (range<18 && passage_hit_cooldown_==0 && passage_npcs_.actor(nearest)->alive) {
@@ -9069,6 +9108,11 @@ private:
                             perks_.level(minidayz::items::SourcePerk::camel));
                         if(time>=1.5f && std::isfinite(time)) {
                             source_sleep_={p->runtime_uid,1.0f,time};
+                            // Bed button 422434553865245 resets perk_pilao at
+                            // sleep start unless the Blood Bath night event
+                            // perk_xieyue is active.
+                            if(!source_blood_bath_.active())
+                                source_fatigue_.reset();
                             source_furniture_feedback_="SLEEP APPROVED - FADING";
                         }else{
                             source_furniture_feedback_="SLEEP RESTRICTED: NO TIME";
@@ -9479,7 +9523,18 @@ private:
                 selected_difficulty_,perks_,world_.source_random(),true);
         }
         // Root 717349066493382: floor(sleep_seconds/1.5) time ticks.
+        const auto sleep_before=day_night_.snapshot();
         (void)day_night_.update(static_cast<float>(minutes)*1.5f);
+        // Day_survived and perk_xieyue advance once per Timer_ALL minute
+        // during sleep (2114731591979627/436554923290527).
+        if(minutes>0){
+            unsigned timer=sleep_before.timer_all;
+            for(unsigned i=0;i<minutes;++i){
+                if(++timer>1440u){timer=0; ++source_day_survived_;}
+                source_blood_bath_.tick(source_world_rule_xgzz_,timer,
+                    source_day_survived_);
+            }
+        }
         source_fatigue_.reset(); // Source sleep event 927813765637396.
         source_temperature_initialized_=false;
         stage2_audio_.set_environment_ambience(
