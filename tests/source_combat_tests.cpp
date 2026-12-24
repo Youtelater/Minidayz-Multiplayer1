@@ -417,6 +417,64 @@ int main() {
     assert(source_grayscale_opacity(0.0f) == 0.0f);
     assert(source_grayscale_opacity(150.0f) == 1.0f);
 
+    // Low-health Grayscale = 50 - health (Update_Stats 7751202014703412,
+    // Else 1040284189867764); hit Grayscale 50 and Hit_effect 100 for 0.2 s
+    // (3858777444767401); hit flash ends at the next Update_Stats (5 s).
+    assert(source_low_health_grayscale(0.0f) == 0.0f);
+    assert(source_low_health_grayscale(1.0f) == 49.0f);
+    assert(source_low_health_grayscale(25.0f) == 25.0f);
+    assert(source_low_health_grayscale(49.5f) == 0.5f);
+    assert(source_low_health_grayscale(50.0f) == 0.0f);
+    assert(source_low_health_grayscale(80.0f) == 0.0f);
+    assert(std::fabs(source_screen_grayscale_opacity(50.0f, 100.0f) -
+                     1.0f) < 0.0001f);
+    assert(std::fabs(source_screen_grayscale_opacity(50.0f, 0.0f) -
+                     0.5f) < 0.0001f);
+    assert(source_screen_grayscale_opacity(0.0f, 0.0f) == 0.0f);
+    SourceScreenEffectState screen;
+    screen.reset();
+    assert(screen.grayscale_value(true, 100.0f, 2) == 20.0f);
+    assert(screen.grayscale_value(true, 25.0f, 0) == 25.0f);
+    assert(screen.grayscale_value(true, 25.0f, 2) == 25.0f);
+    assert(screen.grayscale_value(false, 25.0f, 2) == 0.0f);
+    assert(screen.hit_effect_value() == 0.0f);
+    screen.on_player_hit();
+    assert(screen.grayscale_value(true, 100.0f, 0) == 50.0f);
+    assert(screen.hit_effect_value() == 100.0f);
+    screen.tick(0.1f);
+    assert(screen.hit_effect_value() == 100.0f);
+    screen.tick(0.11f);
+    assert(screen.hit_effect_value() == 0.0f);
+    assert(screen.grayscale_value(true, 100.0f, 0) == 50.0f);
+    screen.update_stats();
+    assert(screen.grayscale_value(true, 100.0f, 0) == 0.0f);
+    screen.on_player_hit();
+    screen.on_player_dead();
+    assert(screen.grayscale_value(false, 100.0f, 0) == 0.0f);
+    screen.reset();
+    screen.on_player_hit();
+    screen.tick(1.0f);
+    assert(screen.hit_effect_value() == 0.0f && screen.hit_grayscale());
+    screen.update_stats();
+    assert(!screen.hit_grayscale());
+
+    // Muzzle flash 527 (3 frames at 24 fps) and ground hit 591 (6 at 10 fps).
+    assert(kSourceShotParticles[3].object == 527 &&
+           kSourceShotParticles[3].frames == 3 &&
+           kSourceShotParticles[3].frames_per_second == 24.0f);
+    assert(kSourceShotParticles[4].object == 591 &&
+           kSourceShotParticles[4].frames == 6 &&
+           kSourceShotParticles[4].frames_per_second == 10.0f);
+    assert(std::fabs(source_shot_particle_lifetime(527) - 0.125f) < 0.0001f);
+    assert(std::fabs(source_shot_particle_lifetime(591) - 0.6f) < 0.0001f);
+    assert(std::fabs(source_shot_particle_lifetime(523) - 0.7f) < 0.0001f);
+    assert(source_shot_particle_frame(527, 0.0f) == 0u);
+    assert(source_shot_particle_frame(527, 0.05f) == 1u);
+    assert(source_shot_particle_frame(527, 0.09f) == 2u);
+    assert(source_shot_particle_frame(527, 5.0f) == 2u);
+    assert(source_shot_particle_frame(591, 0.25f) == 2u);
+    assert(source_shot_particle_frame(526, 0.25f) == 0u);
+
     // Weekly Blood Bath event perk_xieyue (744639604461086/485413767876191).
     SourceBloodBathEvent blood_bath;
     blood_bath.tick(true, 1139, 0);

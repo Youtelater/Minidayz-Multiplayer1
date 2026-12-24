@@ -402,6 +402,7 @@ public:
     minidayz::items::SourceBipodState source_bipod_{};
     minidayz::items::SourceFatigueState source_fatigue_{};
     minidayz::items::SourceBloodBathEvent source_blood_bath_{};
+    minidayz::items::SourceScreenEffectState source_screen_effects_{};
     unsigned source_day_survived_{};
     float source_byt_hp_{1.0f};
     bool source_perk_cn_{}; // vehicle 1067 driving is not ported yet
@@ -439,6 +440,7 @@ public:
         source_bipod_.reset();
         source_fatigue_.reset();
         source_blood_bath_.reset();
+        source_screen_effects_.reset();
         source_day_survived_=0;
         source_byt_hp_=1.0f;
         source_perk_cn_=false;
@@ -463,12 +465,18 @@ public:
     }
     void render_source_grayscale(minidayz::Renderer& renderer,float width,
                                  float height) const noexcept {
-        // Player stats 944079452724415 sets the Grayscale layer effect to
-        // 20 while perk_pilao==2. Construct mixes toward gray at intensity/
-        // 100; the fixed-function renderer draws a grey rectangle at that alpha.
-        const float value=minidayz::items::source_fatigue_grayscale(
-            source_fatigue_.level());
-        const float opacity=minidayz::items::source_grayscale_opacity(value);
+        // Player stats 944079452724415 sets Grayscale 20 while perk_pilao==2;
+        // Update_Stats 6090484104052963 writes 50-health while 0<health<50;
+        // Player_get_hit branches write 50 and flash Hit_effect 100 for 0.2 s
+        // (3858777444767401); death writes 0. Construct mixes toward gray at
+        // intensity/100; the fixed-function renderer draws a grey rectangle at
+        // the combined alpha of both layer effects.
+        const auto& state=player_.state();
+        const float grayscale=source_screen_effects_.grayscale_value(
+            state.alive,state.health,source_fatigue_.level());
+        const float hit_effect=source_screen_effects_.hit_effect_value();
+        const float opacity=minidayz::items::source_screen_grayscale_opacity(
+            grayscale,hit_effect);
         if(!(opacity>0.0f)) return;
         const auto alpha=static_cast<std::uint8_t>(std::lround(opacity*255.0f));
         renderer.draw_solid_rect(0.0f,0.0f,width,height,
@@ -699,6 +707,9 @@ public:
             }
         }
         player_.apply_damage(source_player_hit_damage(amount,armor));
+        // Hit branches 908305907388678 / 682686209618980 / 786774070765635 /
+        // 455693047057376 write Grayscale 50 and call Hit_effect.
+        source_screen_effects_.on_player_hit();
     }
     void source_facing_unit(float& dx, float& dy) const noexcept {
         using minidayz::PlayerFacing;
@@ -796,7 +807,7 @@ public:
         shell.x=p.x+shell_jx;
         shell.y=p.y+shell_jy;
         shell.age=0.0f;
-        shell.lifetime=7.0f/10.0f; // 7 Default frames at 10 fps.
+        shell.lifetime=source_shot_particle_lifetime(shell.object);
         auto& dust=source_shot_particles_[
             source_shot_particle_cursor_%kSourceShotParticleCapacity];
         ++source_shot_particle_cursor_;
@@ -804,7 +815,39 @@ public:
         dust.x=p.x+fx*8.0f+dust_jx;
         dust.y=p.y+fy*8.0f-2.0f+dust_jy;
         dust.age=0.0f;
-        // Parsed data names the Fade behavior but not its duration.
+        // Source 526 is a particle plugin object with no exported lifetime or
+        // Fade duration; keep the short native puff.
+        dust.lifetime=0.12f;
+        // Firing events 8640466895600329 / 9289823164139154 /
+        // 141155770583269 create muzzle flash 527 at the weapon muzzle.
+        auto& flash=source_shot_particles_[
+            source_shot_particle_cursor_%kSourceShotParticleCapacity];
+        ++source_shot_particle_cursor_;
+        flash.object=527;
+        flash.x=p.x+fx*8.0f;
+        flash.y=p.y+fy*8.0f-2.0f;
+        flash.age=0.0f;
+        flash.lifetime=source_shot_particle_lifetime(527);
+    }
+    void source_spawn_ground_impact(float x,float y) noexcept {
+        using namespace minidayz::items;
+        // Range_destroy children 4409896220240209 / 422269110892851 /
+        // 3748289937195899 create ground hit 591 and dust 526 at the bullet.
+        auto& impact=source_shot_particles_[
+            source_shot_particle_cursor_%kSourceShotParticleCapacity];
+        ++source_shot_particle_cursor_;
+        impact.object=591;
+        impact.x=x;
+        impact.y=y;
+        impact.age=0.0f;
+        impact.lifetime=source_shot_particle_lifetime(591);
+        auto& dust=source_shot_particles_[
+            source_shot_particle_cursor_%kSourceShotParticleCapacity];
+        ++source_shot_particle_cursor_;
+        dust.object=526;
+        dust.x=x;
+        dust.y=y;
+        dust.age=0.0f;
         dust.lifetime=0.12f;
     }
     bool source_try_firearm(bool burst_shot=false) noexcept {
@@ -955,6 +998,8 @@ public:
         source_bipod_.update(step,!quick && firearm!=0,moving,source_perk_cn_,aim_code);
         source_fatigue_.tick(source_world_rule_xgzz_,
             day_night_.snapshot().timer_all);
+        source_screen_effects_.tick(step);
+        if(!player_.state().alive) source_screen_effects_.on_player_dead();
         // map_fs radiation visuals 481937425817726 -> 710373637744358 set
         // fs_buff on objects 1062/716/849/934 while the player is inside the
         // radiation passage; leave 368947078411327 restores "Default".
@@ -1112,6 +1157,7 @@ public:
             bullet.travelled+=travel;
             if(blocked(this,nx,ny) || bullet.remaining<=0.0f ||
                step<=0.0f){
+                source_spawn_ground_impact(nx,ny);
                 bullet.active=false;
                 continue;
             }
@@ -5164,6 +5210,9 @@ public:
             if(source_adrenaline_.active())
                 player_.heal(source_adrenaline_.stats_health_bonus(),
                              preview_rules_.max_health);
+            // States 5s child 8897624313706231 calls Update_Stats, which
+            // overwrites the hit Grayscale 50 with the low-health value.
+            source_screen_effects_.update_stats();
         }
         // Original mask filter wear runs before the one-second exposure
         // event and after the five-second States event. Preserve the
@@ -7065,17 +7114,17 @@ public:
         draw_npcs();
         draw_world_through(31);
         if(p.alive)draw_player(false);
-        // Source shot particles on layer player_weapons: shell 523/524 and
-        // muzzle dust 526. Frames follow the source 10 fps animation speed.
+        // Source shot particles: shell 523/524, muzzle dust 526, muzzle flash
+        // 527 and ground hit 591. Frames follow the source animation speed
+        // (10 fps shells/ground hit, 24 fps muzzle flash).
         for(const auto& particle:source_shot_particles_){
             if(particle.lifetime<=0.0f)continue;
             if(particle.x<camera_x-8.0f || particle.x>camera_x+view_w+8.0f ||
                particle.y<camera_y-8.0f || particle.y>camera_y+view_h+8.0f)
                 continue;
-            const bool shell=particle.object!=526u;
-            const std::uint32_t frame=shell?
-                std::min<std::uint32_t>(6u,
-                    static_cast<std::uint32_t>(particle.age*10.0f)):0u;
+            const std::uint32_t frame=
+                minidayz::items::source_shot_particle_frame(
+                    particle.object,particle.age);
             const float opacity=std::max(0.0f,
                 1.0f-particle.age/particle.lifetime);
             (void)renderer.draw_source_sprite(particle.object,0,frame,

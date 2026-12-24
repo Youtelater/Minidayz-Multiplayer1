@@ -458,9 +458,14 @@ constexpr float source_fatigue_speed_penalty(std::uint8_t level) noexcept {
 }
 
 // ------------------------------------------------------- shot particles
-// Objects 523 (shell casing), 524 (12 cal shell) and 526 (muzzle dust).
-// 523/524 Default animation has 7 frames at 10 fps non-looping. 526 is one
-// frame of images/muzzle_dust.png.
+// Objects 523 (shell casing), 524 (12 cal shell), 526 (muzzle dust), 527
+// (muzzle flash) and 591 (ground hit). 523/524 Default animation has 7 frames
+// at 10 fps non-looping; 527 Default has 3 frames at 24 fps (firing events
+// 8640466895600329 / 9289823164139154 / 141155770583269, destroyed on
+// animation finished by 6160644876156223); 591 a1 has 6 frames
+// at 10 fps (Range_destroy children 4409896220240209 / 422269110892851 /
+// 3748289937195899). 526 is a particle plugin object (one frame of
+// images/muzzle_dust.png) with no exported lifetime.
 struct SourceShotParticleSpec {
     std::uint16_t object;
     std::uint8_t frames;
@@ -471,11 +476,35 @@ inline constexpr SourceShotParticleSpec kSourceShotParticles[] = {
     {523,7,10.0f,true},
     {524,7,10.0f,true},
     {526,1,0.0f,false},
+    {527,3,24.0f,false},
+    {591,6,10.0f,false},
 };
 // Shotgun firing events spawn object 524 instead of 523; item 17 is the
 // original 12 Cal Ammo used by those weapons.
 constexpr std::uint16_t source_shell_object(std::uint16_t ammo) noexcept {
     return ammo == 17u ? 524u : 523u;
+}
+inline const SourceShotParticleSpec* source_shot_particle_spec(
+        std::uint16_t object) noexcept {
+    for(const auto& spec:kSourceShotParticles)
+        if(spec.object==object)return &spec;
+    return nullptr;
+}
+// 523/524/527/591 animation length from the decoded frames and fps.
+inline float source_shot_particle_lifetime(std::uint16_t object) noexcept {
+    const auto* spec=source_shot_particle_spec(object);
+    if(!spec || !(spec->frames_per_second>0.0f))return 0.0f;
+    return static_cast<float>(spec->frames)/spec->frames_per_second;
+}
+inline std::uint32_t source_shot_particle_frame(std::uint16_t object,
+        float age) noexcept {
+    const auto* spec=source_shot_particle_spec(object);
+    if(!spec || spec->frames<=1u || !(spec->frames_per_second>0.0f))return 0u;
+    if(!(age>0.0f))return 0u;
+    const std::uint32_t frame=static_cast<std::uint32_t>(
+        age*spec->frames_per_second);
+    return frame<spec->frames?frame:
+        static_cast<std::uint32_t>(spec->frames-1u);
 }
 
 // NPC_get_damage body (event 865556630856137) dispatches param0 by the
@@ -493,20 +522,81 @@ constexpr SourceNpcDamageMul source_npc_damage_multiplier(
     }
 }
 
-// ------------------------------------------------- fatigue visuals and events
-// Player stats event 944079452724415 writes 20 to the layout effect
-// ["grayscale","Grayscale",[0]] while perk_pilao==2. Death screens
-// 892927892695847/614361148276564/985744813862478 write 0; Update_Stats
-// 6090484104052963 writes 50 at low health and 0 otherwise (not wired).
+// ------------------------------------- screen effects (Grayscale / Hit_effect)
+// Every original layer carries two grayscale effects:
+// ["grayscale","Grayscale",[0]] and ["grayscale","Hit_effect",[0]].
+// Writes decoded from the original Player stats / Player_get_hit events:
+//  - 944079452724415: Grayscale 20 while perk_pilao==2 (fatigue);
+//  - 6090484104052963 Update_Stats child 7751202014703412: while
+//    0 < Player base var15 (health) < 50, Grayscale = 50 - health
+//    ([5,[0,50],[21,181,false,null,15]]); its Else 1040284189867764 writes 0;
+//  - Player_get_hit branches 908305907388678, 682686209618980,
+//    786774070765635 and 455693047057376 call Update_Stats, write Grayscale
+//    50 and call function Hit_effect 3858777444767401 (Hit_effect = 100,
+//    Wait 0.2 s, Hit_effect = 0);
+//  - Death 892927892695847 / 614361148276564 (difficulty branches) and
+//    985744813862478 (The_End) write Grayscale 0; Start events
+//    8520771380755414 sets Hit_effect 0.
 inline constexpr float kSourceFatigueGrayscale = 20.0f;
+inline constexpr float kSourceLowHealthHealth = 50.0f;
+inline constexpr float kSourceHitGrayscale = 50.0f;
+inline constexpr float kSourceHitEffectValue = 100.0f;
+inline constexpr float kSourceHitEffectSeconds = 0.2f;
 constexpr float source_fatigue_grayscale(std::uint8_t level) noexcept {
     return level==2 ? kSourceFatigueGrayscale : 0.0f;
+}
+// Update_Stats 7751202014703412 / Else 1040284189867764.
+inline float source_low_health_grayscale(float health) noexcept {
+    if(!(health>0.0f) || !(health<kSourceLowHealthHealth))return 0.0f;
+    return kSourceLowHealthHealth-health;
 }
 // Construct Grayscale mixes the layer toward gray at intensity/100. The
 // native renderer draws a fixed 50% grey rectangle at that alpha instead.
 inline float source_grayscale_opacity(float value) noexcept {
     return std::max(0.0f,std::min(1.0f,value/100.0f));
 }
+// Both grayscale effects are applied one after another by the original
+// shader, so the fixed-function rectangle uses their combined mix opacity.
+inline float source_screen_grayscale_opacity(float grayscale,
+                                             float hit_effect) noexcept {
+    const float g=source_grayscale_opacity(grayscale);
+    const float h=source_grayscale_opacity(hit_effect);
+    return 1.0f-(1.0f-g)*(1.0f-h);
+}
+class SourceScreenEffectState {
+public:
+    void reset() noexcept { hit_grayscale_=false; hit_effect_seconds_=0.0f; }
+    // Player_get_hit hit branches set Grayscale 50 and call Hit_effect.
+    void on_player_hit() noexcept {
+        hit_grayscale_=true;
+        hit_effect_seconds_=kSourceHitEffectSeconds;
+    }
+    // Update_Stats 6090484104052963 overwrites Grayscale with the low-health
+    // value; the hit 50 survives only until the next Update_Stats call.
+    void update_stats() noexcept { hit_grayscale_=false; }
+    // Death branches 892927892695847/614361148276564/985744813862478 write 0.
+    void on_player_dead() noexcept { hit_grayscale_=false; }
+    void tick(float dt) noexcept {
+        hit_effect_seconds_=std::max(0.0f,
+            hit_effect_seconds_-std::max(0.0f,dt));
+    }
+    float grayscale_value(bool alive,float health,
+                          std::uint8_t fatigue_level) const noexcept {
+        if(!alive)return 0.0f;
+        if(hit_grayscale_)return kSourceHitGrayscale;
+        const float low=source_low_health_grayscale(health);
+        if(low>0.0f)return low;
+        return source_fatigue_grayscale(fatigue_level);
+    }
+    float hit_effect_value() const noexcept {
+        return hit_effect_seconds_>0.0f ? kSourceHitEffectValue : 0.0f;
+    }
+    bool hit_grayscale() const noexcept { return hit_grayscale_; }
+    float hit_effect_remaining() const noexcept { return hit_effect_seconds_; }
+private:
+    bool hit_grayscale_{};
+    float hit_effect_seconds_{};
+};
 
 // Weekly Blood Bath night event perk_xieyue. Player stats timer ticker
 // 744639604461086 sets perk_xieyue=1 when perk_xgzz==1, Timer_ALL>=1140

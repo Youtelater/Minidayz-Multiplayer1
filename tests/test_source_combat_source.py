@@ -8,6 +8,79 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def verify_original_screen_effects():
+    """Re-read the Construct source for grayscale, Hit_effect and 527/591."""
+    sys.path.insert(0, str(ROOT / "tools/stage1"))
+    from audit_original_world_exhaustive import decode
+    project = decode((ROOT / "data.deobfuscated.js").read_bytes())
+    events = dict(project[6])["Game_events"]
+
+    def walk(nodes):
+        for e in nodes if isinstance(nodes, list) else []:
+            if isinstance(e, list) and len(e) in (7, 8) and isinstance(e[4], int):
+                yield e
+                yield from walk(e[7] if len(e) > 7 else [])
+
+    by_uid = {}
+    for e in walk(events):
+        by_uid.setdefault(e[4], []).append(e)
+
+    def actions(uid):
+        return [a for e in by_uid[uid] for a in e[6]]
+
+    def layer_write(action):
+        return action[:2] == [-1, 133] and action[5][1:] == [
+            [0, [0, 0]], action[5][2]]
+
+    # Update_Stats child: 0 < health < 50 writes Grayscale 50 - health.
+    low = by_uid[7751202014703412][0]
+    assert [c[9] for c in low[5]] == [
+        [[10, 15], [8, 2], [7, [0, 50]]],
+        [[10, 15], [8, 4], [7, [0, 0]]]], low[5]
+    assert layer_write(low[6][0]) and low[6][0][5] == [
+        [1, [2, "Grayscale"]], [0, [0, 0]],
+        [0, [5, [0, 50], [21, 181, False, None, 15]]]], low[6]
+    assert layer_write(actions(1040284189867764)[0]) and \
+        actions(1040284189867764)[0][5][2] == [0, [0, 0]]
+    # Hit_effect function: 100, Wait 0.2 s, 0.
+    hit_fn = actions(3858777444767401)
+    assert layer_write(hit_fn[0]) and hit_fn[0][5][2] == [0, [0, 100]]
+    assert hit_fn[1][:2] == [-1, 54] and hit_fn[1][5] == [[0, [1, 0.2]]]
+    assert layer_write(hit_fn[2]) and hit_fn[2][5][2] == [0, [0, 0]]
+    # Hit branches call Hit_effect, Update_Stats and write Grayscale 50.
+    for uid in (908305907388678, 682686209618980, 786774070765635,
+                455693047057376):
+        assert any(a[:2] == [189, 69] and a[5][0] == [1, [2, "Hit_effect"]]
+                   for a in actions(uid)), uid
+        assert any(a[:2] == [189, 69] and a[5][0] == [1, [2, "Update_Stats"]]
+                   for a in actions(uid)), uid
+        assert any(a[:2] == [-1, 133] and a[5][1:] == [
+            [0, [0, 0]], [0, [0, 50]]] for a in actions(uid)), uid
+    assert any(a[:2] == [189, 69] and a[5][0] == [1, [2, "Hit_effect"]]
+               for a in actions(507277126763612))
+    # Death writes 0; Start resets Hit_effect to 0.
+    for uid in (892927892695847, 614361148276564, 985744813862478):
+        assert any(layer_write(a) and a[5][2] == [0, [0, 0]]
+                   for a in actions(uid)), uid
+    assert any(layer_write(a) and a[5][:2] == [[1, [2, "Hit_effect"]],
+                                               [0, [0, 0]]] and
+               a[5][2] == [0, [0, 0]]
+               for a in actions(8520771380755414))
+    # 527 is destroyed on animation finished; 527/591 frame data.
+    destroy = actions(6160644876156223)
+    assert len(destroy) == 1 and destroy[0][:2] == [527, 109]
+    anims = {obj: project[3][obj][7][0] for obj in (523, 524, 527, 591)}
+    assert (anims[523][0], anims[523][1], len(anims[523][7])) == (
+        "Default", 10, 7)
+    assert (anims[527][0], anims[527][1], len(anims[527][7])) == (
+        "Default", 24, 3)
+    assert (anims[591][0], anims[591][1], len(anims[591][7])) == (
+        "a1", 10, 6)
+    for uid in (4409896220240209, 422269110892851, 3748289937195899):
+        creates = [a[5][0] for a in actions(uid) if a[1] == 73]
+        assert [4, 591] in creates and [4, 526] in creates, uid
+
+
 def main():
     subprocess.run(
         [sys.executable, str(ROOT / "tools/stage2/build_source_combat_catalog.py"),
@@ -102,6 +175,18 @@ def main():
             "865556630856137",
             "kSourceFatigueGrayscale = 20.0f", "source_fatigue_grayscale",
             "source_grayscale_opacity",
+            "kSourceLowHealthHealth = 50.0f",
+            "kSourceHitGrayscale = 50.0f",
+            "kSourceHitEffectValue = 100.0f",
+            "kSourceHitEffectSeconds = 0.2f",
+            "source_low_health_grayscale",
+            "source_screen_grayscale_opacity",
+            "SourceScreenEffectState", "7751202014703412",
+            "1040284189867764", "3858777444767401",
+            "8520771380755414", "6160644876156223",
+            "{527,3,24.0f,false}", "{591,6,10.0f,false}",
+            "source_shot_particle_lifetime", "source_shot_particle_frame",
+            "4409896220240209", "422269110892851", "3748289937195899",
             "SourceBloodBathEvent", "744639604461086", "485413767876191",
             "422434553865245", "2114731591979627", "436554923290527",
             "source_byt_hp_for_level", "524026527516036", "666354997251866",
@@ -173,6 +258,13 @@ def main():
             "source_spawn_shot_particles(loaded.ammo,fx,fy);",
             "source_world_rule_wxnj_",
             "source_fatigue_.reset();",
+            "source_screen_effects_.reset();",
+            "source_screen_effects_.on_player_hit();",
+            "source_screen_effects_.tick(step);",
+            "source_screen_effects_.update_stats();",
+            "source_screen_effects_.on_player_dead();",
+            "source_spawn_ground_impact(nx,ny);",
+            "source_shot_particle_frame(",
             "BootPage::world_rules",
             "kWorldRulesStartButton"):
         if needle not in runtime:
@@ -203,6 +295,7 @@ def main():
         raise SystemExit("Step 5 combat verification missing from CI workflow")
     if "build_source_ballistics_catalog.py --check" not in workflow:
         raise SystemExit("Step 5 ballistics verification missing from CI workflow")
+    verify_original_screen_effects()
     print("Step 5 source combat contract OK")
 
 
