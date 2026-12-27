@@ -824,3 +824,15 @@ jobs:
 
       - name: Run Original NPC Spawn Source Tests
         run: ./npc_spawn_source_tests
+
+      - name: Verify original Step 6 walker AI contract
+        run: python3 tests/test_npc_ai_source.py
+
+      - name: Compile Original NPC AI Source Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -ffunction-sections -fdata-sections -Iinclude \
+            source/npc_system.cpp tests/npc_ai_source_tests.cpp \
+            -Wl,--gc-sections -o npc_ai_source_tests
+
+      - name: Run Original NPC AI Source Tests
+        run: ./npc_ai_source_tests

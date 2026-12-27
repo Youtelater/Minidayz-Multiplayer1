@@ -5266,8 +5266,34 @@ public:
         if(pending_medical==46 && !item_use_runtime_.busy() && player_.state().alive)
             source_survival_.complete_item(46,false);
         source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
-        if (npc_ready_) npcs_.update(dt, player_.state().x, player_.state().y,
-                                     &WorldPreviewScene::blocked, this);
+        if (npc_ready_) {
+            // Step 6: original Map walker intelligence (controller 256).
+            // Difficulty start events set Zed_dmg/Zed_army_dmg/Zed_fast_dmg:
+            // Novice 6/8/6, Regular 9/13/7, Veteran and Legend 10/15/8.
+            minidayz::NpcAiContext npc_ai{};
+            if(selected_difficulty_==minidayz::SurvivalDifficulty::novice){
+                npc_ai.zed_damage=6.0f;
+                npc_ai.zed_army_damage=8.0f;
+                npc_ai.zed_fast_damage=6.0f;
+            }else if(selected_difficulty_==minidayz::SurvivalDifficulty::veteran){
+                npc_ai.zed_damage=10.0f;
+                npc_ai.zed_army_damage=15.0f;
+                npc_ai.zed_fast_damage=8.0f;
+            }
+            npc_ai.map_layout=true;
+            npc_ai.day_mode=day_night_.day_mode();
+            // Target 1036 overlaps light family 1050 is not represented until
+            // the Step 7 light objects; night detection uses the 175 px rule.
+            npc_ai.player_in_light=false;
+            npc_ai.player_alive=player_.state().alive;
+            npc_ai.on_player_hit=[](void* context,float damage) noexcept {
+                static_cast<WorldPreviewScene*>(context)
+                    ->source_apply_player_hit(false,damage);
+            };
+            npc_ai.player_hit_context=this;
+            npcs_.update_original_ai(dt, player_.state().x, player_.state().y,
+                                     &WorldPreviewScene::blocked, this, npc_ai);
+        }
         source_combat_update(input,dt);
         // The old 2-second synchronous world journal + survivor write
         // blocked this input/update thread during movement. Retain a due
