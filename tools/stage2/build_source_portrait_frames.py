@@ -95,12 +95,16 @@ def item_art_names(project):
         for art_name in art.get(index, ()):
             mapping.setdefault(art_name, item_id)
     # Some portrait compares use the English item name instead of the art
-    # name ("press vest" vs Press Vest), so both keys are accepted.
+    # name ("press vest" vs Press Vest), so both keys are accepted. Only
+    # items present in MDZItemTable have a Construct object: localization
+    # rows without one (for example 351 "Shirt" next to the real item 352
+    # "Shirt", object t48) must not shadow the real wearable item.
+    table_items = {item_id for item_id, _ in load_items()}
     if ITEMS.is_file():
         for row in ET.parse(ITEMS).getroot().findall("item"):
             item_id = int(row.findtext("id"))
             display = (row.findtext("name") or "").strip()
-            if display:
+            if display and item_id in table_items:
                 mapping.setdefault(normalised(display), item_id)
     return mapping
 

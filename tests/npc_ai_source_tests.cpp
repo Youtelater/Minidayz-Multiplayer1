@@ -71,9 +71,12 @@ int main() {
     assert(runner->animation_index == 6u); // run_right
     assert(runner->x > walked_x);
 
-    // Attack trigger: ShortLook 70 / 360 degrees, Turret rotates first, the
-    // controller is moved to target 1036.x/y, body var2=1 calls the
-    // zed_normal hit (default Regular Zed_dmg = 9) on choose(1,2)==1.
+    // Attack trigger 667647323944931: body 600 must overlap target family
+    // 1036 ([1062,178,[4,1036]]) before ShortLook 70 / 360 degrees can fire.
+    // A target only inside ShortLook must not be attacked or teleported to.
+    // Once overlapping, Turret rotates first, the controller is moved to
+    // target 1036.x/y, body var2=1 calls the zed_normal hit (default Regular
+    // Zed_dmg = 9) on choose(1,2)==1.
     NpcSystem attacker;
     bool has_600_turner = false;
     for (std::uint64_t seed = 1; seed <= 64 && !has_600_turner; ++seed) {
@@ -86,9 +89,14 @@ int main() {
     ai.on_player_hit = record_hit;
     ai.player_hit_context = &hit;
     attacker.update_original_ai(0.25f, 40.0f, 40.0f, nullptr, nullptr, ai);
+    const auto* far = attacker.actor(0);
+    assert(far && !far->attacking && far->x == 0.0f && far->y == 0.0f);
+    assert(far->angle_deg == 45.0f);
+    assert(hit.count == 0);
+    attacker.update_original_ai(0.25f, 10.0f, 20.0f, nullptr, nullptr, ai);
     const auto* strike = attacker.actor(0);
-    assert(strike && strike->attacking && strike->x == 40.0f &&
-           strike->y == 40.0f);
+    assert(strike && strike->attacking && strike->x == 10.0f &&
+           strike->y == 20.0f);
     assert(strike->angle_deg >= 45.0f && strike->angle_deg < 135.0f);
     assert(strike->animation_index == 8u); // attack_down
     assert(!strike->attack_bullet_enabled && !strike->warn_bullet_enabled);
@@ -110,7 +118,7 @@ int main() {
     const int first_hits = crowd_hits.count;
     crowd.update_original_ai(0.25f, 0.0f, 0.0f, nullptr, nullptr, ai);
     assert(crowd_hits.count == first_hits); // standing target: var4 stays 1
-    advance(crowd, 4, 40.0f, 0.0f, nullptr, nullptr, ai);
+    advance(crowd, 5, 40.0f, 0.0f, nullptr, nullptr, ai);
     assert(crowd_hits.count > first_hits);
     assert(crowd_hits.last_damage == 9.0f);
     // Custom difficulty damage input (Novice Zed_dmg = 6) is passed through.

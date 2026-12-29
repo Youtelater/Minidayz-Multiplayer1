@@ -253,7 +253,9 @@ for needle in ("update_original_ai", "noise(", "set_dodge_enabled",
     assert needle in header, needle
 for needle in ("335.0f", "70.0f", "600.0f", "51.0f", "175.0f",
                "50.0f", "400.0f", "300.0f", "-600.0f", "0.5f",
-               "std::min(value, 0.25f)", "kWanderSpeed"):
+               "std::min(value, 0.25f)", "kWanderSpeed",
+               "const bool overlaps = overlaps_target(actor, player_x, player_y);",
+               "!actor.attacking && overlaps &&"):
     assert needle in source, needle
 for needle in ("minidayz::NpcAiContext", "update_original_ai",
                "source_apply_player_hit(false,damage)",

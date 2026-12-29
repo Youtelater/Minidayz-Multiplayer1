@@ -463,25 +463,12 @@ public:
         std::snprintf(source_combat_feedback_,sizeof(source_combat_feedback_),"%s",text);
         source_combat_feedback_seconds_=seconds;
     }
-    void render_source_grayscale(minidayz::Renderer& renderer,float width,
-                                 float height) const noexcept {
-        // Player stats 944079452724415 sets Grayscale 20 while perk_pilao==2;
-        // Update_Stats 6090484104052963 writes 50-health while 0<health<50;
-        // Player_get_hit branches write 50 and flash Hit_effect 100 for 0.2 s
-        // (3858777444767401); death writes 0. Construct mixes toward gray at
-        // intensity/100; the fixed-function renderer draws a grey rectangle at
-        // the combined alpha of both layer effects.
-        const auto& state=player_.state();
-        const float grayscale=source_screen_effects_.grayscale_value(
-            state.alive,state.health,source_fatigue_.level());
-        const float hit_effect=source_screen_effects_.hit_effect_value();
-        const float opacity=minidayz::items::source_screen_grayscale_opacity(
-            grayscale,hit_effect);
-        if(!(opacity>0.0f)) return;
-        const auto alpha=static_cast<std::uint8_t>(std::lround(opacity*255.0f));
-        renderer.draw_solid_rect(0.0f,0.0f,width,height,
-            C2D_Color32(128,128,128,alpha),0.98f);
-    }
+    // Source grayscale is a Construct layer effect that mixes each drawn
+    // pixel toward its luminance. A fixed-function grey rectangle is not
+    // equivalent: Hit_effect 100 for 0.2 s combined with Grayscale 50 became
+    // a fully opaque rectangle that blanked both screens. Keep the decoded
+    // SourceScreenEffectState (state, timing, save/stat hooks) but do not
+    // paint a flat rectangle over the world or the inventory.
     bool source_consume_inventory_item(std::uint16_t item,std::uint8_t amount) noexcept {
         for(std::size_t slot=0;slot<inventory_.capacity();++slot){
             const auto* stack=inventory_.slot(slot);
@@ -5788,8 +5775,13 @@ public:
                     kSourcePortraitX * kPortraitScale,
                     kSourcePortraitY * kPortraitScale, face, face, 0.062f);
             }
+            // A satchel is a separate native storage slot; the original
+            // portrait still paints it on object 627 (backpack layer) when
+            // it is the worn bag. Show it when no backpack is equipped.
+            std::uint16_t portrait_backpack=inventory_.equipped_backpack();
+            if(portrait_backpack==0)portrait_backpack=inventory_.equipped_satchel();
             std::uint32_t backpack_frame = 0;
-            if (source_portrait_frame(inventory_.equipped_backpack(),
+            if (source_portrait_frame(portrait_backpack,
                     kSourcePortraitBackpackLayer, backpack_frame)) {
                 // The source puts this layer at x=42, two units right of the
                 // other layers.
@@ -5797,18 +5789,28 @@ public:
                     kSourcePortraitBackpackX * kPortraitScale,
                     kSourcePortraitY * kPortraitScale, face, face, 0.063f);
             }
-            // Head last, so the face sits over the clothing. Object 623 holds
-            // the bare head and the helmet art: a mapped helmet replaces the
-            // skin frame, it does not stack on it.
-            std::uint32_t head_frame = kSourcePortraitSkinFrames[1];
-            std::uint32_t helmet_frame = 0;
-            if (source_portrait_frame(
-                    equipment_.equipped(minidayz::items::EquipmentSlot::head),
-                    kSourcePortraitHelmetLayer, helmet_frame))
-                head_frame = helmet_frame;
-            (void)ui_art({kSourcePortraitHelmetObject, 0, head_frame},
-                kSourcePortraitX * kPortraitScale,
-                kSourcePortraitY * kPortraitScale, face, face, 0.064f);
+            // Head last, so the face sits over the clothing. Object 623 frame 0
+            // is the cleared/no-headgear state. Source skin_h frames 29..31
+            // are holiday costume heads (Santa/pumpkin/witch), not a bare
+            // head, so they must never be the no-helmet default. Show the
+            // outer head slot, or inner headgear on the same layer when the
+            // outer slot is empty (same rule as equipment card 0).
+            std::uint16_t portrait_head=
+                equipment_.equipped(minidayz::items::EquipmentSlot::head);
+            if(portrait_head==0){
+                const auto inner=equipment_.equipped(
+                    minidayz::items::EquipmentSlot::underlayer);
+                constexpr std::uint16_t inner_art[]{250,257,271,272};
+                if(minidayz::items::source_inner_headgear(inner))
+                    portrait_head=inner_art[inner-133];
+            }
+            std::uint32_t head_frame = 0;
+            if (source_portrait_frame(portrait_head,
+                    kSourcePortraitHelmetLayer, head_frame)) {
+                (void)ui_art({kSourcePortraitHelmetObject, 0, head_frame},
+                    kSourcePortraitX * kPortraitScale,
+                    kSourcePortraitY * kPortraitScale, face, face, 0.064f);
+            }
         }
         // Survival HUD and gameplay feedback are rendered on TOP, not
         // in the inventory. The bottom is reserved for item interaction.
@@ -6062,8 +6064,27 @@ public:
         if (crafting_open_) {
             // Original "?" notebook guide. t610 is the notebook and t612
             // pad_controls-sheet1 frames 14/18/19/15 are the four original
-            // crafting recipe drawing pages. No invented green list.
+            // crafting recipe drawing pages. Each original page event also
+            // spawns its localized title and two explanation lines:
+            //   frame 14 event 3077211482709914: ui ids 289/290/291
+            //   frame 18 event 535326133548147: new ids 629/630/631
+            //   frame 19 event 772001629995289: new ids 626/627/628
+            //   frame 15 event 3657973841933305: ui ids 292/293/294
+            // Without the text, the pages looked blank and broken.
             constexpr std::uint32_t guide_pages[4]={14,18,19,15};
+            constexpr const char* guide_titles[4]={
+                "IMPROVISED BACKPACKS","LOOT STASH",
+                "MOLOTOV and ROPE","FIREPLACE"};
+            constexpr const char* guide_text1[4]={
+                "Rope + Burlap sack = improvised bag (3 slots)",
+                "Burlap Sack x2 = Canvas",
+                "Rags x3 = Rope",
+                "Wood piles + rags/wooden sticks/papers = fireplace kit"};
+            constexpr const char* guide_text2[4]={
+                "Improvised bag + 3 wooden sticks = improvised backpack (5 slots)",
+                "Woodpiles + Canvas = Loot Stash Supplies stashed inside will not disappear.",
+                "Whiskey + Flare = Molotov Cocktail",
+                "Place a fireplace kit on the ground and light it with matches."};
             // Source frame sizes: 186x241 for pages 14/18/19 and
             // 154x250 for page 15. Keep each page's own aspect ratio.
             constexpr float guide_widths[4]={186.0f,186.0f,186.0f,154.0f};
@@ -6071,11 +6092,34 @@ public:
             const std::size_t page=crafting_page_%4;
             const float nb_x=61.0f,nb_y=2.0f,nb_w=198.0f,nb_h=218.0f;
             (void)ui_art({610,0,0},nb_x,nb_y,nb_w,nb_h,0.30f);
-            const float pg_h=176.0f;
+            const auto guide_ink=C2D_Color32(43,36,29,255);
+            renderer.draw_text(guide_titles[page],89.0f,35.0f,0.25f,guide_ink);
+            const float pg_h=108.0f;
             const float pg_w=pg_h*guide_widths[page]/guide_heights[page];
             (void)ui_art({612,0,guide_pages[page]},
-                         nb_x+nb_w*0.5f-pg_w*0.5f,nb_y+28.0f,
+                         nb_x+nb_w*0.5f-pg_w*0.5f,nb_y+46.0f,
                          pg_w,pg_h,0.40f);
+            float text_y=157.0f;
+            const auto draw_guide_text=[&](const char* text){
+                while(*text && text_y<211.0f){
+                    while(*text==' ')++text;
+                    if(!*text)break;
+                    std::size_t count=0,break_at=0;
+                    while(text[count] && count<23){
+                        if(text[count]==' ')break_at=count;
+                        ++count;
+                    }
+                    if(count==23 && text[count] && break_at>0)count=break_at;
+                    char line[32]{};
+                    std::memcpy(line,text,count);
+                    line[count]='\0';
+                    renderer.draw_text(line,89.0f,text_y,0.22f,guide_ink);
+                    text_y+=9.0f;
+                    text+=count;
+                }
+            };
+            draw_guide_text(guide_text1[page]);
+            draw_guide_text(guide_text2[page]);
             (void)ui_art({613,0,0},282.0f,4.0f,20.0f,20.0f,0.50f);
             (void)ui_art({611,0,0},274.0f,202.0f,24.0f,24.0f,0.50f);
             (void)renderer.draw_source_sprite(611,0,0,39.0f,214.0f,
@@ -6250,7 +6294,6 @@ public:
             }else if(combine_popup_.count)render_craft_combine_popup(renderer);
             else render_selected_item_popup(renderer);
         }
-        render_source_grayscale(renderer,320.0f,240.0f);
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -7307,7 +7350,6 @@ public:
         }
         render_original_survival_hud(renderer);
         render_nearby_item_label(renderer,camera_x,camera_y);
-        render_source_grayscale(renderer,400.0f,240.0f);
     }
 
 private:

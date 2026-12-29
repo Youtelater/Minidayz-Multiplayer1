@@ -84,9 +84,17 @@ assert "perk_button_animation(selected_skin_)" in src
 assert "kPerkButtonObject" in src
 assert "ui_art({512,0,1}" in src
 assert "ui_art({512,0,0}" not in src
-# Crafting guide page 15 is 154x250; pages 14/18/19 are 186x241.
+# Crafting guide page 15 is 154x250; pages 14/18/19 are 186x241, and every
+# page shows its original localized title and two explanation lines.
 assert "guide_widths[4]={186.0f,186.0f,186.0f,154.0f}" in src
 assert "guide_heights[4]={241.0f,241.0f,241.0f,250.0f}" in src
+for token in ("IMPROVISED BACKPACKS", "LOOT STASH", "MOLOTOV and ROPE",
+              "FIREPLACE", "Rope + Burlap sack = improvised bag (3 slots)",
+              "Burlap Sack x2 = Canvas", "Rags x3 = Rope",
+              "Wood piles + rags/wooden sticks/papers = fireplace kit"):
+    assert token in src, token
+# No-helmet portrait must not use the holiday skin_h frames 29..31.
+assert "std::uint32_t head_frame = kSourcePortraitSkinFrames[1];" not in src
 # Source-localized selected-item popup labels (l_eng_ui.xml GUI_text ids).
 for old,new in (("label=\"Skin\"","Flay"),("label=\"Fish\"","Start fishing"),
                 ("label=\"Place generator\"","Deploy generator"),

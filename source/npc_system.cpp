@@ -594,8 +594,13 @@ void NpcSystem::update_original_ai(float delta_seconds, float player_x,
             }
         }
 
-        // Attack trigger 667647323944931 (runs every tick).
-        if (ai.player_alive && !actor.attacking &&
+        // Attack trigger 667647323944931 (runs every tick). Its first
+        // condition [1062,178,[4,1036]] requires a zed body (family 1062)
+        // to overlap the survivor family before ShortLook can start the
+        // attack. Without this gate the controller position write teleports
+        // a zombie that is only inside ShortLook (up to 70 px away).
+        const bool overlaps = overlaps_target(actor, player_x, player_y);
+        if (ai.player_alive && !actor.attacking && overlaps &&
             short_look_sees(actor, player_x, player_y, blocked,
                             collision_context)) {
             set_attack_bullet(actor, false);
@@ -606,11 +611,10 @@ void NpcSystem::update_original_ai(float delta_seconds, float player_x,
             actor.attacking = true;
             // Child 202572072349556: body overlaps 181, interactor 193 LOS
             // sees body, choose(1,2)==1, then Player_get_hit by body var2.
-            const bool overlaps = overlaps_target(actor, player_x, player_y);
             const bool player_los = line_clear(blocked, collision_context,
                 player_x, player_y, actor.x, actor.y);
             const bool damage_roll = random_first_of_two(actor.random_state);
-            if (overlaps && player_los && damage_roll && ai.on_player_hit)
+            if (player_los && damage_roll && ai.on_player_hit)
                 ai.on_player_hit(ai.player_hit_context,
                     ai_damage(ai, actor.damage_type));
         }

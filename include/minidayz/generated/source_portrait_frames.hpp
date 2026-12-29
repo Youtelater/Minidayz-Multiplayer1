@@ -35,7 +35,7 @@ inline constexpr SourcePortraitFrame kSourcePortraitFrames[]={
 {276,3,28},
 {277,3,32},
 {350,0,11},
-{351,0,9},
+{352,0,9},
 {353,0,7},
 {354,0,8},
 {355,0,4},

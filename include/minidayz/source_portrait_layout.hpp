@@ -35,15 +35,17 @@ inline constexpr float kSourcePortraitOrigin = 0.5151515007019043f;
 // Every portrait layer sheet is cut into 33x33 frames.
 inline constexpr float kSourcePortraitFrameSize = 33.0f;
 
-// The helmet object 623 also holds the bare head. The original sets it from
-// the player variable skin_h (1..3) inside its load and equip functions:
-// skin_h 1 -> frame 29, 2 -> 30, 3 -> 31. Frame 0 is the cleared state.
+// Object 623 holds headgear and holiday costume heads. The original skin_h
+// branches (1..3) select the holiday heads: skin_h 1 -> frame 29 (Santa),
+// 2 -> 30 (pumpkin), 3 -> 31 (witch). Frame 0 is the cleared state. These
+// are not bare-head art: a survivor without headgear must draw no frame
+// instead of the Christmas/pumpkin/witch head.
 // Portrait gear layer index used by kSourcePortraitFrames.
 inline constexpr std::uint8_t kSourcePortraitJacketLayer = 0;
 inline constexpr std::uint8_t kSourcePortraitVestLayer = 1;
 inline constexpr std::uint8_t kSourcePortraitBackpackLayer = 2;
-// Object 623 holds both the bare head and the helmet art, so this row
-// replaces the skin frame instead of stacking on top of it.
+// Object 623 holds the helmet and holiday head art, so this row replaces
+// any other 623 frame instead of stacking on top of it.
 inline constexpr std::uint8_t kSourcePortraitHelmetLayer = 3;
 inline constexpr std::uint8_t kSourcePortraitMaskLayer = 4;
 

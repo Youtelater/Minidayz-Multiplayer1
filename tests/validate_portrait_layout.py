@@ -71,7 +71,7 @@ for object_id, family in LAYERS.items():
             assert float(row["width"]) == 33 and float(row["height"]) == 33, \
                 f"object {object_id} frame is not 33x33"
 
-# The bare head frames come from the original skin_h branches (1..3).
+# The holiday costume head frames come from the original skin_h branches (1..3).
 project = json.loads(re.sub(r"(?<![A-Za-z0-9_.])-\s+(?=\d)", "-",
                             (ROOT / "data/stage1/construct_project_parsed.json")
                             .read_text(encoding="utf-8-sig")))

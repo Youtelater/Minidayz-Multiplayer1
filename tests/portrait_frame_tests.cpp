@@ -25,11 +25,15 @@ int main() {
     assert(source_portrait_frame(458, kSourcePortraitBackpackLayer, frame) && frame == 9);
     // A jacket row is not a vest row.
     assert(!source_portrait_frame(401, kSourcePortraitJacketLayer, frame));
-    // Helmet rows live on object 623, the same object as the bare head.
+    // Item 352 is the real Shirt (MDZItemTable t48); localization-only 351
+    // has no Construct object and must not shadow it.
+    assert(source_portrait_frame(352, kSourcePortraitJacketLayer, frame) && frame == 9);
+    assert(!source_portrait_frame(351, kSourcePortraitJacketLayer, frame));
+    // Helmet rows live on object 623, the same object as holiday costume heads.
     assert(source_portrait_frame(250, kSourcePortraitHelmetLayer, frame) && frame == 17);
     assert(source_portrait_frame(272, kSourcePortraitHelmetLayer, frame) && frame == 24);
     assert(source_portrait_frame(277, kSourcePortraitHelmetLayer, frame) && frame == 32);
-    // Helmet frames must never collide with the bare head frames 29 to 31.
+    // Helmet frames must never collide with holiday skin_h frames 29 to 31.
     for (std::size_t i = 0; i < kSourcePortraitFrameCount; ++i)
         if (kSourcePortraitFrames[i].layer == kSourcePortraitHelmetLayer)
             assert(kSourcePortraitFrames[i].frame < 29 ||
@@ -44,7 +48,9 @@ int main() {
     assert(!source_portrait_frame(250, kSourcePortraitMaskLayer, frame));
     // Items the original never sets must stay empty.
     assert(!source_portrait_frame(0, kSourcePortraitVestLayer, frame));
-    // The bare head frames stay as decoded.
+    // The holiday skin_h frames stay as decoded; frame 0 is the cleared
+    // default and frames 29..31 are never drawn for a bare survivor.
+    assert(kSourcePortraitSkinFrames[0] == 0);
     assert(kSourcePortraitSkinFrames[1] == 29);
     assert(kSourcePortraitFrameCount > 0);
     return 0;

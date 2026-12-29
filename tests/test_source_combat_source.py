@@ -249,8 +249,6 @@ def main():
             "source_blood_bath_.tick(source_world_rule_xgzz_,",
             "if(!source_blood_bath_.active())",
             "if(++timer>1440u){timer=0; ++source_day_survived_;}",
-            "render_source_grayscale(renderer,400.0f,240.0f);",
-            "render_source_grayscale(renderer,320.0f,240.0f);",
             "npcs_.set_all_fs_buff(source_terminal_map_fs_);",
             "source_byt_hp_",
             "source_day_survived_",
@@ -270,8 +268,11 @@ def main():
             "kWorldRulesStartButton"):
         if needle not in runtime:
             raise SystemExit(f"Missing native combat wiring: {needle}")
-        if needle not in runtime:
-            raise SystemExit(f"Missing native combat wiring: {needle}")
+    # Construct grayscale is a luminance-mixing layer effect. The native
+    # fixed-function grey rectangle turned Hit_effect 100 + Grayscale 50 into
+    # an opaque cover over both screens, so no full-screen overlay is drawn.
+    if "render_source_grayscale" in runtime:
+        raise SystemExit("Flat grayscale rectangle must not cover the screens")
     # Every combat WAV used by the native mappings must be in the ROM filesystem
     # under the source name (the pack uses lowercase bow_1).
     wav_dir = ROOT / "romfs/wav"
