@@ -1,5 +1,6 @@
 #include "minidayz/source_combat.hpp"
 #include "minidayz/source_combat_extra.hpp"
+#include "minidayz/source_combat_sounds.hpp"
 #include "minidayz/source_player_altmove.hpp"
 #include <cassert>
 #include <cmath>
@@ -401,13 +402,56 @@ int main() {
     assert(source_shell_object(17) == 524);
     assert(source_shell_object(101) == 523);
 
-    // NPC_get_damage body: mutation multipliers on the four special objects.
-    assert(source_npc_damage_multiplier(206, false, 2.0f).multiplier == 1.0f);
-    assert(source_npc_damage_multiplier(1062, true, 2.0f).multiplier == 2.0f);
-    assert(source_npc_damage_multiplier(1062, false, 2.0f).multiplier == 1.0f);
-    assert(source_npc_damage_multiplier(716, true, 1.5f).multiplier == 1.5f);
-    assert(source_npc_damage_multiplier(849, false, 1.5f).multiplier == 0.75f);
-    assert(source_npc_damage_multiplier(934, true, 3.0f).multiplier == 3.0f);
+    // NPC_get_damage body: event 865556630856137 scales family 1062 (all
+    // six walker bodies) and 716/849/934 by byt_hp; fs_buff active uses
+    // 0.5x, fs_buff inactive uses full byt_hp (branches 392876742857508 /
+    // 491742047374310).
+    for (const std::uint16_t walker : {600u, 206u, 582u, 583u, 586u, 587u}) {
+        assert(source_npc_damage_family(walker) == 1062u);
+        assert(source_npc_damage_multiplier(walker, false, 2.0f).multiplier == 2.0f);
+        assert(source_npc_damage_multiplier(walker, true, 2.0f).multiplier == 1.0f);
+    }
+    assert(source_npc_damage_multiplier(1062, true, 2.0f).multiplier == 1.0f);
+    assert(source_npc_damage_multiplier(1062, false, 2.0f).multiplier == 2.0f);
+    assert(source_npc_damage_multiplier(716, true, 1.5f).multiplier == 0.75f);
+    assert(source_npc_damage_multiplier(849, false, 1.5f).multiplier == 1.5f);
+    assert(source_npc_damage_multiplier(934, true, 3.0f).multiplier == 1.5f);
+    assert(source_npc_damage_multiplier(9999, false, 3.0f).multiplier == 1.0f);
+
+    // Every generated firearm has a firing-event sound except the three
+    // special launchers/flamethrower with dedicated paths; aliases resolve.
+    for (std::uint16_t item = 151; item <= 246; ++item) {
+        if (!source_firearm_stats(item)) continue;
+        const char* sound = source_firearm_sound_name(item, false, 0);
+        if (item == 230 || item == 234 || item == 243) {
+            assert(sound == nullptr);
+        } else {
+            assert(sound != nullptr);
+        }
+    }
+    assert(std::strcmp(source_firearm_sound_name(177, false, 0),
+                       "steyraug_shot_0") == 0);
+    assert(std::strcmp(source_firearm_sound_name(179, false, 1),
+                       "mac10_2") == 0);
+    assert(std::strcmp(source_firearm_sound_name(180, false, 0),
+                       "repeater") == 0);
+    assert(std::strcmp(source_firearm_sound_name(161, false, 0),
+                       "ak74_3") == 0);
+    assert(std::strcmp(source_firearm_sound_name(730, false, 0),
+                       "fnx_1") == 0);
+    assert(std::strcmp(source_firearm_sound_name(745, false, 0),
+                       "mac10_1") == 0);
+    assert(std::strcmp(source_firearm_sound_name(785, false, 0),
+                       "mosin_1") == 0);
+
+    // Romero alternate spread/recoil/wear constants from the verified item
+    // description and event 875054325568454.
+    assert(SourceRomeroAlt::kSpreadMax == 25.0f);
+    assert(SourceRomeroAlt::kSpreadMin == 12.0f);
+    assert(SourceRomeroAlt::kAimSpeed == 3.0f);
+    assert(SourceRomeroAlt::kRecoilPerShot == 10.0f);
+    assert(SourceRomeroAlt::kRunPenalty == 2.0f);
+    assert(SourceRomeroAlt::kWearHundredths == 25.0f);
 
     // Grayscale 20 while fatigued (944079452724415).
     assert(source_fatigue_grayscale(0) == 0.0f);

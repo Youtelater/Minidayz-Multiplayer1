@@ -200,6 +200,15 @@ def main():
     for needle in (
             '#include "minidayz/source_combat.hpp"',
             '#include "minidayz/source_combat_extra.hpp"',
+            '#include "minidayz/source_combat_sounds.hpp"',
+            "source_firearm_sound_name(item,quick",
+            "wall_sweep",
+            "npcs_.noise(p.x,p.y,600.0f,true);",
+            "source_throwable_.armed()",
+            "SourceRomeroAlt::kSpreadMax",
+            "kSourceGlCapacity = 8",
+            "arm_sound", "throw_sound", "effect_sound",
+            "throw_item_",
             "source_combat_update(input,dt);",
             "input.pressed & KEY_ZR",
             "input.pressed & KEY_ZL",
@@ -262,7 +271,7 @@ def main():
             "source_screen_effects_.tick(step);",
             "source_screen_effects_.update_stats();",
             "source_screen_effects_.on_player_dead();",
-            "source_spawn_ground_impact(nx,ny);",
+            "source_spawn_ground_impact(sx,sy);",
             "source_shot_particle_frame(",
             "BootPage::world_rules",
             "kWorldRulesStartButton"):
@@ -287,6 +296,12 @@ def main():
         "svd_single_0", "svd_single_1", "mp5k_single_0", "mp5k_single_1",
         "ump45_single_1", "ump45_single_2", "fn_fal_single_1",
         "fn_fal_single_2", "vss_shot_3", "saiga12",
+        "akm_3", "steyraug_shot_0", "steyraug_shot_1", "mac10_1",
+        "mac10_2", "pm_shot", "pb_shot_1", "pb_shot_2", "bizon_shot_1",
+        "groza_shot_1", "groza_shot_2", "sv98_shot_1", "madsen_shot",
+        "an_shot_1", "deagel_1", "deagel_2", "chigur_shot",
+        "m16_shot1", "m16_shot2", "vector_1", "vector_2", "vector_3",
+        "ovg", "m134", "pkm",
         "empty_click", "punch_swipes_0", "punch_swipes_1",
         "gl_shot", "gl_explode")
     missing = [name for name in used if f"{name}.wav" not in available]

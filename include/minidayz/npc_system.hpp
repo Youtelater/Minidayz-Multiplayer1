@@ -16,7 +16,9 @@ struct NpcActor {
     std::uint8_t skin_id{2};
     float x{}, y{};
     float home_x{}, home_y{};
-    float health{100.0f};
+    // Spawn_NPC event 943134110152762 sets body var0 = 60 for all six
+    // walker bodies (600/206/582/583/586/587).
+    float health{60.0f};
     float animation_elapsed{};
     std::uint32_t animation_frame{};
     std::uint32_t random_state{};
@@ -99,8 +101,9 @@ public:
     bool set_dodge_enabled(std::size_t index, bool enabled) noexcept;
     std::size_t count() const noexcept { return actors_.size(); }
     const NpcActor* actor(std::size_t index) const noexcept;
-    // NPC_get_damage 865556630856137: mutants 1062/716/849/934 scale by
-    // byt_hp (times 0.5 without fs_buff); other objects take plain damage.
+    // NPC_get_damage 865556630856137: walkers (family 1062) and mutants
+    // 716/849/934 scale by byt_hp (times 0.5 when fs_buff is NOT active);
+    // other objects take plain damage.
     void damage(std::size_t index, float amount, float byt_hp = 1.0f) noexcept;
     void set_fs_buff(std::size_t index, bool buff) noexcept;
     void set_all_fs_buff(bool buff) noexcept;

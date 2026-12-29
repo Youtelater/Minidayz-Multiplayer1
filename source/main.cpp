@@ -55,6 +55,7 @@
 #include "minidayz/source_throwable.hpp"
 #include "minidayz/source_combat.hpp"
 #include "minidayz/source_combat_extra.hpp"
+#include "minidayz/source_combat_sounds.hpp"
 #include "minidayz/source_c4.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
@@ -376,7 +377,7 @@ public:
     static constexpr float kSourceBulletHitRadius = 12.0f;
     static constexpr std::size_t kSourceBulletCapacity = 32;
     static constexpr std::size_t kSourceFlameCapacity = 160;
-    static constexpr std::size_t kSourceGlCapacity = 4;
+    static constexpr std::size_t kSourceGlCapacity = 8;
     struct SourceCombatBullet {
         float x{}, y{}, vx{}, vy{}, remaining{}, travelled{};
         float base_damage{};
@@ -423,6 +424,8 @@ public:
     float source_burst_timer_{};
     std::uint16_t source_burst_item_{};
     bool source_burst_quick_{};
+    float source_romero_spread_{minidayz::items::SourceRomeroAlt::kSpreadMax};
+    bool source_romero_spread_initialized_{};
     bool source_alt_armed_{};
     float source_combat_cooldown_ms_{};
     float source_combat_feedback_seconds_{};
@@ -455,6 +458,8 @@ public:
         source_burst_item_=0;
         source_burst_quick_=false;
         source_alt_armed_=false;
+        source_romero_spread_=minidayz::items::SourceRomeroAlt::kSpreadMax;
+        source_romero_spread_initialized_=false;
         source_combat_cooldown_ms_=0.0f;
         source_combat_feedback_seconds_=0.0f;
         source_combat_feedback_[0]='\0';
@@ -501,8 +506,14 @@ public:
     }
     void source_spawn_gl(float angle,float range_px) noexcept {
         using namespace minidayz::items;
-        SourceGlProjectile& gl=
-            source_gl_projectiles_[source_gl_cursor_%kSourceGlCapacity];
+        // Scan for an inactive projectile so a fifth MGL round does not
+        // overwrite a round that is still in flight near max range.
+        std::size_t target=kSourceGlCapacity;
+        for(std::size_t i=0;i<kSourceGlCapacity;++i)
+            if(!source_gl_projectiles_[i].active){target=i;break;}
+        if(target==kSourceGlCapacity)
+            target=source_gl_cursor_%kSourceGlCapacity;
+        SourceGlProjectile& gl=source_gl_projectiles_[target];
         ++source_gl_cursor_;
         const float dx=std::cos(angle),dy=std::sin(angle);
         const auto& p=player_.state();
@@ -563,18 +574,39 @@ public:
         float fx=0.0f,fy=0.0f;
         source_facing_unit(fx,fy);
         const float facing_angle=std::atan2(fy,fx);
-        auto& random=world_.source_random();
         const SourceBallisticsRow pellet{244,0,
             SourceRomeroAlt::kPelletObject,SourceRomeroAlt::kPelletDamage,
             SourceRomeroAlt::kPelletSpeed,1,SourceRomeroAlt::kPelletHsClass,
             false,false};
         const float range_px=source_bullet_range_px(244,true,0);
+        source_spawn_shot_particles(17,fx,fy);
+        // Event 875054325568454: pellets use dispersion_angle,
+        // bullet var8=1 only when dispersion_angle==dispersion_default,
+        // then dispersion_angle += dispersion_pershot, wear -= 0.25
+        // (unless perk_wxnj==1), noice(player,600), light 263 and
+        // random izh_1/izh_2.
+        const float spread=source_romero_spread_;
+        const bool rested=spread<=SourceRomeroAlt::kSpreadMin+0.001f;
+        auto& random=world_.source_random();
         for(int i=0;i<SourceRomeroAlt::kPellets;++i){
             const float unit=source_shot_unit(random());
-            const float angle=facing_angle+(unit*2.0f-1.0f)*0.10f;
-            source_spawn_bullet(angle,pellet,range_px,0,false);
+            const float angle=facing_angle+
+                (unit*2.0f-1.0f)*spread*0.01745329f;
+            source_spawn_bullet(angle,pellet,range_px,0,rested);
         }
-        source_spawn_shot_particles(17,fx,fy);
+        source_romero_spread_=std::min(SourceRomeroAlt::kSpreadMax,
+            spread+SourceRomeroAlt::kRecoilPerShot);
+        if(!source_world_rule_wxnj_){
+            const auto wear=static_cast<std::uint8_t>(
+                SourceRomeroAlt::kWearHundredths);
+            const bool quick=active_quick_pistol_ &&
+                source_romero_alt_weapon(equipment_.quick_pistol());
+            if(quick) (void)equipment_.damage_quick_pistol_hundredths(wear);
+            else (void)equipment_.damage_condition_hundredths(
+                EquipmentSlot::weapon,wear);
+        }
+        const auto& p=player_.state();
+        npcs_.noise(p.x,p.y,600.0f,true);
         const char* wav=(random()&1u)?"izh_1":"izh_2";
         stage2_audio_.play_original_combat_sound(wav,0.9f);
         source_combat_set_feedback("SHOTGUN",0.5f);
@@ -717,37 +749,6 @@ public:
         (void)item;
         return mods;
     }
-    const char* source_firearm_sound_name(std::uint16_t item,bool quick,
-                                          std::uint32_t draw) const noexcept {
-        switch(item){
-        case 151: { static constexpr const char* s[]={"fnx_1","fnx_2"}; return s[draw&1u]; }
-        case 152: { static constexpr const char* s[]={"colt_1","colt_2"}; return s[draw&1u]; }
-        case 153: return "magnum_single_1";
-        case 165: { static constexpr const char* s[]={"amph_1","amph_2"}; return s[draw&1u]; }
-        case 170: { static constexpr const char* s[]={"glock19_single_1","glock19_single_2"}; return s[draw&1u]; }
-        case 154: case 171: { static constexpr const char* s[]={"izh_1","izh_2"}; return s[draw&1u]; }
-        case 155: { static constexpr const char* s[]={"remington_1","remington_2"}; return s[draw&1u]; }
-        case 244: case 785: { static constexpr const char* s[]={"mosin_1","mosin_2","mosin_3"}; return s[draw%3u]; }
-        case 156: case 172: { static constexpr const char* s[]={"mosin_1","mosin_2","mosin_3"}; return s[draw%3u]; }
-        case 157: { static constexpr const char* s[]={"SKS_close_0","SKS_close_1"}; return s[draw&1u]; }
-        case 158: { static constexpr const char* s[]={"m4_single_2","m4_single_1"}; return s[draw&1u]; }
-        case 159: return "akm_5";
-        case 160: { static constexpr const char* s[]={"Ak74_1","Ak74_2","Ak74_3"}; return s[draw%3u]; }
-        case 162: return "l85";
-        case 163: case 164: return "Bow_1";
-        case 166: return "sporter_22";
-        case 167: return "repeater";
-        case 168: { static constexpr const char* s[]={"svd_single_0","svd_single_1"}; return s[draw&1u]; }
-        case 169: { static constexpr const char* s[]={"mp5k_single_0","mp5k_single_1"}; return s[draw&1u]; }
-        case 173: { static constexpr const char* s[]={"ump45_single_1","ump45_single_2"}; return s[draw&1u]; }
-        case 177: { static constexpr const char* s[]={"fn_fal_single_1","fn_fal_single_2"}; return s[draw&1u]; }
-        case 179: return "vss_shot_3";
-        case 180: return "saiga12";
-        default: break;
-        }
-        (void)quick;
-        return nullptr;
-    }
     bool source_combat_firearm_busy() const noexcept {
         return reload_timeline_.busy() || item_use_runtime_.busy() ||
                !player_.state().alive;
@@ -868,6 +869,11 @@ public:
         if(stats){
             rested=source_dispersion_.at_resting(item,quick,mods);
             spread=source_dispersion_.shot_spread(item,quick,mods);
+        }else if(source_romero_alt_weapon(item)){
+            // Primary Romero 244 shares the quick dispersion state with its
+            // alternate pellets (spread 25-12, aim speed 3, recoil 10).
+            spread=source_romero_spread_;
+            rested=spread<=SourceRomeroAlt::kSpreadMin+0.001f;
         }
         const auto state=equipment_.weapon_state(quick);
         const float range_px=source_bullet_range_px(item,quick,state.scope);
@@ -887,6 +893,9 @@ public:
                                 can_headshot);
         }
         (void)equipment_.consume_loaded_ammo(quick);
+        if(!stats && source_romero_alt_weapon(item))
+            source_romero_spread_=std::min(SourceRomeroAlt::kSpreadMax,
+                source_romero_spread_+SourceRomeroAlt::kRecoilPerShot);
         source_spawn_shot_particles(loaded.ammo,fx,fy);
         // Root firing events cancel Wear per shot when perk_wxnj==1.
         if(!source_world_rule_wxnj_){
@@ -898,10 +907,12 @@ public:
         }
         source_combat_cooldown_ms_=burst_shot?0.0f:
             static_cast<float>(stats?stats->shot_delay_ms:0u);
-        if(const char* wav=source_firearm_sound_name(item,quick,
+        if(const char* wav=minidayz::items::source_firearm_sound_name(item,quick,
                static_cast<std::uint32_t>(random()))){
             stage2_audio_.play_original_combat_sound(wav,0.9f);
         }
+        const auto& p=player_.state();
+        npcs_.noise(p.x,p.y,600.0f,true);
         return true;
     }
     void source_try_melee() noexcept {
@@ -995,9 +1006,31 @@ public:
             npcs_.set_all_fs_buff(source_terminal_map_fs_);
         const auto mods=source_aim_modifiers(firearm,quick);
         (void)source_dispersion_.update(firearm,quick,step,moving,mods);
+        // Romero 77 alternate mode uses the same dispersion rules from its
+        // verified description: spread 25-12, aim speed 3, recoil 10,
+        // run penalty 2. The original clears player var27 on release, so
+        // only an armed throwable (not a flying/resting one) blocks combat.
+        if(source_romero_alt_weapon(firearm)){
+            using Romero=SourceRomeroAlt;
+            if(!source_romero_spread_initialized_){
+                source_romero_spread_=Romero::kSpreadMax;
+                source_romero_spread_initialized_=true;
+            }
+            const float target=moving
+                ?std::min(Romero::kSpreadMax,
+                          Romero::kSpreadMin+Romero::kRunPenalty)
+                :Romero::kSpreadMin;
+            const float delta=step*Romero::kAimSpeed;
+            if(source_romero_spread_<target)
+                source_romero_spread_=std::min(target,
+                    source_romero_spread_+delta);
+            else if(source_romero_spread_>target)
+                source_romero_spread_=std::max(target,
+                    source_romero_spread_-delta);
+        }else source_romero_spread_initialized_=false;
         if(player_.state().alive && !minimap_open_ &&
            !crafting_open_ && !nearby_open_ && !storage_open_ &&
-           !perks_open_ && !details_open_ && !source_throwable_.active()){
+           !perks_open_ && !details_open_ && !source_throwable_.armed()){
             using namespace minidayz::items;
             // Fuel Pack item 462 must be the equipped backpack (object 1390
             // var0==1); template fuel var6=100 up to 200.
@@ -1084,37 +1117,61 @@ public:
             if(input.pressed & KEY_ZL) source_try_melee();
             if(input.pressed & KEY_B) (void)try_reload_active();
         }
+        auto segment_hit=[&](float ax,float ay,float bx,float by,
+                             float cx,float cy,float& out_t) noexcept {
+            const float abx=bx-ax,aby=by-ay;
+            const float length_sq=abx*abx+aby*aby;
+            float t=length_sq>0.0001f?
+                ((cx-ax)*abx+(cy-ay)*aby)/length_sq:0.0f;
+            t=std::max(0.0f,std::min(1.0f,t));
+            const float px=ax+abx*t,py=ay+aby*t;
+            const float dx=cx-px,dy=cy-py;
+            out_t=t;
+            return dx*dx+dy*dy<=
+                kSourceBulletHitRadius*kSourceBulletHitRadius;
+        };
+        // Sweep the whole movement segment every 4 px. The old endpoint-only
+        // check missed thin walls and let fast bullets hit NPCs through walls.
+        auto wall_sweep=[&](float ax,float ay,float bx,float by) noexcept {
+            const float dx=bx-ax,dy=by-ay;
+            const float distance=std::hypot(dx,dy);
+            if(!(distance>0.0f))return blocked(this,bx,by)?0.0f:2.0f;
+            const int steps=std::max(1,static_cast<int>(
+                std::ceil(distance/4.0f)));
+            for(int i=1;i<=steps;++i){
+                const float t=static_cast<float>(i)/static_cast<float>(steps);
+                if(blocked(this,ax+dx*t,ay+dy*t))return t;
+            }
+            return 2.0f;
+        };
         for(auto& bullet:source_bullets_){
             if(!bullet.active)continue;
-            auto segment_hit=[&](float ax,float ay,float bx,float by,
-                                 float cx,float cy,float& out_t) noexcept {
-                const float abx=bx-ax,aby=by-ay;
-                const float length_sq=abx*abx+aby*aby;
-                float t=length_sq>0.0001f?
-                    ((cx-ax)*abx+(cy-ay)*aby)/length_sq:0.0f;
-                t=std::max(0.0f,std::min(1.0f,t));
-                const float px=ax+abx*t,py=ay+aby*t;
-                const float dx=cx-px,dy=cy-py;
-                out_t=t;
-                return dx*dx+dy*dy<=
-                    kSourceBulletHitRadius*kSourceBulletHitRadius;
-            };
-            const float nx=bullet.x+bullet.vx*step;
-            const float ny=bullet.y+bullet.vy*step;
-            const float travel=std::hypot(bullet.vx,bullet.vy)*step;
+            if(step<=0.0f || bullet.remaining<=0.0f){
+                bullet.active=false;
+                continue;
+            }
+            const float speed=std::hypot(bullet.vx,bullet.vy);
+            const float travel=std::min(speed*step,bullet.remaining);
+            if(!(speed>0.001f) || !(travel>0.0f)){
+                bullet.active=false;
+                continue;
+            }
+            const float sx=bullet.x+bullet.vx/speed*travel;
+            const float sy=bullet.y+bullet.vy/speed*travel;
             int hit_index=-1;
             float hit_t=2.0f;
             for(std::size_t i=0;i<npcs_.count();++i){
                 const auto* actor=npcs_.actor(i);
                 if(!actor || !actor->alive)continue;
                 float t=0.0f;
-                if(segment_hit(bullet.x,bullet.y,nx,ny,actor->x,actor->y-2.0f,t) &&
-                   t<hit_t){
+                if(segment_hit(bullet.x,bullet.y,sx,sy,
+                               actor->x,actor->y-2.0f,t) && t<hit_t){
                     hit_t=t;
                     hit_index=static_cast<int>(i);
                 }
             }
-            if(hit_index>=0){
+            const float wall_t=wall_sweep(bullet.x,bullet.y,sx,sy);
+            if(hit_index>=0 && hit_t<=wall_t){
                 auto& random=world_.source_random();
                 const float damage_unit=minidayz::items::source_shot_unit(random());
                 const float hit_distance=bullet.travelled+travel*hit_t;
@@ -1140,29 +1197,45 @@ public:
                 bullet.active=false;
                 continue;
             }
-            bullet.remaining-=travel;
-            bullet.travelled+=travel;
-            if(blocked(this,nx,ny) || bullet.remaining<=0.0f ||
-               step<=0.0f){
-                source_spawn_ground_impact(nx,ny);
+            if(wall_t<=1.0f){
+                source_spawn_ground_impact(
+                    bullet.x+(sx-bullet.x)*wall_t,
+                    bullet.y+(sy-bullet.y)*wall_t);
                 bullet.active=false;
                 continue;
             }
-            bullet.x=nx;
-            bullet.y=ny;
+            bullet.remaining-=travel;
+            bullet.travelled+=travel;
+            if(bullet.remaining<=0.0f){
+                source_spawn_ground_impact(sx,sy);
+                bullet.active=false;
+                continue;
+            }
+            bullet.x=sx;
+            bullet.y=sy;
         }
         // Flame bullet 1389 movement and Molotov_damage tick (15 damage
         // every 0.1s to NPCs overlapping 900/901/1389).
         for(auto& flame:source_flames_){
             if(!flame.active)continue;
-            const float nx=flame.x+flame.vx*step;
-            const float ny=flame.y+flame.vy*step;
-            const float travel=std::hypot(flame.vx,flame.vy)*step;
-            flame.remaining-=travel;
-            if(step<=0.0f || flame.remaining<=0.0f || blocked(this,nx,ny)){
+            if(step<=0.0f || flame.remaining<=0.0f){
                 flame.active=false;
                 continue;
             }
+            const float speed=std::hypot(flame.vx,flame.vy);
+            const float travel=std::min(speed*step,flame.remaining);
+            if(!(speed>0.001f) || !(travel>0.0f)){
+                flame.active=false;
+                continue;
+            }
+            const float nx=flame.x+flame.vx/speed*travel;
+            const float ny=flame.y+flame.vy/speed*travel;
+            if(wall_sweep(flame.x,flame.y,nx,ny)<=1.0f ||
+               flame.remaining<=travel){
+                flame.active=false;
+                continue;
+            }
+            flame.remaining-=travel;
             flame.x=nx;
             flame.y=ny;
         }
@@ -1193,26 +1266,36 @@ public:
         // Grenade launcher 947 travel and explosion event 374139560228209.
         for(auto& gl:source_gl_projectiles_){
             if(!gl.active)continue;
-            const float nx=gl.x+gl.vx*step;
-            const float ny=gl.y+gl.vy*step;
-            const float travel=std::hypot(gl.vx,gl.vy)*step;
-            bool explode=step<=0.0f || gl.remaining<=travel || blocked(this,nx,ny);
-            if(!explode){
-                for(std::size_t i=0;i<npcs_.count();++i){
-                    const auto* actor=npcs_.actor(i);
-                    if(!actor || !actor->alive)continue;
-                    const float dx=nx-actor->x;
-                    const float dy=ny-(actor->y-2.0f);
-                    if(dx*dx+dy*dy<=
-                       kSourceBulletHitRadius*kSourceBulletHitRadius){
-                        explode=true;
-                        break;
-                    }
-                }
-            }
-            if(explode){
+            if(step<=0.0f || gl.remaining<=0.0f){
                 gl.active=false;
                 spawn_source_gl_fragments(gl.x,gl.y,gl.base_angle);
+                stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
+                source_combat_set_feedback("BOOM",0.5f);
+                continue;
+            }
+            const float speed=std::hypot(gl.vx,gl.vy);
+            const float travel=std::min(speed*step,gl.remaining);
+            if(!(speed>0.001f) || !(travel>0.0f)){
+                gl.active=false;
+                continue;
+            }
+            const float nx=gl.x+gl.vx/speed*travel;
+            const float ny=gl.y+gl.vy/speed*travel;
+            float explode_t=wall_sweep(gl.x,gl.y,nx,ny);
+            for(std::size_t i=0;i<npcs_.count();++i){
+                const auto* actor=npcs_.actor(i);
+                if(!actor || !actor->alive)continue;
+                float t=0.0f;
+                if(segment_hit(gl.x,gl.y,nx,ny,
+                               actor->x,actor->y-2.0f,t) && t<explode_t)
+                    explode_t=t;
+            }
+            if(gl.remaining<=travel && explode_t>1.0f)explode_t=1.0f;
+            if(explode_t<=1.0f){
+                const float ix=gl.x+(nx-gl.x)*explode_t;
+                const float iy=gl.y+(ny-gl.y)*explode_t;
+                gl.active=false;
+                spawn_source_gl_fragments(ix,iy,gl.base_angle);
                 stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
                 source_combat_set_feedback("BOOM",0.5f);
                 continue;
@@ -3310,8 +3393,13 @@ public:
         if(!item || item->empty() || item->item_id==747 ||
            !player_.state().alive)return false;
         if(item_use_runtime_.busy() || source_throwable_.active())return false;
-        if(!source_throwable_.arm(item->item_id))return false;
+        const std::uint16_t throw_item=item->item_id;
+        if(!source_throwable_.arm(throw_item))return false;
         throw_slot_=slot;
+        throw_item_=throw_item;
+        if(const auto* spec=minidayz::stage1::SourceThrowable::spec_for_item(
+               throw_item); spec && spec->arm_sound && *spec->arm_sound)
+            stage2_audio_.play_original_combat_sound(spec->arm_sound,0.9f);
         source_furniture_feedback_="THROW: DRAG ON THE TOUCH SCREEN";
         source_furniture_feedback_seconds_=3.0f;
         return true;
@@ -3332,16 +3420,22 @@ public:
         const float dy=static_cast<float>(input.touch.py)-throw_drag_start_y_;
         if(std::hypot(dx,dy)<8.0f)return;
         const auto* item=inventory_.slot(throw_slot_);
-        if(!item || item->empty()){
+        if(!item || item->empty() || item->item_id!=throw_item_){
             source_throwable_.cancel();
             return;
         }
         // Source release: speed = distance * 1.5 and gravity = distance *
         // 0.75, with the drag vector as the release offset from the player.
+        const auto* throw_spec=minidayz::stage1::SourceThrowable::spec_for_kind(
+            source_throwable_.kind());
         if(!source_throwable_.throw_at(player_.state().x,player_.state().y,
                player_.state().x+dx,player_.state().y+dy))
             return;
+        if(throw_spec && throw_spec->throw_sound && *throw_spec->throw_sound)
+            stage2_audio_.play_original_combat_sound(
+                throw_spec->throw_sound,0.9f);
         (void)inventory_.remove(throw_slot_,1);
+        throw_item_=0;
         source_furniture_feedback_="THROWN";
         source_furniture_feedback_seconds_=2.0f;
     }
@@ -3407,21 +3501,24 @@ public:
     void advance_source_throwable(float dt) noexcept {
         const float step=std::isfinite(dt)&&dt>0.0f?dt:0.0f;
         if(step<=0.0f)return;
-        source_fire_.update(step);
-        source_flare_.update(step);
-        if(source_smoke_seconds_>0.0f)
-            source_smoke_seconds_=std::max(0.0f,source_smoke_seconds_-step);
+        for(auto& fire:source_fires_)fire.update(step);
+        for(auto& flare:source_flares_)flare.update(step);
+        for(auto& smoke:source_smokes_)
+            if(smoke.seconds>0.0f)
+                smoke.seconds=std::max(0.0f,smoke.seconds-step);
         // Molotov flames: source event 366874236958038 calls NPC_get_damage
         // 15 while an NPC overlaps t900/t901/t1389, under its parent event
         // 954764562717655 Every 0.1 seconds trigger.
-        while(source_fire_.take_damage_tick()){
-            for(std::size_t i=0;i<npcs_.count();++i){
-                const auto* npc=npcs_.actor(i);
-                if(npc && npc->alive &&
-                   std::hypot(npc->x-source_fire_.x(),npc->y-source_fire_.y())<=
-                       source_fire_.radius())
-                    npcs_.damage(i,minidayz::stage1::SourceThrowable::
-                        kSourceFireDamage,source_byt_hp_);
+        for(auto& fire:source_fires_){
+            while(fire.take_damage_tick()){
+                for(std::size_t i=0;i<npcs_.count();++i){
+                    const auto* npc=npcs_.actor(i);
+                    if(npc && npc->alive &&
+                       std::hypot(npc->x-fire.x(),npc->y-fire.y())<=
+                           fire.radius())
+                        npcs_.damage(i,minidayz::stage1::SourceThrowable::
+                            kSourceFireDamage,source_byt_hp_);
+                }
             }
         }
         for(auto& pellet:source_shrapnel_){
@@ -3467,25 +3564,69 @@ public:
                 visuals.active=false;
         }
         if(!source_throwable_.active())return;
-        const bool hit=source_throwable_.flying() &&
-            blocked(this,source_throwable_.x(),source_throwable_.y());
-        source_throwable_.update(step,hit);
+        // Sweep the throwable every <= 4 px so thin walls and fast throws
+        // cannot tunnel. Resting fuse time still ticks in the same frame.
+        if(source_throwable_.flying()){
+            float remaining=step;
+            int guard=0;
+            while(remaining>0.0001f && guard++<8192 &&
+                  source_throwable_.active()){
+                float sub=remaining;
+                if(source_throwable_.flying()){
+                    const float speed=std::hypot(source_throwable_.vx(),
+                                                 source_throwable_.vy());
+                    if(speed>0.001f)
+                        sub=std::min(remaining,
+                            std::max(0.002f,4.0f/speed));
+                    const float nx=source_throwable_.x()+
+                        source_throwable_.vx()*sub;
+                    const float ny=source_throwable_.y()+
+                        source_throwable_.vy()*sub;
+                    source_throwable_.update(sub,blocked(this,nx,ny));
+                }else source_throwable_.update(sub,false);
+                remaining-=sub;
+            }
+            if(remaining>0.0001f && source_throwable_.active())
+                source_throwable_.update(remaining,false);
+        }else source_throwable_.update(step,false);
         minidayz::stage1::SourceThrowable::Impact impact{};
         while(source_throwable_.take_impact(impact)){
+            const auto* impact_spec=
+                minidayz::stage1::SourceThrowable::spec_for_kind(impact.kind);
+            if(impact_spec && impact_spec->effect_sound &&
+               *impact_spec->effect_sound)
+                stage2_audio_.play_original_combat_sound(
+                    impact_spec->effect_sound,0.9f);
             switch(impact.type){
-            case minidayz::stage1::SourceThrowable::Impact::Type::fire:
-                source_fire_.start(impact.x,impact.y);
+            case minidayz::stage1::SourceThrowable::Impact::Type::fire: {
+                minidayz::stage1::SourceFireField* target=nullptr;
+                for(auto& fire:source_fires_)if(!fire.active()){
+                    target=&fire;break;}
+                if(!target)target=&source_fires_[
+                    source_fire_field_cursor_++%source_fires_.size()];
+                target->start(impact.x,impact.y);
                 break;
-            case minidayz::stage1::SourceThrowable::Impact::Type::flare_light:
-                source_flare_.start(impact.x,impact.y);
+            }
+            case minidayz::stage1::SourceThrowable::Impact::Type::flare_light: {
+                minidayz::stage1::SourceFlareLight* target=nullptr;
+                for(auto& flare:source_flares_)if(!flare.active()){
+                    target=&flare;break;}
+                if(!target)target=&source_flares_[
+                    source_fire_field_cursor_++%source_flares_.size()];
+                target->start(impact.x,impact.y);
                 break;
-            case minidayz::stage1::SourceThrowable::Impact::Type::smoke:
+            }
+            case minidayz::stage1::SourceThrowable::Impact::Type::smoke: {
                 // The source never sets a smoke fade time, so the area is
                 // drawn for a native ten seconds and does no damage.
-                source_smoke_x_=impact.x;
-                source_smoke_y_=impact.y;
-                source_smoke_seconds_=10.0f;
+                SourceSmokeField* target=nullptr;
+                for(auto& smoke:source_smokes_)if(smoke.seconds<=0.0f){
+                    target=&smoke;break;}
+                if(!target)target=&source_smokes_[
+                    source_smoke_cursor_++%source_smokes_.size()];
+                target->x=impact.x;target->y=impact.y;target->seconds=10.0f;
                 break;
+            }
             case minidayz::stage1::SourceThrowable::Impact::Type::explosion:
                 spawn_source_shrapnel(impact.x,impact.y);
                 break;
@@ -6447,17 +6588,23 @@ public:
                 source_throwable_.x(),source_throwable_.y(),1.0f,1.0f,
                 throw_depth+0.001f);
         }
-        if(source_fire_.active())
-            (void)renderer.draw_source_sprite(900,0,0,source_fire_.x(),
-                source_fire_.y(),1.0f,1.0f,throw_depth+0.001f);
-        if(source_flare_.active())
-            renderer.draw_solid_rect(source_flare_.x()-150.0f,
-                source_flare_.y()-150.0f,300.0f,300.0f,
+        for(const auto& fire:source_fires_){
+            if(!fire.active())continue;
+            (void)renderer.draw_source_sprite(900,0,0,fire.x(),
+                fire.y(),1.0f,1.0f,throw_depth+0.001f);
+        }
+        for(const auto& flare:source_flares_){
+            if(!flare.active())continue;
+            renderer.draw_solid_rect(flare.x()-150.0f,
+                flare.y()-150.0f,300.0f,300.0f,
                 C2D_Color32(255,190,90,40),throw_depth-0.001f);
-        if(source_smoke_seconds_>0.0f)
-            renderer.draw_solid_rect(source_smoke_x_-125.0f,
-                source_smoke_y_-125.0f,250.0f,250.0f,
+        }
+        for(const auto& smoke:source_smokes_){
+            if(smoke.seconds<=0.0f)continue;
+            renderer.draw_solid_rect(smoke.x-125.0f,
+                smoke.y-125.0f,250.0f,250.0f,
                 C2D_Color32(200,200,200,60),throw_depth-0.001f);
+        }
         for(const auto& pellet:source_shrapnel_){
             if(!pellet.active)continue;
             renderer.draw_solid_rect(pellet.x-1.5f,pellet.y-1.5f,3.0f,3.0f,
@@ -8339,9 +8486,16 @@ private:
             npc_ai.zed_fast_damage=8.0f;
         }
         npc_ai.day_mode=day_night_.day_mode();
-        // Target 1036 overlaps light family 1050 is not represented until
-        // the Step 7 light objects; night detection uses the 175 px rule.
+        // A burning thrown flare lights the 300 px area (t261 family 1050).
+        // Target 1036 overlapping that light counts as visible at night.
         npc_ai.player_in_light=false;
+        for(const auto& flare:source_flares_){
+            if(flare.active() && std::hypot(flare.x()-player_.state().x,
+                   flare.y()-player_.state().y)<=150.0f){
+                npc_ai.player_in_light=true;
+                break;
+            }
+        }
         npc_ai.player_alive=player_.state().alive;
         npc_ai.on_player_hit=[](void* context,float damage) noexcept {
             static_cast<WorldPreviewScene*>(context)
@@ -10423,8 +10577,15 @@ private:
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::stage1::SourceStimulant source_stimulant_{};
     minidayz::stage1::SourceThrowable source_throwable_{};
-    minidayz::stage1::SourceFireField source_fire_{};
-    minidayz::stage1::SourceFlareLight source_flare_{};
+    static constexpr std::size_t kSourceEffectFieldCount=4;
+    std::array<minidayz::stage1::SourceFireField,kSourceEffectFieldCount>
+        source_fires_{};
+    std::array<minidayz::stage1::SourceFlareLight,kSourceEffectFieldCount>
+        source_flares_{};
+    struct SourceSmokeField { float x{},y{},seconds{}; };
+    std::array<SourceSmokeField,kSourceEffectFieldCount> source_smokes_{};
+    std::size_t source_fire_field_cursor_{};
+    std::size_t source_smoke_cursor_{};
     struct SourceShrapnel {
         float x{},y{},vx{},vy{},life{};
         bool active{};
@@ -10446,9 +10607,9 @@ private:
     };
     std::array<SourceC4Visuals,4> source_c4_visuals_{};
     std::size_t throw_slot_{};
+    std::uint16_t throw_item_{};
     bool throw_drag_active_{};
     float throw_drag_start_x_{},throw_drag_start_y_{};
-    float source_smoke_x_{},source_smoke_y_{},source_smoke_seconds_{};
     minidayz::items::SourceSurvivalState source_survival_{};
     minidayz::items::CampfireSystem source_campfires_{};
     float source_dead_animation_elapsed_{};

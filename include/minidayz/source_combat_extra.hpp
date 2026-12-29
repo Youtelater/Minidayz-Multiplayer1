@@ -51,6 +51,16 @@ struct SourceRomeroAlt {
     static constexpr std::uint16_t kPelletDamage = 30;
     static constexpr std::uint16_t kPelletSpeed = 700;
     static constexpr std::uint8_t kPelletHsClass = 3;
+    // Verified item description: Spread 25-12, Aim Speed 3, Recoil 10,
+    // Run Penalty 2. Event 875054325568454 adds dispersion_pershot once
+    // after spawning the five pellets and subtracts 0.25 wear unless
+    // perk_wxnj==1.
+    static constexpr float kSpreadMax = 25.0f;
+    static constexpr float kSpreadMin = 12.0f;
+    static constexpr float kAimSpeed = 3.0f;
+    static constexpr float kRecoilPerShot = 10.0f;
+    static constexpr float kRunPenalty = 2.0f;
+    static constexpr float kWearHundredths = 25.0f;
 };
 constexpr std::uint16_t source_gl_ammo(std::uint16_t item) noexcept {
     // Reload table: 230/234 use item 105 (40mm Grenade Shot). Groza 184
@@ -508,17 +518,29 @@ inline std::uint32_t source_shot_particle_frame(std::uint16_t object,
 }
 
 // NPC_get_damage body (event 865556630856137) dispatches param0 by the
-// overlapped NPC object and writes param2 (damage) to its variable. Only
-// objects 1062 (param0 3), 716 (4), 849 (5) and 934 (12) scale damage:
-// param2*byt_hp when fs_buff is true, else param2*0.5*byt_hp.
+// overlapped NPC object and writes param2 (damage) to its variable. All six
+// walker bodies belong to damage family 1062; the switch branches are:
+// 491742047374310 (fs_buff NOT active): damage * byt_hp;
+// 392876742857508 (fs_buff active): damage * 0.5 * byt_hp.
+// Only 1062 (param0 3), 716 (4), 849 (5) and 934 (12) scale damage.
+constexpr std::uint16_t source_npc_damage_family(
+        std::uint16_t npc_object) noexcept {
+    switch(npc_object) {
+    case 600: case 206: case 582: case 583: case 586: case 587:
+        return 1062;
+    default:
+        return npc_object;
+    }
+}
 struct SourceNpcDamageMul { std::uint16_t object; float multiplier; };
 constexpr SourceNpcDamageMul source_npc_damage_multiplier(
         std::uint16_t npc_object,bool fs_buff,float byt_hp) noexcept {
-    switch(npc_object) {
+    switch(source_npc_damage_family(npc_object)) {
     case 1062: case 716: case 849: case 934:
-        return {npc_object, byt_hp*(fs_buff?1.0f:0.5f)};
+        return {source_npc_damage_family(npc_object),
+                byt_hp*(fs_buff?0.5f:1.0f)};
     default:
-        return {npc_object, 1.0f};
+        return {source_npc_damage_family(npc_object), 1.0f};
     }
 }
 

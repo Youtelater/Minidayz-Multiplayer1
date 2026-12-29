@@ -137,8 +137,11 @@ bool line_clear(NpcCollisionQuery blocked, void* context,
     const float dx = x2 - x1, dy = y2 - y1;
     const float distance = std::hypot(dx, dy);
     if (!(distance > 0.001f)) return true;
-    const int steps = static_cast<int>(distance / kLookStepPixels);
-    for (int i = 1; i < steps; ++i) {
+    // Sample every <= 8 px across the full segment, including both
+    // endpoints, so short-range walls are never skipped.
+    const int steps = std::max(1, static_cast<int>(
+        std::ceil(distance / kLookStepPixels)));
+    for (int i = 0; i <= steps; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(steps);
         if (blocked(context, x1 + dx * t, y1 + dy * t)) return false;
     }

@@ -43,8 +43,19 @@ int main() {
     assert(!spawn->warn_bullet_enabled && !spawn->dodge_enabled);
     assert(!spawn->chase && !spawn->warned && !spawn->attacking);
     assert(spawn->damage_type == 1);
+    assert(spawn->health == 60.0f); // Spawn_NPC var0 = 60
     assert(spawn->turret_speed == 600.0f ||
            (spawn->turret_speed >= 0.0f && spawn->turret_speed <= 100.0f));
+    // Walker bodies map to family 1062: full byt_hp without fs_buff, half
+    // byt_hp with fs_buff (NPC_get_damage 865556630856137).
+    initial.damage(0, 10.0f, 1.0f);
+    assert(initial.actor(0)->health == 50.0f);
+    initial.set_all_fs_buff(true);
+    initial.damage(0, 10.0f, 1.0f);
+    assert(initial.actor(0)->health == 45.0f);
+    initial.set_all_fs_buff(false);
+    initial.damage(0, 10.0f, 1.0f);
+    assert(initial.actor(0)->health == 35.0f);
 
     // Idle right until the Every 1 second state event; then MainLook 335 /
     // 180 degree sees the survivor straight ahead and chase starts. The
@@ -70,6 +81,20 @@ int main() {
     assert(runner->attack_distance > 51.0f);
     assert(runner->animation_index == 6u); // run_right
     assert(runner->x > walked_x);
+
+    // Line of sight samples short segments too: a wall 10 px away must block
+    // chase; the old 8 px interval skipped every sample below 16 px.
+    const auto short_wall = [](void*, float x, float y) noexcept {
+        return x >= 13.0f && x <= 16.0f && std::fabs(y) <= 20.0f;
+    };
+    NpcSystem blocked_close;
+    assert(blocked_close.spawn_at(0.0f, 0.0f, 0.0f, 1, 0x3333u));
+    advance(blocked_close, 4, 30.0f, 0.0f, short_wall, nullptr, ai);
+    assert(blocked_close.actor(0) && !blocked_close.actor(0)->chase);
+    NpcSystem open_close;
+    assert(open_close.spawn_at(0.0f, 0.0f, 0.0f, 1, 0x3334u));
+    advance(open_close, 4, 30.0f, 0.0f, nullptr, nullptr, ai);
+    assert(open_close.actor(0) && open_close.actor(0)->chase);
 
     // Attack trigger 667647323944931: body 600 must overlap target family
     // 1036 ([1062,178,[4,1036]]) before ShortLook 70 / 360 degrees can fire.
