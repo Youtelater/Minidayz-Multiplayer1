@@ -1010,8 +1010,8 @@ public:
         // verified description: spread 25-12, aim speed 3, recoil 10,
         // run penalty 2. The original clears player var27 on release, so
         // only an armed throwable (not a flying/resting one) blocks combat.
-        if(source_romero_alt_weapon(firearm)){
-            using Romero=SourceRomeroAlt;
+        if(minidayz::items::source_romero_alt_weapon(firearm)){
+            using Romero=minidayz::items::SourceRomeroAlt;
             if(!source_romero_spread_initialized_){
                 source_romero_spread_=Romero::kSpreadMax;
                 source_romero_spread_initialized_=true;
