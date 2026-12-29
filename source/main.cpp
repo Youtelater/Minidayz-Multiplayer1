@@ -5268,31 +5268,8 @@ public:
         source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
         if (npc_ready_) {
             // Step 6: original Map walker intelligence (controller 256).
-            // Difficulty start events set Zed_dmg/Zed_army_dmg/Zed_fast_dmg:
-            // Novice 6/8/6, Regular 9/13/7, Veteran and Legend 10/15/8.
-            minidayz::NpcAiContext npc_ai{};
-            if(selected_difficulty_==minidayz::SurvivalDifficulty::novice){
-                npc_ai.zed_damage=6.0f;
-                npc_ai.zed_army_damage=8.0f;
-                npc_ai.zed_fast_damage=6.0f;
-            }else if(selected_difficulty_==minidayz::SurvivalDifficulty::veteran){
-                npc_ai.zed_damage=10.0f;
-                npc_ai.zed_army_damage=15.0f;
-                npc_ai.zed_fast_damage=8.0f;
-            }
-            npc_ai.map_layout=true;
-            npc_ai.day_mode=day_night_.day_mode();
-            // Target 1036 overlaps light family 1050 is not represented until
-            // the Step 7 light objects; night detection uses the 175 px rule.
-            npc_ai.player_in_light=false;
-            npc_ai.player_alive=player_.state().alive;
-            npc_ai.on_player_hit=[](void* context,float damage) noexcept {
-                static_cast<WorldPreviewScene*>(context)
-                    ->source_apply_player_hit(false,damage);
-            };
-            npc_ai.player_hit_context=this;
             npcs_.update_original_ai(dt, player_.state().x, player_.state().y,
-                                     &WorldPreviewScene::blocked, this, npc_ai);
+                &WorldPreviewScene::blocked, this, make_npc_ai_context(true));
         }
         source_combat_update(input,dt);
         // The old 2-second synchronous world journal + survivor write
@@ -8304,10 +8281,37 @@ private:
             ? "A: ACTIVATE TERMINAL" : "A: TAKE SUPPLIES";
     }
 
+    minidayz::NpcAiContext make_npc_ai_context(bool map_layout) noexcept {
+        // Step 6: original walker intelligence (controller 256).
+        // Difficulty start events set Zed_dmg/Zed_army_dmg/Zed_fast_dmg:
+        // Novice 6/8/6, Regular 9/13/7, Veteran and Legend 10/15/8.
+        minidayz::NpcAiContext npc_ai{};
+        npc_ai.map_layout=map_layout;
+        if(selected_difficulty_==minidayz::SurvivalDifficulty::novice){
+            npc_ai.zed_damage=6.0f;
+            npc_ai.zed_army_damage=8.0f;
+            npc_ai.zed_fast_damage=6.0f;
+        }else if(selected_difficulty_==minidayz::SurvivalDifficulty::veteran){
+            npc_ai.zed_damage=10.0f;
+            npc_ai.zed_army_damage=15.0f;
+            npc_ai.zed_fast_damage=8.0f;
+        }
+        npc_ai.day_mode=day_night_.day_mode();
+        // Target 1036 overlaps light family 1050 is not represented until
+        // the Step 7 light objects; night detection uses the 175 px rule.
+        npc_ai.player_in_light=false;
+        npc_ai.player_alive=player_.state().alive;
+        npc_ai.on_player_hit=[](void* context,float damage) noexcept {
+            static_cast<WorldPreviewScene*>(context)
+                ->source_apply_player_hit(false,damage);
+        };
+        npc_ai.player_hit_context=this;
+        return npc_ai;
+    }
+
     void start_passage_encounters() noexcept {
         passage_npcs_.reset();
         passage_cache_feedback_=nullptr;
-        passage_hit_cooldown_=0.0f;
         passage_strike_cooldown_=0.0f;
         if (!bridge_crossing_.active()) return;
         (void)passage_npcs_.spawn_at(340,138,0,2,1);
@@ -8318,9 +8322,17 @@ private:
     void update_passage_encounters(bool strike,float dt) noexcept {
         if (!std::isfinite(dt) || dt<=0) return;
         const auto position=bridge_crossing_.position();
-        passage_npcs_.update(dt,position.x,position.y,
-            &minidayz::BridgeCrossing::npc_blocked,&bridge_crossing_);
-        passage_hit_cooldown_=std::max(0.0f,passage_hit_cooldown_-dt);
+        // Step 6: passage walkers use the decoded controller 256 AI.
+        // The passage is not the Construct "Map" layout, so the Map-only
+        // Walk timer is off (map_layout=false). A lethal hit leaves the trip.
+        auto npc_ai=make_npc_ai_context(false);
+        npc_ai.on_player_hit=[](void* context,float damage) noexcept {
+            auto* scene=static_cast<WorldPreviewScene*>(context);
+            scene->source_apply_player_hit(false,damage);
+            if(!scene->player_.state().alive) scene->bridge_crossing_.leave();
+        };
+        passage_npcs_.update_original_ai(dt,position.x,position.y,
+            &minidayz::BridgeCrossing::npc_blocked,&bridge_crossing_,npc_ai);
         passage_strike_cooldown_=std::max(0.0f,passage_strike_cooldown_-dt);
         auto nearest=passage_npcs_.count();
         float range=32.0f;
@@ -8339,11 +8351,6 @@ private:
             const auto tool=equipment_.equipped(minidayz::items::EquipmentSlot::hands);
             passage_npcs_.damage(nearest,tool ? 40.0f : 20.0f,source_byt_hp_);
             passage_strike_cooldown_=0.4f;
-        }
-        if (range<18 && passage_hit_cooldown_==0 && passage_npcs_.actor(nearest)->alive) {
-            source_apply_player_hit(false,10.0f);
-            passage_hit_cooldown_=1.0f;
-            if (!player_.state().alive) bridge_crossing_.leave();
         }
     }
 
@@ -10305,7 +10312,7 @@ private:
     minidayz::NpcSystem npcs_{};
     minidayz::NpcSystem passage_npcs_{};
     const char* passage_cache_feedback_{};
-    float passage_hit_cooldown_{},passage_strike_cooldown_{};
+    float passage_strike_cooldown_{};
     std::uint32_t world_seed_{};
     bool legacy_world_generation_{};
     bool legacy_split_roads_{};

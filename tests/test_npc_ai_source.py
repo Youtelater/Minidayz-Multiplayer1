@@ -262,4 +262,11 @@ for needle in ("minidayz::NpcAiContext", "update_original_ai",
                "player_in_light=false", "day_night_.day_mode()"):
     assert needle in main, needle
 assert re.search(r"(?<!passage_)npcs_\.update\(", main) is None
+# Passage encounters also use update_original_ai through the shared helper.
+assert "passage_npcs_.update(" not in main
+assert "passage_npcs_.update_original_ai(" in main
+assert "make_npc_ai_context(true)" in main
+assert "make_npc_ai_context(false)" in main
+assert "passage_hit_cooldown_" not in main
+assert "scene->bridge_crossing_.leave();" in main
 print("test_npc_ai_source: PASS")
