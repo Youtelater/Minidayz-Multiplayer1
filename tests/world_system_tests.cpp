@@ -1951,6 +1951,102 @@ void test_source_profiles() {
     assert(!minidayz::source_world_profile(255, p));
 }
 
+void test_source_unity_map_rules(){
+    using namespace minidayz;
+    // Unity 3.0.2 Game_events 3859276903081638 / 6153349823496056.
+    SourceMapOptions classic{};
+    const auto l0 = source_unity_map_rules(0, classic);
+    assert(l0.map_rows == 16 && l0.map_kx == 1 && l0.map_dy == 0 && l0.map_dx == 0);
+    assert(l0.map_left_end == 15 && l0.map_right_start == 17 && l0.map_skip_col == 16);
+    assert(l0.map_last_row == 15 && l0.map_rx == 17350 && l0.map_cols_gen == 16);
+    assert(l0.map_size_x == 16 && l0.map_size_y == 16 && l0.isle_split == 0);
+    assert(l0.map_three == 0 && l0.map_ext == 0 && l0.map_cx == 999999);
+    assert(l0.map_east == 36350);
+    for (const int level : {4, 5}) {
+        const auto rules = source_unity_map_rules(level, classic);
+        assert(rules.isle_split == 1 && rules.map_three == 1);
+        assert(rules.map_rows == 16 && rules.map_kx == 1);
+        assert(rules.map_left_end == 15 && rules.map_right_start == 17);
+        assert(rules.map_skip_col == 16 && rules.map_last_row == 15);
+        assert(rules.map_size_x == 16 && rules.map_size_y == 50);
+        assert(rules.map_cx == 35000 && rules.map_east == 52900);
+        assert(rules.map_ext == 0 && rules.map_cols_gen == 16);
+    }
+    // 32x32 modes (map_big == 1).
+    SourceMapOptions big1{}; big1.map_big = 1;
+    const auto b1 = source_unity_map_rules(0, big1);
+    assert(b1.isle_split == 0 && b1.map_rows == 32 && b1.map_dy == 16320 && b1.map_dx == 16320);
+    assert(b1.map_kx == 2 && b1.map_left_end == 31 && b1.map_right_start == 99999);
+    assert(b1.map_skip_col == -1 && b1.map_rx == 999999 && b1.map_cols_gen == 32);
+    assert(b1.map_size_x == 32 && b1.map_size_y == 32 && b1.map_last_row == 31);
+    assert(b1.map_ext == 0 && b1.map_three == 0 && b1.map_east == 36350);
+    const auto b1s = source_unity_map_rules(4, big1);
+    assert(b1s.isle_split == 1 && b1s.map_rows == 32 && b1s.map_dx == 16320 && b1s.map_dy == 16320);
+    assert(b1s.map_kx == 2 && b1s.map_left_end == 31 && b1s.map_right_start == 33);
+    assert(b1s.map_skip_col == 32 && b1s.map_rx == 33670 && b1s.map_cols_gen == 32);
+    assert(b1s.map_size_x == 32 && b1s.map_size_y == 66 && b1s.map_last_row == 31);
+    assert(b1s.map_ext == 16320 && b1s.map_three == 1 && b1s.map_cx == 51320);
+    assert(b1s.map_east == 69220);
+    // 64x64 modes (map_big == 2).
+    SourceMapOptions big2{}; big2.map_big = 2;
+    const auto b2 = source_unity_map_rules(0, big2);
+    assert(b2.map_rows == 64 && b2.map_dy == 48960 && b2.map_dx == 48960 && b2.map_kx == 8);
+    assert(b2.map_left_end == 63 && b2.map_right_start == 99999 && b2.map_skip_col == -1);
+    assert(b2.map_rx == 999999 && b2.map_cols_gen == 64);
+    assert(b2.map_size_x == 64 && b2.map_size_y == 64 && b2.map_last_row == 63);
+    assert(b2.map_ext == 32640 && b2.map_three == 0 && b2.map_east == 68990);
+    const auto b2s = source_unity_map_rules(5, big2);
+    assert(b2s.map_rows == 64 && b2s.map_dy == 48960 && b2s.map_dx == 48960 && b2s.map_kx == 8);
+    assert(b2s.map_left_end == 63 && b2s.map_right_start == 65 && b2s.map_skip_col == 64);
+    assert(b2s.map_rx == 66310 && b2s.map_cols_gen == 64);
+    assert(b2s.map_size_x == 64 && b2s.map_size_y == 98 && b2s.map_last_row == 63);
+    assert(b2s.map_ext == 48960 && b2s.map_three == 1 && b2s.map_cx == 83960);
+    assert(b2s.map_east == 101860);
+    // Source expression 342 is min(4, map_loc_mult), not max.
+    SourceMapOptions mult0 = big2; mult0.map_loc_mult = 0;
+    assert(source_unity_map_rules(0, mult0).map_kx == 4);
+    SourceMapOptions mult4 = big2; mult4.map_loc_mult = 4;
+    assert(source_unity_map_rules(0, mult4).map_kx == 16);
+    SourceMapOptions split1 = big1; split1.map_loc_mult = 0;
+    assert(source_unity_map_rules(4, split1).map_kx == 1);
+    // SEED_pubg disables the big-map sizes.
+    SourceMapOptions pubg = big2; pubg.seed_pubg = true;
+    const auto p = source_unity_map_rules(4, pubg);
+    assert(p.map_rows == 16 && p.map_dy == 0 && p.map_dx == 0 && p.map_kx == 1);
+    assert(p.map_left_end == 15 && p.map_right_start == 17 && p.map_size_y == 50);
+    // map_cols_gen reads the previous map_ext global; map_fs ignores it.
+    SourceMapOptions fs = classic; fs.map_fs = true;
+    assert(source_unity_map_rules(4, classic, 16320).map_cols_gen == 32);
+    assert(source_unity_map_rules(4, fs, 16320).map_cols_gen == 16);
+    // Source acid roll helper (random(100) < 34, only on level change).
+    assert(!source_unity_map_needs_acid_roll(true, 0, 1));
+    assert(!source_unity_map_needs_acid_roll(false, 1, 1));
+    assert(source_unity_map_needs_acid_roll(false, 0, 1));
+    assert(source_unity_map_acid_roll(true, 0, 1, 0, 1) == 0);
+    assert(source_unity_map_acid_roll(false, 0, 1, 0, 33) == 1);
+    assert(source_unity_map_acid_roll(false, 0, 1, 0, 34) == 0);
+    assert(source_unity_map_acid_roll(false, 1, 1, 1, 99) == 1);
+    // Unity 3.0.2 events 3854740437275218 / 7151969850732377 scale all
+    // nine location counters by map_kx when map_kx != 1.
+    WorldGenerationProfile scaled{};
+    assert(source_world_profile(5, scaled, true, &b1s));
+    assert(scaled.map_kx == 2 && scaled.isle_split && scaled.map_three);
+    assert(scaled.villages == 6 && scaled.militaries == 12 && scaled.cities == 6);
+    assert(scaled.hospitals == 4 && scaled.firestations == 4 && scaled.chaoshi == 4);
+    assert(scaled.gas_stations == 8 && scaled.roadside_cafes == 8 && scaled.lite_shop == 4);
+    assert(scaled.second_half_villages == 8 && scaled.second_half_militaries == 12);
+    assert(scaled.second_half_cities == 6 && scaled.second_half_hospitals == 4);
+    assert(scaled.second_half_firestations == 4 && scaled.second_half_chaoshi == 4);
+    WorldGenerationProfile unscaled{};
+    assert(source_world_profile(5, unscaled, true));
+    assert(unscaled.villages == 3 && unscaled.gas_stations == 4);
+    assert(unscaled.second_half_villages == 4 && unscaled.map_kx == 1);
+    // 32x32/64x64 Map layout support is not ported yet: reject, do not fake it.
+    WorldSystem big_world;
+    big_world.set_source_map_options(big1);
+    assert(!big_world.generate_from_source(123u, "Map", 0));
+}
+
 void test_original_map_layout_and_descriptors() {
     minidayz::WorldSystem world;
     constexpr std::uint32_t seed = 0x4d444159u;
@@ -4277,6 +4373,7 @@ int main() {
     test_original_roof_family_and_transparency();
     test_generated_object_instance_ids();
     test_source_profiles();
+    test_source_unity_map_rules();
     test_original_map_layout_and_descriptors();
     test_reported_world_seed_original_frame_integrity();
     test_original_car_overlay_uses_visible_source_layer();

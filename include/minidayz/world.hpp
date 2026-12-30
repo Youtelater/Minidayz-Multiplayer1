@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 #include "minidayz/generated/location_template_source.hpp"
+#include "minidayz/source_unity_map_rules.hpp"
 
 namespace minidayz {
 namespace items { class GroundLootSystem; }
@@ -190,26 +191,38 @@ struct WorldGenerationProfile {
     std::uint8_t map_size_y{16}; // active source loop range
     std::uint8_t grid_height{16}; // allocated Array height
     std::uint8_t second_half_start_y{};
-    std::uint8_t villages{};
-    std::uint8_t militaries{};
-    std::uint8_t cities{};
-    std::uint8_t hospitals{};
-    std::uint8_t firestations{};
-    std::uint8_t chaoshi{};
-    std::uint8_t gas_stations{};
-    std::uint8_t lite_shop{};
-    std::uint8_t roadside_cafes{};
-    std::uint8_t second_half_villages{};
-    std::uint8_t second_half_militaries{};
-    std::uint8_t second_half_cities{};
-    std::uint8_t second_half_hospitals{};
-    std::uint8_t second_half_firestations{};
-    std::uint8_t second_half_chaoshi{};
+    // Unity 3.0.2 map setup values (event 3859276903081638).
+    std::int32_t map_kx{1};
+    std::int32_t map_dx{};
+    std::int32_t map_dy{};
+    std::int32_t map_left_end{15};
+    std::int32_t map_right_start{17};
+    std::int32_t map_rows{16};
+    bool isle_split{};
+    bool map_three{};
+    // Quotas can exceed 255 after the source map_kx multiplier.
+    std::uint16_t villages{};
+    std::uint16_t militaries{};
+    std::uint16_t cities{};
+    std::uint16_t hospitals{};
+    std::uint16_t firestations{};
+    std::uint16_t chaoshi{};
+    std::uint16_t gas_stations{};
+    std::uint16_t lite_shop{};
+    std::uint16_t roadside_cafes{};
+    std::uint16_t second_half_villages{};
+    std::uint16_t second_half_militaries{};
+    std::uint16_t second_half_cities{};
+    std::uint16_t second_half_hospitals{};
+    std::uint16_t second_half_firestations{};
+    std::uint16_t second_half_chaoshi{};
 };
 
 // exact_service_quotas selects the root campaign's service counters; false retains v33-and-earlier world identity.
+// map_rules supplies Unity 3.0.2 map scaling; null uses the classic 16x16 defaults.
 bool source_world_profile(std::uint8_t level, WorldGenerationProfile& profile,
-                          bool exact_service_quotas = false) noexcept;
+                          bool exact_service_quotas = false,
+                          const SourceUnityMapRules* map_rules = nullptr) noexcept;
 
 // Source-backed dispatch descriptors extracted from the original generate_location function.
 inline constexpr std::size_t source_location_template_count() noexcept {
@@ -252,6 +265,18 @@ public:
     bool advance_source_generation();
     std::uint8_t generation_phase() const noexcept { return generation_phase_; }
     bool generation_complete() const noexcept { return generation_phase_ == 6; }
+    // Unity 3.0.2 map setup inputs for the next generation. The default is
+    // the original 16x16 campaign map. 32x32/64x64 Map layout support is not
+    // ported yet; generation rejects non-zero map_big.
+    void set_source_map_options(const SourceMapOptions& options) noexcept {
+        source_map_options_ = options;
+    }
+    const SourceMapOptions& source_map_options() const noexcept {
+        return source_map_options_;
+    }
+    const SourceUnityMapRules& source_map_rules() const noexcept {
+        return source_map_rules_;
+    }
     bool generate_procedural_grid(std::uint8_t level, std::uint32_t seed);
     bool build_map_markers(std::uint8_t level, std::uint32_t seed);
     std::size_t expand_map_element(std::uint8_t var1, std::uint8_t var2,
@@ -437,6 +462,8 @@ private:
     std::uint8_t generation_level_{};
     std::uint8_t generation_perk_dao_{};
     WorldGenerationProfile generation_poi_profile_{};
+    SourceMapOptions source_map_options_{};
+    SourceUnityMapRules source_map_rules_{};
     bool generation_is_map_{};
     // Source generate_mapgen_toelements stores proposals before crash,
     // bunker, radiation and road-vehicle functions consume randomness.

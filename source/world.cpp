@@ -281,7 +281,7 @@ std::uint16_t source_marker_type(std::uint16_t code, std::uint8_t level,
     }
 }
 
-bool place_poi_count(WorldGrid& grid, std::uint8_t count, std::uint16_t code,
+bool place_poi_count(WorldGrid& grid, std::uint16_t count, std::uint16_t code,
                      std::mt19937& rng, int min_y, int max_y) {
     if (count == 0) return true;
     if (grid.width() < 3 || min_y < 0 || max_y >= grid.height() || min_y > max_y) return false;
@@ -296,7 +296,7 @@ bool place_poi_count(WorldGrid& grid, std::uint8_t count, std::uint16_t code,
     const std::uint32_t y_bound = static_cast<std::uint32_t>(max_y - min_y + 1);
     const int max_attempts = static_cast<int>(grid.width()) *
                              static_cast<int>(grid.height()) * 64;
-    for (std::uint8_t placed = 0; placed < count; ++placed) {
+    for (std::uint16_t placed = 0; placed < count; ++placed) {
         bool found = false;
         for (int attempt = 0; attempt < max_attempts; ++attempt) {
             // The source stores at check_X - 1 and check_Y - 1.
@@ -470,28 +470,59 @@ bool WorldGrid::has_empty_3x3(int x, int y) const noexcept {
 }
 
 bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
-                          bool exact_service_quotas) noexcept {
+                          bool exact_service_quotas,
+                          const SourceUnityMapRules* map_rules) noexcept {
     p = {};
     p.map_size_x = 16;
     p.map_size_y = 16;
     p.grid_height = 16;
+    SourceUnityMapRules classic_rules{};
+    if (!map_rules) {
+        classic_rules = source_unity_map_rules(level, SourceMapOptions{});
+        map_rules = &classic_rules;
+    }
+    p.map_kx = map_rules->map_kx;
+    p.map_dx = map_rules->map_dx;
+    p.map_dy = map_rules->map_dy;
+    p.map_left_end = map_rules->map_left_end;
+    p.map_right_start = map_rules->map_right_start;
+    p.map_rows = map_rules->map_rows;
+    p.isle_split = map_rules->isle_split != 0;
+    p.map_three = map_rules->map_three != 0;
+    // Unity 3.0.2 events 3854740437275218 / 7151969850732377 multiply all
+    // nine location counters by map_kx when map_kx != 1.
+    const auto apply_map_kx = [&p, map_rules]() noexcept {
+        if (map_rules->map_kx == 1) return;
+        const std::uint32_t kx = static_cast<std::uint32_t>(map_rules->map_kx);
+        const auto scale = [kx](std::uint16_t& value) noexcept {
+            value = static_cast<std::uint16_t>(value * kx);
+        };
+        scale(p.villages); scale(p.militaries); scale(p.cities);
+        scale(p.hospitals); scale(p.firestations); scale(p.chaoshi);
+        scale(p.gas_stations); scale(p.roadside_cafes); scale(p.lite_shop);
+        scale(p.second_half_villages); scale(p.second_half_militaries);
+        scale(p.second_half_cities); scale(p.second_half_hospitals);
+        scale(p.second_half_firestations); scale(p.second_half_chaoshi);
+    };
 
     switch (level) {
     case 0:
         p.villages=20; p.cities=3; p.hospitals=1; p.firestations=1;
-        p.gas_stations=1; p.roadside_cafes=1; return true;
+        p.gas_stations=1; p.roadside_cafes=1; apply_map_kx(); return true;
     case 1:
         p.villages=15; p.militaries=2; p.cities=5; p.hospitals=2;
         p.firestations=2; p.chaoshi=1; p.gas_stations=2;
-        p.lite_shop=1; p.roadside_cafes=2; return true;
+        p.lite_shop=1; p.roadside_cafes=2; apply_map_kx(); return true;
     case 2:
         p.villages=6; p.militaries=4; p.cities=10; p.hospitals=3;
         p.firestations=3; p.chaoshi=1; p.gas_stations=3;
-        p.roadside_cafes=3; p.lite_shop=exact_service_quotas?1:0; return true;
+        p.roadside_cafes=3; p.lite_shop=exact_service_quotas?1:0;
+        apply_map_kx(); return true;
     case 3:
         p.villages=3; p.militaries=5; p.cities=11; p.hospitals=4;
         p.firestations=2; p.chaoshi=1; p.gas_stations=4;
-        p.roadside_cafes=4; p.lite_shop=exact_service_quotas?1:0; return true;
+        p.roadside_cafes=4; p.lite_shop=exact_service_quotas?1:0;
+        apply_map_kx(); return true;
     case 4:
         p.grid_height=33; p.second_half_start_y=18;
         p.villages=4; p.militaries=8; p.cities=6; p.hospitals=4;
@@ -505,7 +536,8 @@ bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
         // and level 5 retains that value along normal campaign travel.
         p.gas_stations=exact_service_quotas?4:8;
         p.roadside_cafes=exact_service_quotas?4:8;
-        p.lite_shop=exact_service_quotas?2:0; return true;
+        p.lite_shop=exact_service_quotas?2:0;
+        apply_map_kx(); return true;
     default:
         if (level != 5) return false;
         // The source's CurrentLevel > 4 and >= 4 branches combine a first
@@ -522,7 +554,8 @@ bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
         // and level 5 retains that value along normal campaign travel.
         p.gas_stations=exact_service_quotas?4:8;
         p.roadside_cafes=exact_service_quotas?4:8;
-        p.lite_shop=exact_service_quotas?2:0; return true;
+        p.lite_shop=exact_service_quotas?2:0;
+        apply_map_kx(); return true;
     }
 }
 
@@ -548,6 +581,7 @@ bool WorldSystem::initialize(std::uint32_t seed, WorldBounds bounds) noexcept {
     source_location_spawn_count_ = 0;
     generation_phase_ = 0;
     generation_level_ = 0;
+    source_map_rules_ = {};
     legacy_world_generation_ = false;
     legacy_split_roads_ = false;
     legacy_crash_coordinates_ = false;
@@ -666,9 +700,15 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     source_ground_patches_.clear();
     source_location_proposals_.clear();
     source_pond_patches_.clear();
+    if (source_map_options_.map_big < 0 || source_map_options_.map_big > 2) return false;
+    source_map_rules_ = source_unity_map_rules(level, source_map_options_,
+        source_map_rules_.map_ext);
+    // The Unity 32x32/64x64 Map layout, hotspots and larger world bounds are
+    // not ported yet. Reject those modes instead of generating a broken map.
+    if (source_map_options_.map_big != 0) return false;
     WorldGenerationProfile profile{};
     generation_poi_profile_ = {};
-    if (!source_world_profile(level, profile) ||
+    if (!source_world_profile(level, profile, false, &source_map_rules_) ||
         !grid_.resize(profile.map_size_x, profile.grid_height)) return false;
 
     seed_ = seed;
@@ -699,21 +739,24 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     // level>=4 second half Repeat(10). Each pass draws randy=choose(1..5)
     // and adds one to villages/cities/militaries/hospitals/firestations.
     const auto apply_source_bonus_pois = [&](int draws,
-            std::uint8_t& villages, std::uint8_t& cities,
-            std::uint8_t& militaries, std::uint8_t& hospitals,
-            std::uint8_t& firestations) noexcept {
+            std::uint16_t& villages, std::uint16_t& cities,
+            std::uint16_t& militaries, std::uint16_t& hospitals,
+            std::uint16_t& firestations) noexcept {
         for(int i=0;i<draws;++i){
             switch(source_floor_random_bounded(rng_,5u)){
-            case 0: villages=static_cast<std::uint8_t>(villages+1u); break;
-            case 1: cities=static_cast<std::uint8_t>(cities+1u); break;
-            case 2: militaries=static_cast<std::uint8_t>(militaries+1u); break;
-            case 3: hospitals=static_cast<std::uint8_t>(hospitals+1u); break;
-            default: firestations=static_cast<std::uint8_t>(firestations+1u); break;
+            case 0: ++villages; break;
+            case 1: ++cities; break;
+            case 2: ++militaries; break;
+            case 3: ++hospitals; break;
+            default: ++firestations; break;
             }
         }
     };
+    // Unity 3.0.2 event 475915567392596 uses Repeat(12 * map_kx) in the
+    // first half and Repeat(10 * map_kx) in the second half.
+    const int map_kx = std::max(1, static_cast<int>(profile.map_kx));
     if(level>4u)
-        apply_source_bonus_pois(12, profile.villages, profile.cities,
+        apply_source_bonus_pois(12 * map_kx, profile.villages, profile.cities,
             profile.militaries, profile.hospitals, profile.firestations);
     const int first_min_y = 1;
     // Floor(random(1,Map_size_Y)) has an exclusive end; for 16 rows it
@@ -743,7 +786,7 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
 
     if (profile.second_half_start_y != 0) {
         if(level>=4u)
-            apply_source_bonus_pois(10, profile.second_half_villages,
+            apply_source_bonus_pois(10 * map_kx, profile.second_half_villages,
                 profile.second_half_cities, profile.second_half_militaries,
                 profile.second_half_hospitals, profile.second_half_firestations);
         const int second_min_y = profile.second_half_start_y;
@@ -773,8 +816,11 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
     source_pond_patches_.clear();
     map_markers_.reserve(static_cast<std::size_t>(grid_.width()) * grid_.height());
     (void)seed; // The source uses one global random stream across generation stages.
+    source_map_rules_ = source_unity_map_rules(level, source_map_options_,
+        source_map_rules_.map_ext);
     WorldGenerationProfile profile{};
-    if(!source_world_profile(level,profile,source_exact_service_quotas_))return false;
+    if(!source_world_profile(level,profile,source_exact_service_quotas_,
+            &source_map_rules_))return false;
     for (std::uint8_t y = 0; y < grid_.height(); ++y) {
         for (std::uint8_t x = 0; x < grid_.width(); ++x) {
             const std::uint16_t source_code = grid_.at(x, y);
@@ -1547,8 +1593,10 @@ bool WorldSystem::generate_source_bunker_entrances() {
     };
     // Root 367378369903919: Sprite514.var1 <= 15 (opcode 3), so row 15
     // is eligible in the first half just like the second half's >= 17.
-    spawn(0,15,false);
-    if(generation_level_>=4)spawn(17,32,true);
+    spawn(0, source_map_rules_.map_left_end, false);
+    if(generation_level_>=4)
+        spawn(source_map_rules_.map_right_start,
+              source_map_rules_.map_right_start + 15, true);
     return true;
 }
 
@@ -1622,18 +1670,23 @@ bool WorldSystem::generate_source_radiation_sites(){
             spawn(selected,world_source::kOriginalRadioactivePickedSpawnAction);
         }
     };
+    const int map_kx = std::max(1, static_cast<int>(source_map_rules_.map_kx));
     if(generation_level_==3)
-        add_source_zone(0,15,2); // Source Repeat(2), Sprite514.var1<=15.
+        add_source_zone(0, source_map_rules_.map_left_end, 2);
     if(generation_level_>=4 && (legacy_site_generation_ || generation_perk_dao_!=7)){
-        add_source_zone(0,15,3);
-        add_source_zone(17,32,3);
+        // Unity 3.0.2 event 389956509163909 repeats 3 * map_kx per half and
+        // limits rows by map_left_end / map_right_start.
+        add_source_zone(0, source_map_rules_.map_left_end, 3 * map_kx);
+        add_source_zone(source_map_rules_.map_right_start,
+            source_map_rules_.map_right_start + 15, 3 * map_kx);
     }
     // Both source perk_dao==7 branches independently repeat six,
     // without a CurrentLevel condition. Keep earlier picked markers
     // excluded until the original temporary types are restored.
     if(!legacy_site_generation_ && generation_perk_dao_==7){
-        add_source_zone(0,15,6);
-        add_source_zone(17,32,6);
+        add_source_zone(0, source_map_rules_.map_left_end, 6);
+        add_source_zone(source_map_rules_.map_right_start,
+            source_map_rules_.map_right_start + 15, 6);
     }
     // Root Game_events 737222181568007 is a separate CurrentLevel >= 4
     // action in wuranqu. t621 is the Map b_exit at source x=17241, so the
@@ -1644,10 +1697,13 @@ bool WorldSystem::generate_source_radiation_sites(){
             layout_index,"items_on_ground");
         if(ground==0xffff)return false;
         const auto placed_index=placements_.size();
+        // Unity 3.0.2 event 737222181568007 uses random(1000, 16500 + map_dy).
+        const double terminal_max_y =
+            static_cast<double>(world_source::kOriginalRadiationTerminalMaxY) +
+            static_cast<double>(source_map_rules_.map_dy);
         const auto y=static_cast<float>(
             static_cast<double>(world_source::kOriginalRadiationTerminalMinY) +
-            source_random_unit(rng_)*static_cast<double>(
-                world_source::kOriginalRadiationTerminalMaxY -
+            source_random_unit(rng_)*(terminal_max_y -
                 world_source::kOriginalRadiationTerminalMinY));
         placements_.push_back({ground,
             world_source::kOriginalRadiationTerminalSprite,
@@ -1888,6 +1944,7 @@ void WorldSystem::reset() noexcept {
     source_location_spawn_count_ = 0;
     generation_phase_ = 0;
     generation_level_ = 0;
+    source_map_rules_ = {};
     legacy_world_generation_ = false;
     legacy_split_roads_ = false;
     legacy_crash_coordinates_ = false;
