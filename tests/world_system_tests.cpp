@@ -986,7 +986,8 @@ void test_original_radiation_site_world_generation(){
                 minidayz::world_source::kOriginalRadiationTerminalSpawnAction)continue;
             assert(terminal->x==minidayz::world_source::kOriginalRadiationTerminalX);
             assert(terminal->y>=minidayz::world_source::kOriginalRadiationTerminalMinY);
-            assert(terminal->y<=minidayz::world_source::kOriginalRadiationTerminalMaxY);
+            // Source random(1000,16500) upper bound is exclusive.
+            assert(terminal->y<minidayz::world_source::kOriginalRadiationTerminalMaxY);
             assert(terminal->width==174.0f && terminal->height==82.0f);
             assert(terminal->source_frame==0);
             assert(terminal->source_variable_0==1);
@@ -2687,12 +2688,29 @@ void test_every_source_level_quota() {
             const auto total = [](std::uint8_t first, std::uint8_t second) {
                 return static_cast<std::size_t>(first) + second;
             };
-            assert(count_code(world.grid(), 9) == total(profile.villages, profile.second_half_villages));
-            assert(count_code(world.grid(), 5) == total(profile.militaries, profile.second_half_militaries));
-            assert(count_code(world.grid(), 6) == total(profile.cities, profile.second_half_cities));
-            assert(count_code(world.grid(), 11) == total(profile.hospitals, profile.second_half_hospitals));
-            assert(count_code(world.grid(), 15) == total(profile.firestations, profile.second_half_firestations));
-            assert(count_code(world.grid(), 103) == total(profile.chaoshi, profile.second_half_chaoshi));
+            // Root 475915567392596 adds random POIs to the level-4/5
+            // counters before placement; compare the grid with the final
+            // counters retained by the world, not the base profile.
+            const auto& quotas=world.generation_poi_profile();
+            assert(count_code(world.grid(), 9) == total(quotas.villages, quotas.second_half_villages));
+            assert(count_code(world.grid(), 5) == total(quotas.militaries, quotas.second_half_militaries));
+            assert(count_code(world.grid(), 6) == total(quotas.cities, quotas.second_half_cities));
+            assert(count_code(world.grid(), 11) == total(quotas.hospitals, quotas.second_half_hospitals));
+            assert(count_code(world.grid(), 15) == total(quotas.firestations, quotas.second_half_firestations));
+            assert(count_code(world.grid(), 103) == total(quotas.chaoshi, quotas.second_half_chaoshi));
+            const auto added=[](std::uint8_t final_value,std::uint8_t base){
+                return static_cast<unsigned>(final_value)-base;
+            };
+            const unsigned first_bonus=level>4?added(quotas.villages,profile.villages)+
+                added(quotas.cities,profile.cities)+added(quotas.militaries,profile.militaries)+
+                added(quotas.hospitals,profile.hospitals)+added(quotas.firestations,profile.firestations):0u;
+            const unsigned second_bonus=level>=4?added(quotas.second_half_villages,profile.second_half_villages)+
+                added(quotas.second_half_cities,profile.second_half_cities)+added(quotas.second_half_militaries,profile.second_half_militaries)+
+                added(quotas.second_half_hospitals,profile.second_half_hospitals)+added(quotas.second_half_firestations,profile.second_half_firestations):0u;
+            assert(first_bonus==(level>4?12u:0u));
+            assert(second_bonus==(level>=4?10u:0u));
+            assert(quotas.chaoshi==profile.chaoshi &&
+                   quotas.second_half_chaoshi==profile.second_half_chaoshi);
             // Root generate_array_locations has NO SetAtXY values 99,
             // 50 or 51. Services replace original road Sprite514 markers
             // only after generate_array_tomap, preserving the road grid.
@@ -3068,12 +3086,25 @@ void test_level_four_split_grid() {
     assert(world.build_map_markers(4, 0x1234u));
     assert(world.grid().width() == 16 && world.grid().height() == 33);
 
-    assert(count_code(world.grid(), 9) == 8);
-    assert(count_code(world.grid(), 5) == 14);
-    assert(count_code(world.grid(), 6) == 9);
-    assert(count_code(world.grid(), 11) == 6);
-    assert(count_code(world.grid(), 15) == 6);
-    assert(count_code(world.grid(), 103) == 3);
+    // Root 475915567392596 adds 10 bonus draws to the level-4 second
+    // half; the final counters live in generation_poi_profile().
+    const auto& quotas=world.generation_poi_profile();
+    const auto total=[](std::uint8_t a,std::uint8_t b){
+        return static_cast<std::size_t>(a)+b;
+    };
+    assert(count_code(world.grid(), 9) == total(quotas.villages,quotas.second_half_villages));
+    assert(count_code(world.grid(), 5) == total(quotas.militaries,quotas.second_half_militaries));
+    assert(count_code(world.grid(), 6) == total(quotas.cities,quotas.second_half_cities));
+    assert(count_code(world.grid(), 11) == total(quotas.hospitals,quotas.second_half_hospitals));
+    assert(count_code(world.grid(), 15) == total(quotas.firestations,quotas.second_half_firestations));
+    assert(count_code(world.grid(), 103) == total(quotas.chaoshi,quotas.second_half_chaoshi));
+    assert(quotas.villages==4 && quotas.militaries==8 && quotas.cities==6 &&
+           quotas.hospitals==4 && quotas.firestations==4 && quotas.chaoshi==1);
+    const unsigned bonus=static_cast<unsigned>(quotas.second_half_villages-4u)+
+        (quotas.second_half_militaries-6u)+(quotas.second_half_cities-3u)+
+        (quotas.second_half_hospitals-2u)+(quotas.second_half_firestations-2u);
+    assert(bonus==10u);
+    assert(quotas.second_half_chaoshi==2);
 
     // The source uses check_Y 1..15 and 18..32, then stores at Y - 1.
     // Therefore actual rows 15 and 16 remain the two-row gap.
@@ -4097,7 +4128,7 @@ static void test_current_campaign_poi_buildings(){
     using namespace minidayz;
     // Root Array518 -> Sprite514 -> Array525 -> category7 primary Spawn.
     // Verify actual resident building instances, not only grid quotas.
-    constexpr unsigned hospitals[]={1,2,3,4,6,4};
+    constexpr unsigned base_hospitals[]={1,2,3,4,6,4};
     constexpr unsigned service[]={1,2,3,4,4,4};
     constexpr unsigned shops[]={0,1,1,1,2,2};
     for(std::uint8_t level=0;level<6;++level){
@@ -4111,6 +4142,13 @@ static void test_current_campaign_poi_buildings(){
         assert(world->begin_source_generation(0x526f6164u+level*173u,"Map",level,0,
             false,false,false,false,true,true,true,true,true,true,true,true,true));
         while(!world->generation_complete())assert(world->advance_source_generation());
+        const auto quotas=world->generation_poi_profile();
+        // Root 475915567392596 can add up to 12 + 10 bonus hospitals on
+        // level 5 and 10 on level 4's second half. The actual hospital
+        // count must use the final generated counters.
+        const unsigned expected_hospitals=static_cast<unsigned>(quotas.hospitals)+quotas.second_half_hospitals;
+        assert(expected_hospitals>=base_hospitals[level]);
+        assert(expected_hospitals<=base_hospitals[level]+(level==5?22u:level==4?10u:0u));
         unsigned hospital_markers=0;
         unsigned gas[2]={},cafe[2]={},shop[2]={},road[2]={};
         std::vector<std::vector<const WorldPlacement*>> by_marker(world->map_marker_count());
@@ -4163,7 +4201,7 @@ static void test_current_campaign_poi_buildings(){
             default:break;
             }
         }
-        assert(hospital_markers==hospitals[level]);
+        assert(hospital_markers==expected_hospitals);
         for(unsigned half=0;half<(level>=4?2u:1u);++half){
             // The original PickRandom does nothing when the eligible
             // road selection is exhausted; it never invents a new road.

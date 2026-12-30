@@ -1198,9 +1198,39 @@ public:
                 continue;
             }
             if(wall_t<=1.0f){
-                source_spawn_ground_impact(
-                    bullet.x+(sx-bullet.x)*wall_t,
-                    bullet.y+(sy-bullet.y)*wall_t);
+                const float hit_x=bullet.x+(sx-bullet.x)*wall_t;
+                const float hit_y=bullet.y+(sy-bullet.y)*wall_t;
+                // Root Bullets parameters 5202978245239527 /
+                // 8407650361789881: a non-fire object-1031 bullet that
+                // overlaps a linked standing 345 trunk hits that tree
+                // (chop/fall sounds, HP decrement, zero-HP drops). Native
+                // source_bullets_ are the player firearm bullets; flames
+                // and grenade launcher rounds use their own arrays.
+                std::size_t trunk=world_.placement_count();
+                if(blocked_at(this,hit_x,hit_y,&trunk)){
+                    minidayz::world_source::SourceTreeProjectileCollision
+                        collision{};
+                    collision.object=1031;
+                    collision.type="";
+                    collision.flag7=true;
+                    collision.collided_with_selected_trunk=true;
+                    const auto contact=minidayz::world_source::
+                        dispatch_source_tree_projectile_collision(
+                            world_,trunk,collision,ground_loot_,
+                            world_.source_random());
+                    if(contact.outcome!=
+                       minidayz::world_source::TreeHitOutcome::Rejected){
+                        play_tree_contact_cues(contact);
+                        if(contact.outcome==
+                           minidayz::world_source::TreeHitOutcome::Fallen){
+                            source_furniture_feedback_="TREE FELLED";
+                            source_furniture_feedback_seconds_=3.0f;
+                        }
+                        bullet.active=false;
+                        continue;
+                    }
+                }
+                source_spawn_ground_impact(hit_x,hit_y);
                 bullet.active=false;
                 continue;
             }
@@ -8939,22 +8969,25 @@ private:
                 }
             }
             // Original events 6437471853562815 / 7764770537466591
-            // pick door 349 by mask overlap with the roof or wall-zone.
-            if(overlap && (!player_in_wall || touching_wall)){
+            // pick door 349 by mask overlap with the roof (outside a wall)
+            // or with the picked wall346 (inside a wall). 7764770537466591
+            // is independent of the foundation pick 8794469330826744: a
+            // door overlapping the picked wall fades to 25% even when the
+            // nearest foundation does not overlap that wall.
+            if(overlap){
                 for(const auto i:source_door_indices_){
                     const auto* door=world_.placement(i);
                     if(!door || !world_.source_placement_active(*door))continue;
-                    bool picked=!player_in_wall &&
-                        source_house_sprites_overlap(*door,*roof);
-                    if(touching_wall && base){
+                    bool picked=false;
+                    if(player_in_wall){
                         for(const auto w:source_overlapping_wall_indices_){
                             const auto* wall=world_.placement(w);
-                            if(wall && source_picked_house_foundation_overlaps_wall(
-                                    *base,*wall) &&
-                               source_house_sprites_overlap(*door,*wall)){
+                            if(wall && source_house_sprites_overlap(*door,*wall)){
                                 picked=true;break;
                             }
                         }
+                    }else{
+                        picked=source_house_sprites_overlap(*door,*roof);
                     }
                     if(!picked)continue;
                     const float opacity=player_in_wall?0.25f:1.0f;
@@ -9668,8 +9701,28 @@ private:
         return true;
     }
 
-    void chop_facing_tree() noexcept {
+    void play_tree_contact_cues(
+            const minidayz::world_source::SourceTreeCollisionResult& result) noexcept {
         using minidayz::OriginalWorldSound;
+        constexpr const char* chop_names[]={"chop","chop2","chop3","chop4"};
+        constexpr OriginalWorldSound chop_cues[]={
+            OriginalWorldSound::chop1,OriginalWorldSound::chop2,
+            OriginalWorldSound::chop3,OriginalWorldSound::chop4
+        };
+        for (std::size_t i=0; i<4; ++i) {
+            if (std::strcmp(result.chop_sound,chop_names[i])==0) {
+                stage2_audio_.play_original_world_sound(chop_cues[i]);
+                break;
+            }
+        }
+        if (result.outcome==minidayz::world_source::TreeHitOutcome::Fallen) {
+            stage2_audio_.play_original_world_sound(
+                std::strcmp(result.fall_sound,"treefall_02")==0
+                    ? OriginalWorldSound::treefall02 : OriginalWorldSound::treefall03);
+        }
+    }
+
+    void chop_facing_tree() noexcept {
         using minidayz::PlayerFacing;
         using minidayz::items::EquipmentSlot;
         using minidayz::world_source::TreeHitOutcome;
@@ -9705,21 +9758,8 @@ private:
             3528035038609865ULL,2098275646157213ULL,622291358919957ULL,
             true,source_world_rule_wxnj_);
 
-        constexpr const char* chop_names[]{"chop","chop2","chop3","chop4"};
-        constexpr OriginalWorldSound chop_cues[]{
-            OriginalWorldSound::chop1,OriginalWorldSound::chop2,
-            OriginalWorldSound::chop3,OriginalWorldSound::chop4
-        };
-        for (std::size_t i=0; i<4; ++i) {
-            if (std::strcmp(result.chop_sound,chop_names[i])==0) {
-                stage2_audio_.play_original_world_sound(chop_cues[i]);
-                break;
-            }
-        }
+        play_tree_contact_cues(result);
         if (result.outcome==TreeHitOutcome::Fallen) {
-            stage2_audio_.play_original_world_sound(
-                std::strcmp(result.fall_sound,"treefall_02")==0
-                    ? OriginalWorldSound::treefall02 : OriginalWorldSound::treefall03);
             source_furniture_feedback_="TREE FELLED";
             source_furniture_feedback_seconds_=3.0f;
         }

@@ -667,6 +667,7 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     source_location_proposals_.clear();
     source_pond_patches_.clear();
     WorldGenerationProfile profile{};
+    generation_poi_profile_ = {};
     if (!source_world_profile(level, profile) ||
         !grid_.resize(profile.map_size_x, profile.grid_height)) return false;
 
@@ -693,6 +694,27 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
             source_random_unit(rng_)*(16500.0-1000.0)),373.0f};
         source_start_ready_=true;
     }
+    // Root 475915567392596 adds random POIs after the base quota event
+    // and before the six placement loops: level-5 first half Repeat(12),
+    // level>=4 second half Repeat(10). Each pass draws randy=choose(1..5)
+    // and adds one to villages/cities/militaries/hospitals/firestations.
+    const auto apply_source_bonus_pois = [&](int draws,
+            std::uint8_t& villages, std::uint8_t& cities,
+            std::uint8_t& militaries, std::uint8_t& hospitals,
+            std::uint8_t& firestations) noexcept {
+        for(int i=0;i<draws;++i){
+            switch(source_floor_random_bounded(rng_,5u)){
+            case 0: villages=static_cast<std::uint8_t>(villages+1u); break;
+            case 1: cities=static_cast<std::uint8_t>(cities+1u); break;
+            case 2: militaries=static_cast<std::uint8_t>(militaries+1u); break;
+            case 3: hospitals=static_cast<std::uint8_t>(hospitals+1u); break;
+            default: firestations=static_cast<std::uint8_t>(firestations+1u); break;
+            }
+        }
+    };
+    if(level>4u)
+        apply_source_bonus_pois(12, profile.villages, profile.cities,
+            profile.militaries, profile.hospitals, profile.firestations);
     const int first_min_y = 1;
     // Floor(random(1,Map_size_Y)) has an exclusive end; for 16 rows it
     // yields check_Y 1..15 and stores at Y-1 -> rows 0..14.
@@ -720,6 +742,10 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     if (!placed) return false;
 
     if (profile.second_half_start_y != 0) {
+        if(level>=4u)
+            apply_source_bonus_pois(10, profile.second_half_villages,
+                profile.second_half_cities, profile.second_half_militaries,
+                profile.second_half_hospitals, profile.second_half_firestations);
         const int second_min_y = profile.second_half_start_y;
         // Original second-half random(18,Map_size_Y+17) yields 18..32,
         // and Array writes at Y-1 -> rows 17..31; upper bound 33 excluded.
@@ -733,6 +759,7 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
         if (!placed) return false;
     }
 
+    generation_poi_profile_ = profile;
     generate_source_roads(grid_, level, profile.map_size_y, legacy_split_roads_);
     return true;
 }
@@ -1518,7 +1545,9 @@ bool WorldSystem::generate_source_bunker_entrances() {
         p.source_variable_2=second?1:0; // action 189279164815981
         p.source_map_marker_index=i+1;
     };
-    spawn(0,14,false);
+    // Root 367378369903919: Sprite514.var1 <= 15 (opcode 3), so row 15
+    // is eligible in the first half just like the second half's >= 17.
+    spawn(0,15,false);
     if(generation_level_>=4)spawn(17,32,true);
     return true;
 }
@@ -1594,31 +1623,32 @@ bool WorldSystem::generate_source_radiation_sites(){
         }
     };
     if(generation_level_==3)
-        add_source_zone(0,14,2); // Source Repeat(2), Sprite514.var1<15.
+        add_source_zone(0,15,2); // Source Repeat(2), Sprite514.var1<=15.
     if(generation_level_>=4 && (legacy_site_generation_ || generation_perk_dao_!=7)){
-        add_source_zone(0,14,3);
+        add_source_zone(0,15,3);
         add_source_zone(17,32,3);
     }
     // Both source perk_dao==7 branches independently repeat six,
     // without a CurrentLevel condition. Keep earlier picked markers
     // excluded until the original temporary types are restored.
     if(!legacy_site_generation_ && generation_perk_dao_==7){
-        add_source_zone(0,14,6);
+        add_source_zone(0,15,6);
         add_source_zone(17,32,6);
     }
     // Root Game_events 737222181568007 is a separate CurrentLevel >= 4
     // action in wuranqu. t621 is the Map b_exit at source x=17241, so the
-    // terminal x is fixed at 17291; y is random(1000,16500) inclusive.
+    // terminal x is fixed at 17291; y is random(1000,16500) with the
+    // Construct upper bound exclusive ([1000,16500)).
     if(generation_level_>=4){
         const auto ground=find_layer_index_by_name(
             layout_index,"items_on_ground");
         if(ground==0xffff)return false;
         const auto placed_index=placements_.size();
         const auto y=static_cast<float>(
-            world_source::kOriginalRadiationTerminalMinY +
-            source_floor_random_bounded(rng_,static_cast<std::uint32_t>(
+            static_cast<double>(world_source::kOriginalRadiationTerminalMinY) +
+            source_random_unit(rng_)*static_cast<double>(
                 world_source::kOriginalRadiationTerminalMaxY -
-                world_source::kOriginalRadiationTerminalMinY + 1)));
+                world_source::kOriginalRadiationTerminalMinY));
         placements_.push_back({ground,
             world_source::kOriginalRadiationTerminalSprite,
             world_source::kOriginalRadiationTerminalSpawnAction,

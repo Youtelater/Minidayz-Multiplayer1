@@ -302,6 +302,10 @@ int main() {
     assert(dodger.noise(250.0f, 100.0f, 200.0f, false) == 0);
     assert(dodger.noise(250.0f, 100.0f, 200.0f, true) == 1);
     dodging = dodger.actor(0);
+    // Zed_dodge 504148447857151 uses choose(80,-80), never a uniform
+    // -80..80 jitter. The actor faced right (0 deg) before the dodge.
+    assert(std::fabs(dodging->angle_deg - 80.0f) < 0.001f ||
+           std::fabs(dodging->angle_deg - 280.0f) < 0.001f);
     assert(dodging->dodging && dodging->x == 250.0f &&
            dodging->y == 100.0f);
     assert(!dodging->attack_bullet_enabled &&

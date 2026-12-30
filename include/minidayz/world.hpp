@@ -369,6 +369,11 @@ public:
     }
     std::uint8_t generation_level() const noexcept { return generation_level_; }
     std::uint8_t generation_perk_dao() const noexcept { return generation_perk_dao_; }
+    // Final POI quota counters after the root level-4/5 bonus draws
+    // (475915567392596). Valid after generate_procedural_grid succeeds.
+    const WorldGenerationProfile& generation_poi_profile() const noexcept {
+        return generation_poi_profile_;
+    }
     bool source_start_position(WorldPoint& point) const noexcept {
         if (!source_start_ready_) return false;
         point=source_start_position_;
@@ -431,6 +436,7 @@ private:
     void replay_source_location_transitions(const std::array<std::uint8_t,16*33>& previous) noexcept;
     std::uint8_t generation_level_{};
     std::uint8_t generation_perk_dao_{};
+    WorldGenerationProfile generation_poi_profile_{};
     bool generation_is_map_{};
     // Source generate_mapgen_toelements stores proposals before crash,
     // bunker, radiation and road-vehicle functions consume randomness.

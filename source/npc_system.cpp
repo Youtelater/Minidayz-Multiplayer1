@@ -209,8 +209,11 @@ void start_dodge(NpcActor& actor, float x, float y) noexcept {
     actor.dodging = true;
     actor.x = x;
     actor.y = y;
+    // Zed_dodge action 504148447857151 is choose(80,-80), not a uniform
+    // -80..80 jitter. Draw one value and select the first/second argument.
+    const bool first_choice = random_first_of_two(actor.random_state);
     actor.angle_deg = normalize_angle(actor.angle_deg +
-        random_symmetric(actor.random_state, kDodgeAngleJitter));
+        (first_choice ? kDodgeAngleJitter : -kDodgeAngleJitter));
     set_attack_bullet(actor, false);
     actor.warn_bullet_enabled = true;
     actor.warn_speed = kDodgeSpeed;
