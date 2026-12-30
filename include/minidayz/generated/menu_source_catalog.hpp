@@ -3,8 +3,8 @@
 #include <cstdint>
 namespace minidayz::menu {
 struct SourceMenuRecord { std::uint16_t localization_id; const char* name; const char* description; };
-// From root l_eng_ui.xml, IDs 101..133 / 151..183.
-inline constexpr std::size_t kSourceAchievementCount=33;
+// From root l_eng_ui.xml (Unity 3.0.2 English), IDs 101..134 / 151..184.
+inline constexpr std::size_t kSourceAchievementCount=34;
 inline constexpr SourceMenuRecord kSourceAchievements[] = {
   {101,"24 hours","Survive for 1/2/3 days"},
   {102,"Mummy","Stop bleeding 2/4/6 times"},
@@ -39,8 +39,9 @@ inline constexpr SourceMenuRecord kSourceAchievements[] = {
   {131,"Full Protection","Equip a complete protective suit with gas mask"},
   {132,"Unaccountably peckish","Cook human meat once"},
   {133,"Hell is Empty","Kill every type of infected on Legendary difficulty"},
+  {134,"You Shall Die","Kill an enemy with the Yamato's Judgement while Puncher is at level 2"},
 };
-// From root l_eng_ui.xml, survivor unlock IDs 71..79, 140..142.
+// From root l_eng_ui.xml (Unity 3.0.2 English), survivor unlock IDs 71..79, 140..142.
 inline constexpr std::size_t kSourceUnlockCount=12;
 inline constexpr SourceMenuRecord kSourceUnlocks[] = {
   {71,"Billy \"Red\"","Billy \"Red\"\nUnlock Requirement: Kill 5 zombies with any shotgun.\nDifficulty Requirement: -"},
@@ -56,8 +57,8 @@ inline constexpr SourceMenuRecord kSourceUnlocks[] = {
   {141,"Jasmine \"Lumber\"","Jasmine \"Lumber\"\nUnlock Requirement: Drop your karma to -100 and then rise it to +100 in a single run.\nDifficulty Requirement: \"Veteran\" or higher difficulty."},
   {142,"Aika \"Stringer\"","Aika \"Stringer\"\nUnlock Requirement: Complete 3 tasks from survivors in a single run.\nDifficulty Requirement: \"Veteran\" or higher difficulty."},
 };
-// From root l_eng_ui.xml, original weapon unlock requirement IDs.
-inline constexpr std::size_t kSourceWeaponUnlockCount=6;
+// From root l_eng_ui.xml (Unity 3.0.2 English), weapon unlock requirement IDs.
+inline constexpr std::size_t kSourceWeaponUnlockCount=7;
 inline constexpr SourceMenuRecord kSourceWeaponUnlocks[] = {
   {392,"MAC-10","MAC-10\nUnlock Requirement: Kill 200 infected in total with any pistols.\nDifficulty Requirement: \"Regular\" or higher difficulty.\nCurrent Progress:"},
   {393,"Saiga-12K","Saiga-12K\nUnlock Requirement: Kill 150 infected in total with any shotguns.\nDifficulty Requirement: \"Regular\" or higher difficulty.\nCurrent Progress:"},
@@ -65,5 +66,12 @@ inline constexpr SourceMenuRecord kSourceWeaponUnlocks[] = {
   {416,"AS-VAL","AS-VAL\nUnlock Requirement: Find 6 military crash sites in one run.\nDifficulty Requirement: \"Legendary\" or higher difficulty\nCurrent Progress:"},
   {418,"SV-98","SV-98\nUnlock Requirement: Make 200 headshot kills to infecteds with rifles.\n(Mosin Nagant, SKS ,SVD, Repeater).\nDifficulty Requirement: \"Veteran\" or higher difficulty.\nCurrent Progress:"},
   {420,"Milkor MGL","Milkor MGL\nUnlock Requirement: Kill \"The Tank\" 3 times with explosives.\nDifficulty Requirement: \"Legendary\" or higher difficulty\nCurrent Progress:"},
+  {1463,"OSV-96","OSV-96\nUnlock Requirement: Kill The Tank 20 times with bolt-action rifles.\n(Mosin Nagant, Sawn-off Mosin, SV-98, M70 Tundra)\nDifficulty Requirement: \"Legendary\" difficulty."},
 };
+// From Unity 3.0.2 Menu layout object 415 (t756 text).
+inline constexpr const char* kSourceUnityVersionLabel="MDZ+ v3.0.2";
+// From Unity 3.0.2 Menu_Events new-menu string.
+inline constexpr const char* kSourceNewGamePerksHint="Pick a difficulty and your perks.";
+// From Unity 3.0.2 Menu_Events Credits tab body text (object t1505).
+inline constexpr const char* kSourceUnityCredits="MDZ+ Expansion Edition by @Civert0 @NeonHamster仓鼠 | Unofficial Expanded MiniDayZ+ Multiplayer Mod (Formerly MDZ+ Reimagined) Not Affiliated with Bohemia Interactive®\nCopyright © 2017 Bohemia Interactive. All rights Reserved\nDAYZ® and Bohemia Interactive® are registered trademarks of Bohemia Interactive. DAYZ is created by Dean Hall.";
 } // namespace minidayz::menu

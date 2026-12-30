@@ -42,6 +42,9 @@ main=(ROOT/"source/main.cpp").read_text(encoding="utf-8")
 menu=(ROOT/"include/minidayz/boot_menu.hpp").read_text(encoding="utf-8")
 assert "BootPage" in menu and "menu_detail_open_" in main
 assert "kSourceAchievementCount" in main and "kSourceUnlockCount" in main
+# Unity 3.0.2 menu pass: source-derived version, credits page and its options row.
+assert "BootPage::credits" in main and "kSourceUnityCredits" in main
+assert "kSourceUnityVersionLabel" in main and "kCreditsButton" in menu
 assert "restore_continue_from_disk()" in main
 # The disabled Continue row is painted NO SAVE but still has a touch box.
 # It must ignore the touch rather than raising a false generation error.

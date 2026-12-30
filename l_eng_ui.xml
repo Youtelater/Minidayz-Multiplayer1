@@ -3211,7 +3211,7 @@ Health : 300
 <text>
 	<id>647</id>
 	<name>Exit the game?
-Progress in this mode will not be saved</name>
+Breach is saved after each cleared wave</name>
 </text>
 
 <text>
@@ -3355,4 +3355,233 @@ Find a bandage or tear your T-shirt into rags to bandage.</name>
 	<name>You can look around and pick berries from some bushes.</name>
 </text>
 
+<!--Map size plate (mod)-->
+<text>
+	<id>900</id>
+	<name>Map 16x16</name>
+</text>
+
+<text>
+	<id>901</id>
+	<name>Map 32x32</name>
+</text>
+
+<text>
+	<id>902</id>
+	<name>• Island size: 16x16 (classic) or 32x32 (4 times bigger, with 4 times more towns, bases, loot spots and cars). Every island of the run uses it.</name>
+</text>
+
+<text>
+	<id>903</id>
+	<name>Map 64x64</name>
+</text>
+
+<text>
+	<id>904</id>
+	<name>• Island size: 16x16 (classic), 32x32 (4 times bigger) or 64x64 (16 times bigger than the classic one). Very large: long loading, heavy on phones. Island 5 (radiation) stays 32x32; later islands are full size, some with a radiation side. Every island of the run uses it.</name>
+</text>
+
+<text>
+	<id>640</id>
+	<name>[Blood Fanger]
+A bloated, blood-soaked mutant. It screams first, raising the dead around it and driving the infected wild; left alive, it turns enraged - faster, tougher, and it shrugs off bullets.
+ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶
+Health: 1500 / 2250 (enraged)</name>
+</text>
+<text>
+	<id>1460</id>
+	<name>The Tank killed with a bolt-action rifle (Legendary): </name>
+</text>
+<text>
+	<id>1461</id>
+	<name>OSV-96 unlocked! It can now be found in bunker crates.</name>
+</text>
+<text>
+	<id>1462</id>
+	<name>I cannot build here.</name>
+</text>
+<text>
+	<id>1463</id>
+	<name>OSV-96
+Unlock Requirement: Kill The Tank 20 times with bolt-action rifles.
+(Mosin Nagant, Sawn-off Mosin, SV-98, M70 Tundra)
+Difficulty Requirement: "Legendary" difficulty.</name>
+</text>
+<text>
+	<id>1464</id>
+	<name>OSV-96
+Unlocked
+Spawn Locations: Underground bunkers (the big weapon crate)</name>
+</text>
+<text>
+	<id>676</id>
+	<name>Do you want to enter the irradiated submarine?</name>
+</text>
+<text>
+	<id>677</id>
+	<name>Do you want to leave the irradiated submarine?</name>
+</text>
+<text>
+	<id>678</id>
+	<name>Island B</name>
+</text>
+<text>
+	<id>679</id>
+	<name>Island C</name>
+</text>
+<text>
+	<id>701</id>
+	<name>UAZ light off-roader
+Can be reinforced (when reinforced, collisions cost no durability)
+Durability: 800
+Fuel tank: 150
+Speed: 225</name>
+</text>
+<text>
+	<id>702</id>
+	<name>Volga sedan
+Can be reinforced (when reinforced, collisions cost no durability)
+Durability: 550
+Fuel tank: 100
+Speed: 275</name>
+</text>
+<text>
+	<id>703</id>
+	<name>Humvee military vehicle
+Can be reinforced (when reinforced, collisions cost no durability)
+Durability: 800
+Fuel tank: 150
+Speed: 275</name>
+</text>
+<text>
+	<id>704</id>
+	<name>V3S truck
+Can be reinforced (when reinforced, collisions cost no durability), ramming damage +50%
+Durability: 800
+Fuel tank: 300
+Speed: 175</name>
+</text>
+<text>
+	<id>705</id>
+	<name>BRDM-2 amphibious armored car
+Can't be reinforced; collisions cost no durability; reduced bullet damage
+Durability: 800
+Fuel tank: 200
+Speed: 250</name>
+</text>
+<text>
+	<id>706</id>
+	<name>Ural M62 heavy motorcycle
+Durability: 100
+Fuel tank: 100
+Speed: 300</name>
+</text>
+<text>
+	<id>707</id>
+	<name>Camper RV
+A rolling home from before the outbreak. Park it and the cabin opens up: a door you can lock, a kitchen with a 9-slot trunk, room for barrels and a bed.
+Pack up and everything inside travels with you.
+Seats: 2. Can be armoured 3 times with metal sheets, less damage each time.
+Found at the airfield or outside the big mall, island 5 and beyond
+Durability: 1200
+Fuel tank: 200
+Speed: 164</name>
+</text>
+<text>
+	<id>708</id>
+	<name>Bell 47G
+A worn two-seat helicopter. Start the engine, let the rotor spin up, then climb. The higher you fly, the less can hit you.
+Low over a town it strikes roofs, poles, towers and trees. Land only on open ground.
+Seats: 2. The pilot cannot shoot, the passenger can.
+Repaired with a Blowtorch. Refuel with a canister or on a helipad.
+Found at the large airfield, island 5 and beyond, but not always. A destroyed one returns after a day.
+Durability: 400
+Fuel tank: 100</name>
+</text>
+<text>
+	<id>641</id>
+	<name>Infected Grenadier
+This infected still carries several unused grenades; attack it the right way and keep your distance.
+Health: 100 / 200 (radiation zone)</name>
+</text>
+<text>
+	<id>642</id>
+	<name>Wrecker
+One of this terrifying infected's limbs has withered away, replaced by a huge, powerful claw.
+Health: none / 1500 (radiation zone)</name>
+</text>
+<text>
+	<id>643</id>
+	<name>Heavy Armor Rebel
+One of the strongest hostile faction units, with fine weapons and the strongest armor.
+Health: 600</name>
+</text>
+<text>
+	<id>644</id>
+	<name>Ghillie Rebel
+One of the strongest hostile faction units, extremely stealthy and aggressive.
+Health: 300</name>
+</text>
+
+<!-- round 65 c: the Vergil achievement (id 34) -->
+<text>
+	<id>134</id>
+	<name>You Shall Die</name>
+</text>
+
+<text>
+	<id>184</id>
+	<name>Kill an enemy with the Yamato's Judgement while Puncher is at level 2</name>
+</text>
+<!--face shields (round 73)-->
+<text>
+	<id>709</id>
+	<name>Rubber Boat
+A small inflatable boat with an outboard motor. It runs on fuel like a car and goes only on water: drive it up to a beach to get off.
+Stop it at sea and step out: you stand in it, and can walk, fish and shoot from it. Walk off its edge and you swim.
+Seats: 4. Storage: 3 boxes. Repaired with a Car Tool Kit.
+Found on the water off the coasts.</name>
+</text>
+<text>
+	<id>710</id>
+	<name>UH-1Y Venom
+A twin-engine military helicopter: pilot, door gunner and three passengers. Faster and tougher than the Bell 47G.
+The door gunner fires an M134 minigun or a PKM from the right door. Swap the gun on the ground (X). Refuelling refills the belt.
+Seats: 5. Storage: 18 boxes. Repaired with a Blowtorch.
+Found on the airfield of the second island part (often damaged), or taken from the mercenaries' landing on an oil rig.</name>
+</text>
+<text>
+	<id>711</id>
+	<name>[UN Peacekeeper]
+Patrols the roads in squads of three, led by a soldier in a blue beret. They fight bandits and the infected, offer supplies to survivors and ask for help with missions.
+Some squads bring an armed lab researcher in a blue CBRN suit: short bursts of a flamethrower, then a suppressed Glock 17. It may carry the Blue Keycard.
+Some patrols come as a convoy: six troops and a white Humvee that drives behind them, its turret firing at what they fight. Nobody may drive it while one of them lives.
+Those with bad karma are shot on sight.
+ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶
+Health: 260</name>
+</text>
+
+<text>
+	<id>712</id>
+	<name>[Oil Rig Mercenary]
+Hired guns who hold the two oil rigs: guards who walk their rounds on every deck, men on the roofs and a sniper with an SV-98. They wear black or tan Gorka suits, gas masks and helmets and carry fully equipped AKMs. If one of them is hit, all of them know where the shot came from.
+While a drop box on the rig counts down, helicopters bring more of them.
+They have nothing to do with the UN: they shoot everybody on sight, killing them costs no karma, and the UN counts them as bandits. Their gear is almost ruined when they fall.
+ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶
+Health: 300 / 240 (sniper)</name>
+</text>
+<text>
+	<id>713</id>
+	<name>[Killa]
+The boss of the mercenaries, one on each oil rig. A former soldier in a Maska helmet, a black Gorka suit and a heavy M vest, with a black ALICE backpack and a PKM with every attachment.
+He walks slowly on the biggest deck, 2 to 4 guards never leave his side, and he takes a lot of bullets.
+ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶ ̶
+Health: 900</name>
+</text>
+<text>
+	<id>1472</id>
+	<name>World Rule: Deep Wounds
+• Bleeding has 3 stages: 1 to 3 bandages
+• Blades, heavy rounds, blasts cut deep</name>
+</text>
 </list>

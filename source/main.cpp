@@ -4108,6 +4108,9 @@ public:
                         input.touch.px,input.touch.py))){
                     if(menu_page_==minidayz::menu::BootPage::world_rules){
                         menu_page_=minidayz::menu::BootPage::difficulty;
+                    }else if(menu_page_==minidayz::menu::BootPage::credits){
+                        menu_page_=minidayz::menu::BootPage::options;
+                        menu_detail_scroll_=0;
                     }else if(menu_detail_open_ &&
                        (menu_page_==minidayz::menu::BootPage::achievements ||
                         menu_page_==minidayz::menu::BootPage::unlocks)){
@@ -4240,9 +4243,16 @@ public:
                     // a quiet ambient loop from muted emulator CSND output.
                     if(input.pressed & KEY_X)
                         stage2_audio_.play_item_pickup();
+                    if((input.pressed & KEY_Y) ||
+                        (tap && minidayz::menu::kCreditsButton.contains(
+                            input.touch.px,input.touch.py))){
+                        menu_page_=minidayz::menu::BootPage::credits;
+                        menu_detail_scroll_=0;
+                        return;
+                    }
                     if((input.pressed & KEY_A) ||
-                        (tap && input.touch.px>=64 && input.touch.px<=256 &&
-                                input.touch.py>=70 && input.touch.py<=117)){
+                        (tap && minidayz::menu::kOptionsSoundButton.contains(
+                            input.touch.px,input.touch.py))){
                         stage2_audio_.set_muted(!stage2_audio_.muted());
                         persist_menu_settings();
                         if(!stage2_audio_.muted() && menu_active_){
@@ -4253,6 +4263,18 @@ public:
                             if(rain_timer_.active())
                                 stage2_audio_.start_rain_loop(world_level_==4);
                         }
+                    }
+                } else if(menu_page_==minidayz::menu::BootPage::credits){
+                    if((input.pressed & (KEY_DUP|KEY_L)) && menu_detail_scroll_>0)
+                        --menu_detail_scroll_;
+                    if((input.pressed & (KEY_DDOWN|KEY_R)) && menu_detail_scroll_<8)
+                        ++menu_detail_scroll_;
+                    if(tap && input.touch.py>=150 && input.touch.py<206 &&
+                       menu_detail_scroll_<8)
+                        ++menu_detail_scroll_;
+                    if(input.pressed & KEY_A){
+                        menu_page_=minidayz::menu::BootPage::options;
+                        menu_detail_scroll_=0;
                     }
                 }
                 return;
@@ -5688,6 +5710,8 @@ public:
             };
             switch(menu_page_){
             case BootPage::main:{
+                renderer.draw_text(minidayz::menu::kSourceUnityVersionLabel,
+                    8.0f,10.0f,0.24f);
                 renderer.draw_text("MINI DAYZ",116.0f,8.0f,0.49f);
                 static constexpr float label_x[5]={
                     125.0f,125.0f,99.0f,134.0f,137.0f};
@@ -5737,6 +5761,8 @@ public:
             }
             case BootPage::difficulty:{
                 renderer.draw_text("SELECT DIFFICULTY",72.0f,18.0f,0.45f);
+                renderer.draw_text("PICK A DIFFICULTY AND YOUR PERKS.",
+                    61.0f,43.0f,0.24f);
                 for(std::size_t i=0;i<3;++i){
                     wood(minidayz::menu::kDifficultyRows[i],
                         difficulty_index_==i,true);
@@ -5792,20 +5818,72 @@ public:
                 break;
             case BootPage::options:{
                 renderer.draw_text("OPTIONS",111.0f,15.0f,0.50f);
-                const minidayz::menu::TouchBounds audio_row{64,70,256,117};
+                const auto& audio_row=minidayz::menu::kOptionsSoundButton;
                 wood(audio_row,false,true);
                 renderer.draw_text(stage2_audio_.muted()?"SOUND : OFF":"SOUND : ON",
-                    103.0f,87.0f,0.41f);
-                renderer.draw_text(stage2_audio_.ambience_status(),
-                    40.0f,195.0f,0.23f);
-                renderer.draw_text("A : SOUND    X : TEST",59.0f,129.0f,0.31f);
+                    103.0f,72.0f,0.41f);
+                renderer.draw_text("A: SOUND  X: TEST  Y: CREDITS",
+                    72.0f,108.0f,0.26f);
                 // Original UI localization contains Stick position and
                 // Language. On 3DS the Circle Pad is physical and the
                 // existing single-player translations are English only.
-                renderer.draw_text("STICK : 3DS CIRCLE PAD",58.0f,152.0f,0.28f);
-                renderer.draw_text("LANGUAGE : ENGLISH",75.0f,173.0f,0.28f);
+                renderer.draw_text("STICK : 3DS CIRCLE PAD",91.0f,127.0f,0.26f);
+                renderer.draw_text("LANGUAGE : ENGLISH",106.0f,144.0f,0.26f);
+                wood(minidayz::menu::kCreditsButton,false,true);
+                renderer.draw_text("CREDITS",139.0f,170.0f,0.34f);
+                renderer.draw_text(stage2_audio_.ambience_status(),
+                    40.0f,193.0f,0.22f);
                 // Audio status now owns this line; no overlapping FPS label.
                 back();
+                break;
+            }
+            case BootPage::credits:{
+                renderer.draw_text("CREDITS",125.0f,10.0f,0.47f);
+                renderer.draw_solid_rect(14.0f,32.0f,292.0f,168.0f,
+                    C2D_Color32(38,34,28,235),0.30f);
+                const char* cursor=minidayz::menu::kSourceUnityCredits;
+                std::size_t wrapped_line=0;
+                int displayed=0;
+                while(*cursor && wrapped_line<menu_detail_scroll_+8){
+                    while(*cursor==' '||*cursor=='\n'||*cursor=='\r')
+                        ++cursor;
+                    if(!*cursor)break;
+                    const char* end=cursor;
+                    const char* last_space=nullptr;
+                    int columns=0;
+                    while(*end && *end!='\n' && *end!='\r'){
+                        const unsigned char byte=
+                            static_cast<unsigned char>(*end);
+                        const std::size_t width=byte<0x80u?1u:
+                            (byte>>5u)==0x6u?2u:
+                            (byte>>4u)==0xEu?3u:4u;
+                        if(columns>=46)break;
+                        if(*end==' ')last_space=end;
+                        end+=width;
+                        ++columns;
+                    }
+                    const char* cut=end;
+                    if(*end && *end!='\n' && *end!='\r' &&
+                       last_space && last_space>cursor)
+                        cut=last_space;
+                    char line[256]{};
+                    std::size_t length=static_cast<std::size_t>(cut-cursor);
+                    if(length>=sizeof(line))length=sizeof(line)-1;
+                    std::memcpy(line,cursor,length);
+                    line[length]=0;
+                    if(wrapped_line>=menu_detail_scroll_ && displayed<8){
+                        renderer.draw_text(line,20.0f,
+                            40.0f+displayed*19.0f,0.26f);
+                        ++displayed;
+                    }
+                    cursor=cut;
+                    if(*cursor==' ')++cursor;
+                    ++wrapped_line;
+                }
+                renderer.draw_text("A/B : BACK   UP/DOWN : SCROLL",
+                    47.0f,203.0f,0.22f);
+                wood(minidayz::menu::kSubpageBack,false,true);
+                renderer.draw_text("B / TOUCH : BACK",91.0f,219.0f,0.36f);
                 break;
             }
             case BootPage::multiplayer:

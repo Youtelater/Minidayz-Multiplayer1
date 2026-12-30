@@ -32,6 +32,12 @@ int main(){
     assert(!kSkinPrevious.contains(160,170));
     assert(!kSkinNext.contains(160,170));
     assert(kSubpageBack.contains(160,223));
+    assert(kOptionsSoundButton.contains(160,70));
+    assert(kCreditsButton.contains(160,174));
+    assert(!kCreditsButton.contains(160,205));
+    assert(!kOptionsSoundButton.contains(160,174));
+    assert(static_cast<int>(BootPage::credits)!=
+           static_cast<int>(BootPage::options));
     assert(difficulty_at(160,80)==0);
     assert(difficulty_at(160,120)==1);
     assert(difficulty_at(160,165)==2);

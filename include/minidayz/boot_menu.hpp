@@ -27,7 +27,7 @@ struct TouchBounds {
 // the renderer and physical D-Pad selection.
 enum class BootPage : std::uint8_t {
     main, character, difficulty, world_rules, achievements, unlocks, options,
-    multiplayer
+    credits, multiplayer
 };
 enum class MenuEntry : std::uint8_t {
     continue_game, new_game, achievements, unlocks, options, none
@@ -67,6 +67,10 @@ inline constexpr TouchBounds kWorldRuleRows[2]={
     {38,65,282,98}, {38,105,282,138}
 };
 inline constexpr TouchBounds kWorldRulesStartButton{38,161,282,194};
+// 3DS Options page rows. Sound keeps its original 3DS adaptation slot;
+// Credits opens the Unity 3.0.2 credits page.
+inline constexpr TouchBounds kOptionsSoundButton{64,54,256,98};
+inline constexpr TouchBounds kCreditsButton{64,160,256,188};
 constexpr int world_rule_at(int x,int y) noexcept {
     for(int i=0;i<2;++i)
         if(kWorldRuleRows[i].contains(x,y))return i;

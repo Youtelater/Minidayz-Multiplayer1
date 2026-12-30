@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Extract original English MiniDAYZ achievements and character unlock text.
+"""Extract English MiniDAYZ achievements and character unlock text.
 
-Authoritative single-player text is l_eng_ui.xml in the repository ROOT;
-these are display records, not guesses about completion/progression state.
+Authoritative single-player text is l_eng_ui.xml in the repository ROOT
+(now the Unity 3.0.2 English source); these are display records, not
+guesses about completion/progression state.
 """
 from pathlib import Path
 import json
@@ -32,7 +33,8 @@ def load():
 def build():
     strings=load()
     achievements=[]
-    for n in range(33):
+    # Unity 3.0.2 adds achievement 34 "You Shall Die" (UI IDs 134/184).
+    for n in range(34):
         identifier=101+n
         description_id=151+n
         if identifier not in strings or description_id not in strings:
@@ -49,13 +51,14 @@ def build():
         "#pragma once","#include <cstddef>","#include <cstdint>",
         "namespace minidayz::menu {",
         "struct SourceMenuRecord { std::uint16_t localization_id; const char* name; const char* description; };",
-        "// From root l_eng_ui.xml, IDs 101..133 / 151..183.",
+        "// From root l_eng_ui.xml (Unity 3.0.2 English), IDs 101..134 / 151..184.",
         f"inline constexpr std::size_t kSourceAchievementCount={len(achievements)};",
         "inline constexpr SourceMenuRecord kSourceAchievements[] = {"
     ]
     for i,n,d in achievements:
         lines.append(f"  {{{i},{json.dumps(n,ensure_ascii=False)},{json.dumps(d,ensure_ascii=False)}}},")
-    weapon_ids=[392,393,394,416,418,420]
+    # Unity 3.0.2 adds OSV-96 (UI requirement ID 1463).
+    weapon_ids=[392,393,394,416,418,420,1463]
     weapons=[]
     for identifier in weapon_ids:
         if identifier not in strings:
@@ -64,7 +67,7 @@ def build():
         weapons.append((identifier,complete.splitlines()[0],complete))
     lines += [
         "};",
-        "// From root l_eng_ui.xml, survivor unlock IDs 71..79, 140..142.",
+        "// From root l_eng_ui.xml (Unity 3.0.2 English), survivor unlock IDs 71..79, 140..142.",
         f"inline constexpr std::size_t kSourceUnlockCount={len(unlocks)};",
         "inline constexpr SourceMenuRecord kSourceUnlocks[] = {"
     ]
@@ -72,13 +75,30 @@ def build():
         lines.append(f"  {{{i},{json.dumps(n,ensure_ascii=False)},{json.dumps(d,ensure_ascii=False)}}},")
     lines += [
         "};",
-        "// From root l_eng_ui.xml, original weapon unlock requirement IDs.",
+        "// From root l_eng_ui.xml (Unity 3.0.2 English), weapon unlock requirement IDs.",
         f"inline constexpr std::size_t kSourceWeaponUnlockCount={len(weapons)};",
         "inline constexpr SourceMenuRecord kSourceWeaponUnlocks[] = {",
     ]
     for i,n,d in weapons:
         lines.append(f"  {{{i},{json.dumps(n,ensure_ascii=False)},{json.dumps(d,ensure_ascii=False)}}},")
-    lines += ["};","} // namespace minidayz::menu",""]
+    version_label="MDZ+ v3.0.2"
+    new_game_hint="Pick a difficulty and your perks."
+    credits=(
+        "MDZ+ Expansion Edition by @Civert0 @NeonHamster\u4ed3\u9f20 | Unofficial Expanded "
+        "MiniDayZ+ Multiplayer Mod (Formerly MDZ+ Reimagined) Not Affiliated with "
+        "Bohemia Interactive\u00ae\n"
+        "Copyright \u00a9 2017 Bohemia Interactive. All rights Reserved\n"
+        "DAYZ\u00ae and Bohemia Interactive\u00ae are registered trademarks of Bohemia "
+        "Interactive. DAYZ is created by Dean Hall.")
+    lines += [
+        "};",
+        "// From Unity 3.0.2 Menu layout object 415 (t756 text).",
+        f"inline constexpr const char* kSourceUnityVersionLabel={json.dumps(version_label,ensure_ascii=False)};",
+        "// From Unity 3.0.2 Menu_Events new-menu string.",
+        f"inline constexpr const char* kSourceNewGamePerksHint={json.dumps(new_game_hint,ensure_ascii=False)};",
+        "// From Unity 3.0.2 Menu_Events Credits tab body text (object t1505).",
+        f"inline constexpr const char* kSourceUnityCredits={json.dumps(credits,ensure_ascii=False)};",
+        "} // namespace minidayz::menu",""]
     OUTPUT.parent.mkdir(parents=True,exist_ok=True)
     OUTPUT.write_text("\n".join(lines),encoding="utf-8")
     print(f"PASS: source menu records {len(achievements)} achievements, {len(unlocks)} character unlocks and {len(weapons)} weapon unlocks")
