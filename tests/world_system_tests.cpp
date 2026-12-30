@@ -30,6 +30,7 @@
 #include "minidayz/source_road_vehicle_geometry.hpp"
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/npc_system.hpp"
+#include "minidayz/source_npc_roster.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -3470,6 +3471,196 @@ void test_original_bunker_container_open_save_replay() {
     assert(world.placement(index)->source_variable_1==1);
 }
 
+void test_source_secret_location_caches_and_npc_markers() {
+    using namespace minidayz;
+    // Decoded create_map_location secret-cache item pools.
+    assert(kSourceSecretCacheDropPoolCount == 12);
+    assert(kSourceSecretCacheDropPools[0].marker_type == 24);
+    assert(kSourceSecretCacheDropPools[0].source_action_uid == 225506639841437ULL);
+    assert(kSourceSecretCacheDropPools[0].offset_x == 683 &&
+           kSourceSecretCacheDropPools[0].offset_y == 523);
+    assert(kSourceSecretCacheDropPools[0].item_count == 44 &&
+           kSourceSecretCacheDropPools[0].choose_one);
+    assert(kSourceSecretCacheDropPools[3].item_count == 39);
+    assert(kSourceSecretCacheDropPools[6].item_count == 20 &&
+           kSourceSecretCacheDropPools[6].items[0] == 1);
+    assert(kSourceSecretCacheDropPools[8].marker_type == 28);
+    assert(kSourceSecretCacheDropPools[8].items[0] == 20);
+    assert(kSourceSecretCacheDropPools[9].items[0] == 39);
+    assert(kSourceSecretCacheDropPools[10].items[0] == 24);
+    assert(kSourceSecretCacheDropPools[11].items[0] == 22);
+    assert(kSourceSecretCacheDropPools[11].offset_x == 387 &&
+           kSourceSecretCacheDropPools[11].offset_y == 535);
+
+    // Marker 24 cache: campfire 262, night light 261, Color_effect 670 and
+    // five crows 693 from branch 771312781706538 -> 348790484192299.
+    {
+        WorldSystem world;
+        assert(world.generate_from_source(6u, "Map", 0));
+        std::size_t marker_index = world.map_marker_count();
+        for (std::size_t i = 0; i < world.map_marker_count(); ++i) {
+            const auto* marker = world.map_marker(i);
+            if (marker && marker->marker_type == 24) { marker_index = i; break; }
+        }
+        assert(marker_index < world.map_marker_count());
+        const auto* marker = world.map_marker(marker_index);
+        const auto h = world_source::mapgen_hotspot(marker->cell_x, marker->cell_y);
+        const std::size_t owner = marker_index + 1;
+        std::size_t fire = world.placement_count(), light = world.placement_count();
+        std::size_t color = world.placement_count(), crows = 0;
+        for (std::size_t i = 0; i < world.placement_count(); ++i) {
+            const auto* p = world.placement(i);
+            if (!p || p->source_reload_marker != owner) continue;
+            if (p->object == 262) fire = i;
+            else if (p->object == 261) light = i;
+            else if (p->object == 670) color = i;
+            else if (p->object == 693) {
+                ++crows;
+                assert(p->layer == 18 && p->source_frame == 0);
+                assert(std::fabs(p->x - (h.x + 500.0f)) <= 500.01f);
+                assert(std::fabs(p->y - (h.y + 500.0f)) <= 500.01f);
+            }
+        }
+        assert(fire < world.placement_count());
+        assert(light < world.placement_count());
+        assert(color < world.placement_count());
+        assert(crows == 5);
+        const auto* f = world.placement(fire);
+        assert(f && f->layer == 18 && f->source_frame == 0 && f->source_animation == 0);
+        assert(f->width > 0.0f && f->height > 0.0f);
+        assert(f->source_variable_0 == 1 && f->source_variable_1 == 1);
+        assert(std::fabs(f->x - (h.x + 500.0f)) < 0.01f);
+        assert(std::fabs(f->y - (h.y + 500.0f)) < 0.01f);
+        const auto* l = world.placement(light);
+        assert(l && l->layer == 46 && l->width > 0.0f && l->height > 0.0f);
+        const auto* c = world.placement(color);
+        assert(c && c->layer == 47 && c->width > 0.0f && c->height > 0.0f);
+    }
+
+    // Marker 28 cache: closed bunker lootbox 796 with var0=103 at the exact
+    // source offset (branch 993549307845473 -> 383604741677199).
+    {
+        WorldSystem world;
+        assert(world.generate_from_source(17u, "Map", 0));
+        std::size_t marker_index = world.map_marker_count();
+        for (std::size_t i = 0; i < world.map_marker_count(); ++i) {
+            const auto* marker = world.map_marker(i);
+            if (marker && marker->marker_type == 28) { marker_index = i; break; }
+        }
+        assert(marker_index < world.map_marker_count());
+        const auto* marker = world.map_marker(marker_index);
+        const auto h = world_source::mapgen_hotspot(marker->cell_x, marker->cell_y);
+        std::size_t index = world.placement_count();
+        for (std::size_t i = 0; i < world.placement_count(); ++i) {
+            const auto* p = world.placement(i);
+            if (p && p->object == 796 &&
+                p->source_reload_marker == marker_index + 1) { index = i; break; }
+        }
+        assert(index < world.placement_count());
+        const auto* box = world.placement(index);
+        assert(box && box->layer == 18 && box->source_frame == 0);
+        assert(box->source_variable_0 == 103 && box->source_variable_1 == 0);
+        assert(box->width > 0.0f && box->height > 0.0f);
+        assert(std::fabs(box->x - (h.x + 601.0f)) < 0.01f);
+        assert(std::fabs(box->y - (h.y + 502.0f)) < 0.01f);
+        assert(world_source::source_bunker_lootbox_closed(*box));
+        assert(world.open_source_bunker_lootbox(index));
+    }
+
+    // Object 216 keeps its original marker frame/type and consumes once via
+    // source_variable_0, which is persisted by the sprite snapshot field.
+    {
+        WorldSystem world;
+        assert(world.generate_from_source(0x4d444159u, "Map", 0));
+        std::size_t index = world.placement_count();
+        for (std::size_t i = 0; i < world.placement_count(); ++i) {
+            const auto* p = world.placement(i);
+            if (p && p->object == 216 && p->source_frame != 0) { index = i; break; }
+        }
+        assert(index < world.placement_count());
+        const auto* marker = world.placement(index);
+        const auto uid = marker->runtime_uid;
+        assert(marker->source_frame >= 1 && marker->source_frame <= 31);
+        assert(marker->source_variable_0 == 0);
+        assert(world.consume_source_npc_marker(uid));
+        assert(!world.consume_source_npc_marker(uid));
+        assert(world.placement(index)->source_variable_0 == 1);
+        assert(world.placement(index)->source_frame == marker->source_frame);
+        const auto saved = world.capture_sprite_states();
+        assert(world.restore_sprite_states({}));
+        assert(world.placement(index)->source_variable_0 == 0);
+        assert(world.restore_sprite_states(saved));
+        assert(world.placement(index)->source_variable_0 == 1);
+        // Main gameplay uses the Zed_check 1500 px marker gate. A distant
+        // player must not trigger markers; a nearby player consumes the
+        // marker and spawns its decoded roster type.
+        NpcSystem streamed;
+        assert(streamed.initialize_streamed());
+        assert(streamed.update_source_markers(world, -1.0e6f, -1.0e6f) == 0);
+        assert(streamed.count() == 0);
+        std::size_t near_index = world.placement_count();
+        for (std::size_t i = 0; i < world.placement_count(); ++i) {
+            const auto* p = world.placement(i);
+            if (p && p->object == 216 && p->runtime_uid != 0 &&
+                p->source_variable_0 == 0) { near_index = i; break; }
+        }
+        assert(near_index < world.placement_count());
+        const auto* near_marker = world.placement(near_index);
+        const auto near_uid = near_marker->runtime_uid;
+        const float near_x = near_marker->x;
+        const float near_y = near_marker->y;
+        assert(near_marker->source_variable_2 == 0 ||
+               near_marker->source_variable_2 == 1 ||
+               near_marker->source_variable_2 == 7);
+        assert(streamed.update_source_markers(world, near_x, near_y) > 0);
+        assert(streamed.count() > 0);
+        assert(world.placement(near_index)->source_variable_0 == 1);
+        bool saw_marker_actor = false;
+        for (std::size_t i = 0; i < streamed.count(); ++i) {
+            const auto* actor = streamed.actor(i);
+            assert(actor && actor->alive);
+            assert(actor->spawn_type >= 1 && actor->spawn_type <= 31);
+            const auto* roster = source_npc_roster(actor->spawn_type);
+            assert(roster && roster->body_count > 0);
+            if (actor->source_marker_uid == near_uid) {
+                saw_marker_actor = true;
+                assert(actor->spawn_source_object == 216);
+            }
+        }
+        assert(saw_marker_actor);
+        const std::size_t count_after_first = streamed.count();
+        (void)streamed.update_source_markers(world, near_x, near_y);
+        for (std::size_t i = 0; i < streamed.count(); ++i)
+            assert(streamed.actor(i)->source_marker_uid != near_uid ||
+                   i < count_after_first);
+        // Decoded death event queues one kill and advances zombie kill count.
+        std::size_t victim = streamed.count();
+        for (std::size_t i = 0; i < streamed.count(); ++i) {
+            const auto* actor = streamed.actor(i);
+            if (actor && actor->alive && !actor->animal && !actor->survivor) {
+                victim = i; break;
+            }
+        }
+        if (victim < streamed.count()) {
+            const std::size_t kills_before = streamed.zed_kills();
+            const std::uint8_t type_before = streamed.actor(victim)->spawn_type;
+            streamed.damage(victim, 100000.0f);
+            assert(!streamed.actor(victim)->alive);
+            assert(streamed.zed_kills() == kills_before + 1);
+            NpcDeathEvent death{};
+            bool saw_death = false;
+            while (streamed.pop_death(death)) {
+                if (!death.animal && !death.survivor &&
+                    death.spawn_type == type_before) saw_death = true;
+            }
+            assert(saw_death);
+        }
+        const auto* first_placement = world.placement(0);
+        assert(first_placement && first_placement->object != 216);
+        assert(!world.consume_source_npc_marker(first_placement->runtime_uid));
+    }
+}
+
 void test_original_building_specific_loot_on_generated_world() {
     using namespace minidayz;
     using namespace minidayz::items;
@@ -4367,6 +4558,7 @@ int main() {
     test_original_house_loot_marker_spawns();
     test_original_box_drop_catalog();
     test_original_bunker_container_open_save_replay();
+    test_source_secret_location_caches_and_npc_markers();
     test_original_building_specific_loot_on_generated_world();
     test_every_source_mapped_house_spawn_chain();
     test_live_original_automatic_doors();

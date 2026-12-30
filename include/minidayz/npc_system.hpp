@@ -8,12 +8,19 @@
 namespace minidayz {
 
 struct NpcActor {
-    // Construct's Spawn_NPC creates a controller/eyes sprite (256) and a
-    // skin-specific body sprite. The source spawn marker (216) is not rendered.
+    // Construct's Spawn_NPC creates a controller/eyes sprite and a
+    // spawn-type-specific body sprite. The source spawn marker (216) is not
+    // rendered. Spawn type is Spawn_NPC Param3 (1..31); type 1 is the six
+    // original walker bodies.
     std::uint16_t source_object{206};
     std::uint16_t eyes_object{256};
+    std::uint16_t controller_object{256};
     std::uint16_t spawn_source_object{216};
+    std::uint8_t spawn_type{1};
     std::uint8_t skin_id{2};
+    // Decoded roster category (source body with idle/idle run/idle etc.).
+    bool animal{};
+    bool survivor{};
     float x{}, y{};
     float home_x{}, home_y{};
     // Spawn_NPC event 943134110152762 sets body var0 = 60 for all six
@@ -57,6 +64,20 @@ struct NpcActor {
     bool warn_bullet_enabled{};   // Bullet "b_warn" enabled
     bool turret_enabled{true};    // Turret enabled
     bool has_target{};            // Turret holds the survivor target
+    // World placement 216 runtime identity when spawned from a source
+    // marker; zero for direct test/passage spawns.
+    std::uint64_t source_marker_uid{};
+};
+
+// One decoded NPC death for the caller to process (kill stat, XP, drops).
+struct NpcDeathEvent {
+    std::uint16_t controller_object{};
+    std::uint16_t body_object{};
+    std::uint8_t spawn_type{};
+    bool animal{};
+    bool survivor{};
+    float x{}, y{};
+    std::uint64_t source_marker_uid{};
 };
 
 using NpcCollisionQuery = bool (*)(void*, float, float) noexcept;
@@ -82,8 +103,24 @@ struct NpcAiContext {
 class NpcSystem {
 public:
     bool initialize(const WorldSystem& world) noexcept;
+    // Original Map gameplay uses Zed_check's 1500 px marker gate instead of
+    // spawning every object 216 at world load. update_source_markers()
+    // consumes each marker once through WorldSystem and spawns its decoded
+    // spawn type (ordinary, bandit or airfield guard marker).
+    bool initialize_streamed() noexcept;
+    std::size_t update_source_markers(WorldSystem& world,
+                                      float player_x, float player_y) noexcept;
+    const std::vector<NpcDeathEvent>& deaths() const noexcept { return deaths_; }
+    bool pop_death(NpcDeathEvent& event) noexcept;
+    std::size_t zed_kills() const noexcept { return zed_kills_; }
     bool spawn_at(float x, float y, float spawn_offset, std::uint8_t skin_id,
                   std::uint64_t source_uid = 0) noexcept;
+    // Spawn_NPC Param3 (argument index 2) spawn type 1..31 from the decoded
+    // roster. Param4 (argument index 3) special flag is optional.
+    bool spawn_type_at(float x, float y, float spawn_offset,
+                       std::uint8_t spawn_type,
+                       std::uint64_t source_uid = 0,
+                       bool special = false) noexcept;
     void reset() noexcept;
     void update(float delta_seconds, float player_x, float player_y,
                 NpcCollisionQuery blocked = nullptr,
@@ -111,6 +148,9 @@ public:
 
 private:
     std::vector<NpcActor> actors_{};
+    std::vector<NpcDeathEvent> deaths_{};
+    std::size_t deaths_read_{};
+    std::size_t zed_kills_{};
     bool fs_buff_applied_{};
     float ai_state_tick_{};
     float ai_player_x_{};

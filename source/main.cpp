@@ -59,6 +59,7 @@
 #include "minidayz/source_c4.hpp"
 #include "minidayz/source_player_base_geometry.hpp"
 #include "minidayz/npc_system.hpp"
+#include "minidayz/source_npc_death.hpp"
 #include "minidayz/stage1_data_access.hpp"
 #include "minidayz/inventory.hpp"
 #include "minidayz/inventory_touch_layout.hpp"
@@ -4071,7 +4072,10 @@ public:
                 rebuild_source_furniture();
                 step4b_initialize_world_entities();
                 rebuild_source_interior_containers();
-                npc_ready_ = npcs_.initialize(world_);
+                npc_ready_ = npcs_.initialize_streamed();
+                if (npc_ready_)
+                    (void)npcs_.update_source_markers(world_,
+                        player_.state().x, player_.state().y);
                 new_game_generation_ = false;
                 menu_active_ = false;
                 stage2_audio_.set_environment_ambience(
@@ -5447,6 +5451,19 @@ public:
             source_survival_.complete_item(46,false);
         source_survival_.update_wound(0.0f,player_); // medical completion cancels Bleed
         if (npc_ready_) {
+            // Zed_check proximity spawn gate and decoded marker/bandit/
+            // airfield spawn types for object 216.
+            (void)npcs_.update_source_markers(world_,
+                player_.state().x, player_.state().y);
+            minidayz::NpcDeathEvent npc_death{};
+            while (npcs_.pop_death(npc_death)) {
+                // Decoded kill credit: XP is 8 for every zombie that is not
+                // source type 21 (type 21 is the chicken animal row here).
+                if (!npc_death.animal && !npc_death.survivor)
+                    (void)perks_.award_experience(
+                        minidayz::stage1::source_npc_death_xp(
+                            npc_death.spawn_type));
+            }
             // Step 6: original Map walker intelligence (controller 256).
             npcs_.update_original_ai(dt, player_.state().x, player_.state().y,
                 &WorldPreviewScene::blocked, this, make_npc_ai_context(true));
@@ -6572,6 +6589,7 @@ public:
             if (!renderer.draw_menu_art(0, 42.0f, 50.0f, 316.0f, 80.0f))
                 renderer.draw_text("MINI DAYZ", 76.0f, 72.0f, 1.05f);
             renderer.draw_text("3DS EDITION", 143.0f, 156.0f, 0.43f);
+            renderer.draw_text("MADE BY YOUTELATER", 137.0f, 172.0f, 0.29f);
             (void)renderer.draw_source_animation(
                 minidayz::stage1::kOriginalPlayerSkins[selected_skin_].object,
                 "idle_down",0,200.0f,193.0f,1.1f,1.1f,0.35f);

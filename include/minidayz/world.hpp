@@ -78,6 +78,57 @@ struct WorldMapMarker {
     std::uint16_t source_code{};
     std::uint16_t marker_type{};
 };
+
+// Decoded Spawn_drop pools from the original create_map_location secret-cache
+// branches: marker type 24 branch 771312781706538 -> 348790484192299 and
+// marker type 28 branch 993549307845473 -> 383604741677199. Item IDs and
+// offsets are the exact source values. Offsets are relative to the
+// pre-shift mapgen hotspot used by the native world. The native world now
+// stores these pools for the loot layer; they are not auto-added to ground
+// loot until the caller explicitly uses them.
+struct SourceSecretCacheDropPool {
+    std::uint16_t marker_type{};
+    std::uint64_t source_action_uid{};
+    std::int16_t offset_x{}, offset_y{};
+    const std::uint16_t* items{};
+    std::size_t item_count{};
+    bool choose_one{};
+};
+inline constexpr std::uint16_t kSourceSecretCachePoolA[] = {
+    25, 3, 1, 256, 254, 20, 24, 202, 13, 14, 17,
+    25, 3, 1, 256, 254, 20, 24, 202, 13, 14, 17,
+    303, 352, 260, 402, 154, 155, 156, 157, 34, 261, 164,
+    52, 42, 38, 38, 37, 364, 306, 167, 138, 195, 231
+};
+inline constexpr std::uint16_t kSourceSecretCachePoolB[] = {
+    18, 250, 257, 300, 301, 354, 356, 357, 402, 151, 152, 153,
+    155, 156, 157, 161, 12, 13, 14, 15, 16, 17, 450, 400, 401,
+    451, 360, 304, 264, 21, 165, 166, 58, 169, 170, 69, 138,
+    195, 231
+};
+inline constexpr std::uint16_t kSourceSecretCachePoolC[] = {
+    1, 2, 3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 20, 30, 30, 32, 31, 33
+};
+inline constexpr std::uint16_t kSourceSecretCachePoolItem20[] = {20};
+inline constexpr std::uint16_t kSourceSecretCachePoolItem39[] = {39};
+inline constexpr std::uint16_t kSourceSecretCachePoolItem24[] = {24};
+inline constexpr std::uint16_t kSourceSecretCachePoolItem22[] = {22};
+inline constexpr SourceSecretCacheDropPool kSourceSecretCacheDropPools[] = {
+    {24, 225506639841437ULL, 683, 523, kSourceSecretCachePoolA, 44, true},
+    {24, 136266909489473ULL, 657, 612, kSourceSecretCachePoolA, 44, true},
+    {24, 672679642905230ULL, 533, 676, kSourceSecretCachePoolA, 44, true},
+    {24, 200822176505037ULL, 627, 441, kSourceSecretCachePoolB, 39, true},
+    {24, 791979968184069ULL, 481, 368, kSourceSecretCachePoolB, 39, true},
+    {24, 387497679074922ULL, 326, 579, kSourceSecretCachePoolB, 39, true},
+    {24, 911536437694695ULL, 469, 503, kSourceSecretCachePoolC, 20, true},
+    {24, 263146132602180ULL, 533, 512, kSourceSecretCachePoolC, 20, true},
+    {28, 777279323635218ULL, 385, 471, kSourceSecretCachePoolItem20, 1, false},
+    {28, 734870290148168ULL, 415, 487, kSourceSecretCachePoolItem39, 1, false},
+    {28, 272258800028439ULL, 381, 511, kSourceSecretCachePoolItem24, 1, false},
+    {28, 748281873513561ULL, 387, 535, kSourceSecretCachePoolItem22, 1, false},
+};
+inline constexpr std::size_t kSourceSecretCacheDropPoolCount =
+    sizeof(kSourceSecretCacheDropPools) / sizeof(kSourceSecretCacheDropPools[0]);
 // Sparse original Tilemap230 SetTile result for one Mapgen514 location.
 struct WorldScatterTile { std::uint16_t local_index{}, original_frame{}; };
 struct WorldScatterPatch {
@@ -298,6 +349,11 @@ public:
     const WorldPlacement* placement(std::size_t index) const noexcept;
     const WorldPlacement* placement_by_instance_id(std::uint64_t id) const noexcept;
     const WorldPlacement* placement_by_id(std::uint32_t id) const noexcept;
+    // Original object 216 zed_resp markers are consumed once by Spawn_NPC.
+    // source_variable_0 stores the original consumed state (0 -> 1) and is
+    // persisted by the existing WorldSpriteState.source_variable_0 field.
+    // source_frame remains the original marker frame/spawn type.
+    bool consume_source_npc_marker(std::uint64_t runtime_uid) noexcept;
     // Apply an event-resolved original sprite frame to ONE existing instance.
     // Reject nonexistent atlas frames rather than drawing a guessed image.
     // Does not itself infer the triggering event, audio, collision or drops.
@@ -477,6 +533,7 @@ private:
     std::vector<SourceLocationProposal> source_location_proposals_{};
     bool generate_source_location_proposals(std::uint8_t level);
     bool materialize_source_locations();
+    bool add_source_secret_cache_placements(std::size_t marker_index);
     bool build_source_location_terrain(std::size_t marker_index);
     bool generate_source_crash_sites();
     bool generate_source_bunker_entrances();

@@ -1,6 +1,7 @@
 #include "minidayz/npc_system.hpp"
 #include "minidayz/source_combat_extra.hpp"
 #include "minidayz/source_equipment_animation.hpp"
+#include "minidayz/source_npc_roster.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -92,40 +93,21 @@ FacingSector sector_for_angle(float angle_deg) noexcept {
     if (angle >= 225.0f && angle < 315.0f) return FacingSector::up;
     return FacingSector::right;
 }
-// Source body animation order: idle 0..3 (down/up/right/left),
-// run 4..7 (down/up/right/left), attack 8..11 (down/left/up/right),
-// walk 12..15 (down/up/left/right).
-std::uint8_t idle_animation(FacingSector sector) noexcept {
+SourceNpcDirection npc_direction(FacingSector sector) noexcept {
     switch (sector) {
-    case FacingSector::down: return 0u;
-    case FacingSector::up: return 1u;
-    case FacingSector::left: return 3u;
-    case FacingSector::right: default: return 2u;
+    case FacingSector::down: return SourceNpcDirection::down;
+    case FacingSector::up: return SourceNpcDirection::up;
+    case FacingSector::left: return SourceNpcDirection::left;
+    case FacingSector::right: default: return SourceNpcDirection::right;
     }
 }
-std::uint8_t run_animation(FacingSector sector) noexcept {
-    switch (sector) {
-    case FacingSector::down: return 4u;
-    case FacingSector::up: return 5u;
-    case FacingSector::left: return 7u;
-    case FacingSector::right: default: return 6u;
-    }
-}
-std::uint8_t attack_animation(FacingSector sector) noexcept {
-    switch (sector) {
-    case FacingSector::down: return 8u;
-    case FacingSector::left: return 9u;
-    case FacingSector::up: return 10u;
-    case FacingSector::right: default: return 11u;
-    }
-}
-std::uint8_t walk_animation(FacingSector sector) noexcept {
-    switch (sector) {
-    case FacingSector::down: return 12u;
-    case FacingSector::up: return 13u;
-    case FacingSector::left: return 14u;
-    case FacingSector::right: default: return 15u;
-    }
+bool pose_index(std::uint16_t object, SourceNpcPose pose,
+                FacingSector sector, std::uint8_t& index) noexcept {
+    std::uint16_t found = 0;
+    if (!source_npc_pose_index(object, pose, npc_direction(sector), found))
+        return false;
+    index = static_cast<std::uint8_t>(found);
+    return true;
 }
 bool overlaps_target(const NpcActor& actor, float x, float y) noexcept {
     return std::fabs(actor.x - x) < 2.0f * kBodyHalfExtent &&
@@ -260,23 +242,26 @@ void update_actor_animation(NpcActor& actor, float dt) noexcept {
     bool has_pose = false;
     std::uint8_t wanted = actor.animation_index;
     const FacingSector sector = sector_for_angle(actor.angle_deg);
-    if (actor.attacking) {
-        wanted = attack_animation(sector);
-        has_pose = true;
-    } else if ((actor.chase || actor.warned) && !actor.walking &&
-               !actor.dodging) {
-        wanted = actor.attack_distance > kRunAnimationDistance
-            ? run_animation(sector) : walk_animation(sector);
+    // Only bodies with original dodge_* animations (956/982) enter this
+    // branch; the six walker bodies keep the previous authored pose.
+    if (actor.dodging && pose_index(actor.source_object, SourceNpcPose::dodge,
+                                    sector, wanted)) {
         has_pose = true;
     }
-    if (!actor.chase && !actor.warned && !actor.attacking) {
-        wanted = actor.walking ? walk_animation(sector)
-                               : idle_animation(sector);
+    if (!has_pose && actor.attacking &&
+        pose_index(actor.source_object, SourceNpcPose::attack, sector, wanted))
         has_pose = true;
-    }
-    // The six walker bodies have only idle/run/attack/walk poses. The
-    // original dodge_* Set animation calls therefore have no source frame;
-    // keep the last authored pose instead of inventing dodge artwork.
+    if (!has_pose && !actor.attacking &&
+        (actor.chase || actor.warned) && !actor.walking && !actor.dodging &&
+        pose_index(actor.source_object,
+            actor.attack_distance > kRunAnimationDistance
+                ? SourceNpcPose::run : SourceNpcPose::walk, sector, wanted))
+        has_pose = true;
+    if (!has_pose && !actor.chase && !actor.warned && !actor.attacking &&
+        pose_index(actor.source_object,
+            actor.walking ? SourceNpcPose::walk : SourceNpcPose::idle,
+            sector, wanted))
+        has_pose = true;
     if (!has_pose) return;
     if (actor.animation_index != wanted) {
         actor.animation_index = wanted;
@@ -346,6 +331,93 @@ bool NpcSystem::initialize(const WorldSystem& world) noexcept {
     return true;
 }
 
+bool NpcSystem::initialize_streamed() noexcept {
+    reset();
+    return true;
+}
+
+std::size_t NpcSystem::update_source_markers(
+    WorldSystem& world, float player_x, float player_y) noexcept {
+    if (!std::isfinite(player_x) || !std::isfinite(player_y) ||
+        !world.generation_complete())
+        return 0;
+    // Zed_check 4887856514204788: only markers within 1500 px of the
+    // survivor are considered. The source marker is consumed once
+    // (216.var0 = 1 inside Spawn_NPC).
+    constexpr float kSpawnRadius = 1500.0f;
+    constexpr float kSpawnRadiusSq = kSpawnRadius * kSpawnRadius;
+    struct OrdinaryChoice { std::uint8_t type; float offset; };
+    // Decoded Zed_check Spawn_NPC call rows for ordinary markers. Type 2
+    // has no body (ground object 723 only), type 5 needs the riot global,
+    // and Unity 3.0.2 bodies 1882/1886 have no rows in the old atlas, so
+    // those are not selected here.
+    static constexpr OrdinaryChoice kOrdinary[] = {
+        {1, 100.0f}, {1, 250.0f}, {1, 350.0f}, {1, 400.0f},
+        {1, 500.0f}, {1, 500.0f}, {3, 100.0f}, {3, 250.0f},
+        {3, 400.0f}, {3, 500.0f}, {4, 100.0f}, {4, 350.0f},
+        {4, 500.0f}, {6, 100.0f}, {6, 250.0f}, {6, 500.0f},
+        {7, 350.0f}, {7, 500.0f}, {8, 500.0f}, {9, 400.0f},
+        {10, 100.0f}, {11, 350.0f}, {12, 1.0f}, {16, 250.0f},
+        {16, 400.0f}, {17, 100.0f}, {17, 350.0f}, {18, 250.0f},
+        {18, 350.0f}, {18, 400.0f}, {18, 500.0f}, {19, 400.0f},
+        {22, 350.0f}, {23, 1.0f}, {24, 100.0f}, {25, 500.0f},
+        {28, 100.0f}, {28, 250.0f},
+    };
+    std::size_t spawned = 0;
+    for (std::size_t i = 0; i < world.placement_count(); ++i) {
+        const auto* marker = world.placement(i);
+        if (!marker || marker->object != 216 || marker->runtime_uid == 0)
+            continue;
+        if (marker->source_variable_0 != 0) continue;
+        const float dx = marker->x - player_x;
+        const float dy = marker->y - player_y;
+        if (dx * dx + dy * dy > kSpawnRadiusSq) continue;
+        std::uint32_t state = static_cast<std::uint32_t>(
+            marker->runtime_uid ^ (marker->runtime_uid >> 32) ^ 0x9e3779b9u);
+        if (state == 0) state = 0x6d2b79f5u;
+        std::uint8_t type = 1;
+        float offset = 350.0f;
+        if (marker->source_variable_2 == 1) {
+            // Bandit marker created by event 683004278691408.
+            type = 29;
+            offset = 350.0f;
+        } else if (marker->source_variable_2 == 7) {
+            // Airfield guard marker events choose type 12 or 23 with the
+            // source Spawn_offset 1.
+            type = (next_random(state) & 1u) ? 12u : 23u;
+            offset = 1.0f;
+        } else {
+            const auto& pick = kOrdinary[
+                next_random(state) % (sizeof(kOrdinary) / sizeof(kOrdinary[0]))];
+            type = pick.type;
+            offset = pick.offset;
+        }
+        const auto* def = source_npc_roster(type);
+        bool drawable = false;
+        if (def && def->body_count > 0) {
+            std::uint16_t index = 0;
+            drawable = source_npc_pose_index(def->bodies[0],
+                SourceNpcPose::idle, SourceNpcDirection::down, index);
+        }
+        if (!drawable) {
+            type = 1;
+            offset = 350.0f;
+        }
+        if (!spawn_type_at(marker->x, marker->y, offset, type,
+                           marker->runtime_uid, false))
+            continue;
+        auto& actor = actors_.back();
+        actor.spawn_source_object = 216;
+        actor.source_marker_uid = marker->runtime_uid;
+        if (world.consume_source_npc_marker(marker->runtime_uid)) {
+            ++spawned;
+        } else {
+            actors_.pop_back();
+        }
+    }
+    return spawned;
+}
+
 bool NpcSystem::spawn_at(float x, float y, float spawn_offset,
                          std::uint8_t skin_id, std::uint64_t source_uid) noexcept {
     if (!std::isfinite(x) || !std::isfinite(y) ||
@@ -363,7 +435,9 @@ bool NpcSystem::spawn_at(float x, float y, float spawn_offset,
     NpcActor actor{};
     actor.source_object = body;
     actor.eyes_object = 256;
+    actor.controller_object = 256;
     actor.spawn_source_object = 216;
+    actor.spawn_type = 1;
     actor.skin_id = skin_id;
     actor.x = x + random_symmetric(state, spawn_offset);
     actor.y = y + random_symmetric(state, spawn_offset);
@@ -394,8 +468,80 @@ bool NpcSystem::spawn_at(float x, float y, float spawn_offset,
     return true;
 }
 
+bool NpcSystem::spawn_type_at(float x, float y, float spawn_offset,
+                              std::uint8_t spawn_type,
+                              std::uint64_t source_uid, bool special) noexcept {
+    if (!std::isfinite(x) || !std::isfinite(y) ||
+        !std::isfinite(spawn_offset) || spawn_offset < 0.0f ||
+        spawn_offset > 10000.0f)
+        return false;
+    if (spawn_type == 1) {
+        // Spawn_NPC 943134110152762 chooses one of the six walker bodies
+        // through Skin_id = choose(1..6). Preserve spawn_at's exact stream.
+        if (!spawn_at(x, y, spawn_offset, 0, source_uid)) return false;
+        auto& walker = actors_.back();
+        walker.spawn_type = 1;
+        walker.controller_object = 256;
+        walker.eyes_object = 256;
+        walker.special = special;
+        return true;
+    }
+    const auto* def = source_npc_roster(spawn_type);
+    if (!def || def->body_count == 0 || def->body_count > 6) return false;
+    std::uint32_t state = static_cast<std::uint32_t>(
+        source_uid ^ (source_uid >> 32) ^ 0x9e3779b9u);
+    if (state == 0) state = 0x6d2b79f5u;
+    // Spawn_NPC branches with more than one body use Skin_id choose(1..N)
+    // (types 1, 3 and 9); single-body branches use their authored object.
+    const std::uint8_t variant = def->body_count > 1
+        ? static_cast<std::uint8_t>(next_random(state) % def->body_count) : 0;
+    const std::uint16_t body = def->bodies[variant];
+    if (body == 0) return false;
+    NpcActor actor{};
+    actor.source_object = body;
+    actor.controller_object = def->controller ? def->controller : body;
+    actor.eyes_object = actor.controller_object;
+    actor.spawn_source_object = 216;
+    actor.spawn_type = spawn_type;
+    actor.skin_id = static_cast<std::uint8_t>(variant + 1);
+    actor.animal = def->kind == SourceNpcKind::animal;
+    actor.survivor = def->kind == SourceNpcKind::survivor;
+    actor.health = def->health > 0.0f ? def->health : 60.0f;
+    actor.x = x + random_symmetric(state, spawn_offset);
+    actor.y = y + random_symmetric(state, spawn_offset);
+    actor.home_x = actor.x;
+    actor.home_y = actor.y;
+    actor.angle_deg = 0.0f;
+    actor.attack_speed = random_range(state, kAttackSpeedMin, kAttackSpeedMax);
+    actor.warn_speed = random_range(state, kWarnSpeedMin, kWarnSpeedMax);
+    actor.walk_interval = random_range(state, kWalkTimerMin, kWalkTimerMax);
+    actor.walk_timer = actor.walk_interval;
+    actor.turret_enabled = true;
+    actor.attack_bullet_enabled = false;
+    actor.warn_bullet_enabled = false;
+    actor.damage_type = 1;
+    if (random_choose_four(state) == 1u)
+        actor.turret_speed = random_range(state, 0.0f, 100.0f);
+    else
+        actor.turret_speed = kTurretDefaultRotateSpeed;
+    actor.special = special;
+    // Source decoder sets controller var9=1 for spawn types 17 and 19;
+    // their bodies 956/982 also have original dodge_* animations.
+    actor.dodge_enabled = def->dodge_enabled;
+    actor.random_state = state;
+    try {
+        actors_.push_back(actor);
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
 void NpcSystem::reset() noexcept {
     actors_.clear();
+    deaths_.clear();
+    deaths_read_ = 0;
+    zed_kills_ = 0;
     ai_state_tick_ = 0.0f;
     ai_player_x_ = 0.0f;
     ai_player_y_ = 0.0f;
@@ -667,13 +813,23 @@ const NpcActor* NpcSystem::actor(std::size_t index) const noexcept {
 void NpcSystem::damage(std::size_t index, float amount, float byt_hp) noexcept {
     if (index >= actors_.size() || !std::isfinite(amount) || amount <= 0.0f) return;
     auto& actor = actors_[index];
+    if (!actor.alive) return;
     const float scaled = amount * minidayz::items::source_npc_damage_multiplier(
         actor.source_object, actor.fs_buff, byt_hp).multiplier;
     actor.health = std::max(0.0f, actor.health - scaled);
     if (actor.health <= 0.0f) {
         // Death event 5981886151615424 disables Turret and removes the
-        // controller/body. Stop native motion and attacks; death drops,
-        // marker release and kill stats are not wired yet.
+        // controller/body. Record the decoded kill for the caller; corpse
+        // and item drop placement are still handled separately.
+        const NpcDeathEvent event{actor.controller_object,
+            actor.source_object, actor.spawn_type, actor.animal,
+            actor.survivor, actor.x, actor.y, actor.source_marker_uid};
+        try {
+            deaths_.push_back(event);
+        } catch (...) {
+            // Keep death state valid even if the host is out of memory.
+        }
+        if (!actor.animal && !actor.survivor) ++zed_kills_;
         actor.alive = false;
         actor.chase = false;
         actor.warned = false;
@@ -684,6 +840,18 @@ void NpcSystem::damage(std::size_t index, float amount, float byt_hp) noexcept {
         actor.warn_bullet_enabled = false;
         actor.turret_enabled = false;
     }
+}
+
+bool NpcSystem::pop_death(NpcDeathEvent& event) noexcept {
+    if (deaths_read_ >= deaths_.size()) {
+        if (!deaths_.empty()) {
+            deaths_.clear();
+            deaths_read_ = 0;
+        }
+        return false;
+    }
+    event = deaths_[deaths_read_++];
+    return true;
 }
 
 void NpcSystem::set_fs_buff(std::size_t index, bool buff) noexcept {

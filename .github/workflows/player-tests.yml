@@ -825,6 +825,20 @@ jobs:
       - name: Run Original NPC Spawn Source Tests
         run: ./npc_spawn_source_tests
 
+      - name: Compile and Run NPC Roster Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -ffunction-sections -fdata-sections -Iinclude \
+            source/npc_system.cpp tests/npc_roster_tests.cpp \
+            -Wl,--gc-sections -o npc_roster_tests
+          ./npc_roster_tests
+
+      - name: Compile and Run NPC Death Source Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -ffunction-sections -fdata-sections -Iinclude \
+            tests/npc_death_source_tests.cpp \
+            -Wl,--gc-sections -o npc_death_source_tests
+          ./npc_death_source_tests
+
       - name: Verify original Step 6 walker AI contract
         run: python3 tests/test_npc_ai_source.py
 

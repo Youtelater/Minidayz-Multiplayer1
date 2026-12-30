@@ -172,6 +172,23 @@ std::uint16_t find_layer_index_by_name(std::uint16_t layout,
     return 0xffff;
 }
 
+// Secret-location cache branches use source random(-500,500) for the five
+// crows. Native resident generation must not consume the shared map RNG for
+// a runtime create_map_location action, so derive a stable offset from the
+// marker identity inside the exact decoded [-500,500] range.
+std::uint64_t secret_cache_hash(std::uint64_t value) noexcept {
+    value += 0x9e3779b97f4a7c15ULL;
+    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL;
+    return value ^ (value >> 31);
+}
+float secret_cache_jitter(std::size_t marker_index,
+                          std::uint64_t salt) noexcept {
+    const auto value = secret_cache_hash(
+        (static_cast<std::uint64_t>(marker_index) << 32) ^ salt);
+    return static_cast<float>(value % 1001u) - 500.0f;
+}
+
 bool is_road_anchor(std::uint16_t code) noexcept {
     return code == 9 || code == 6 || code == 103 || code == 11 || code == 15;
 }
@@ -1289,6 +1306,21 @@ bool WorldSystem::generate_source_location_proposals(std::uint8_t level) {
         auto& placed = placements_.back();
         placed.runtime_uid = runtime_id;
         placed.instance_id = static_cast<std::uint64_t>(placements_.size());
+        if (spawn.object == 216) {
+            // Preserve the decoded location marker instance state. var2 is
+            // the marker kind (0 ordinary, 1 bandit, 7 airfield guard) and
+            // var3 is the source one-shot guard flag. source_variable_0
+            // stays 0 as the native consume state until Spawn_NPC uses it.
+            const auto copy_variable = [&](std::size_t slot,
+                                           std::uint64_t& out) {
+                const double v = spawn.instance_variables[slot].as_number();
+                if (std::isfinite(v) && v >= 0.0 &&
+                    v <= 4294967295.0 && std::floor(v) == v)
+                    out = static_cast<std::uint64_t>(v);
+            };
+            copy_variable(2, placed.source_variable_2);
+            copy_variable(3, placed.source_variable_3);
+        }
         // Construct Sprite Set Instance Variable command 88 is executed
         // by the source location runtime. Only expose original loot
         // category 15 when the original object 218 has received it.
@@ -1339,10 +1371,99 @@ bool WorldSystem::materialize_source_locations() {
             for(std::size_t i=first;i<placements_.size();++i)
                 placements_[i].source_reload_marker=marker+1;
         }
+        if(!add_source_secret_cache_placements(marker))return false;
         if(!source_active_location_events_ && !build_source_location_terrain(marker))return false;
     }
     if(next!=source_location_proposals_.size())return false;
     source_location_proposals_.clear();
+    return true;
+}
+
+// Original create_map_location branches for secret-location marker types:
+//   type 24: Game_events 771312781706538 -> 348790484192299
+//   type 28: Game_events 993549307845473 -> 383604741677199
+// The shared action event sets secret_location_spawned=0 and creates the
+// cache. Static source placements are added here; source item pools are in
+// kSourceSecretCacheDropPools and are not guessed or auto-spawned.
+bool WorldSystem::add_source_secret_cache_placements(
+    std::size_t marker_index) {
+    if(marker_index>=map_markers_.size())return false;
+    const auto& marker=map_markers_[marker_index];
+    if(marker.marker_type!=24 && marker.marker_type!=28)return true;
+    const auto* layout=stage1::find_layout("Map");
+    if(!layout)return false;
+    const auto layout_index=static_cast<std::uint16_t>(
+        layout-stage1::kLayoutTable);
+    const auto ground=find_layer_index_by_name(layout_index,"items_on_ground");
+    const auto night=find_layer_index_by_name(layout_index,"night");
+    const auto color=find_layer_index_by_name(layout_index,"Color_effect");
+    if(ground==0xffff)return false;
+    if(marker.marker_type==24 && (night==0xffff || color==0xffff))return false;
+    const auto hotspot=world_source::mapgen_hotspot(marker.cell_x,marker.cell_y);
+    const auto append=[&](std::uint16_t layer,std::uint16_t object,
+        std::uint64_t source_uid,float x,float y,
+        std::uint16_t animation=0,
+        std::uint32_t frame_index=0)->WorldPlacement* {
+        if(layer==0xffff || !bounds_.contains({x,y}))return nullptr;
+        const auto* frame=stage1::source_building_frame_geometry(
+            object,animation,frame_index);
+        const auto* definition=stage1::find_object(object);
+        float width=frame?frame->width:(definition?definition->width:0.0f);
+        float height=frame?frame->height:(definition?definition->height:0.0f);
+        if(width<=0.0f || height<=0.0f){
+            for(const auto& instance:stage1::kInstances){
+                if(instance.object!=object || instance.w<=0.0f || instance.h<=0.0f)
+                    continue;
+                if(width<=0.0f)width=instance.w;
+                if(height<=0.0f)height=instance.h;
+                break;
+            }
+        }
+        const auto runtime_id=(std::uint64_t{1}<<63)|
+            (static_cast<std::uint64_t>(placements_.size())+1);
+        placements_.push_back({layer,object,source_uid,x,y,0.0f,
+            width,height,0.0f,1.0f,1.0f,
+            frame?frame->origin_x:(definition?definition->origin_x:0.0f),
+            frame?frame->origin_y:(definition?definition->origin_y:0.0f),
+            0,frame_index});
+        auto& placed=placements_.back();
+        placed.source_animation=animation;
+        placed.runtime_uid=runtime_id;
+        placed.instance_id=static_cast<std::uint64_t>(placements_.size());
+        placed.source_reload_marker=marker_index+1;
+        return &placed;
+    };
+    if(marker.marker_type==24){
+        // After the root +500 marker shift, Sprite514.x/y is the pre-shift
+        // mapgen hotspot plus 500. Object 262 uses that position directly.
+        const float x=hotspot.x+500.0f,y=hotspot.y+500.0f;
+        if(auto* fire=append(ground,262,534090326285495ULL,x,y)){
+            // 262.SetInstanceVariable 0/1 = 1; Timer Burn is 180 seconds.
+            fire->source_variable_0=1;
+            fire->source_variable_1=1;
+        }
+        (void)append(night,261,276660344761909ULL,x,y);
+        (void)append(color,670,943765556404169ULL,x,y);
+        constexpr std::uint64_t crow_actions[]={
+            557994241746597ULL,546924234031474ULL,300943314447848ULL,
+            468155347947179ULL,656847095720445ULL};
+        for(std::size_t i=0;i<5;++i){
+            const float cx=x+secret_cache_jitter(marker_index,
+                0x100u+static_cast<std::uint64_t>(i));
+            const float cy=y+secret_cache_jitter(marker_index,
+                0x200u+static_cast<std::uint64_t>(i));
+            (void)append(ground,693,crow_actions[i],cx,cy);
+        }
+    }else{
+        // Marker 28: Sprite514 already moved +500. The source creates 796 at
+        // (514.x - 500) + 601, (514.y - 500) + 502 on items_on_ground and
+        // sets instance variable 0 = 103 (bunker lootbox category).
+        if(auto* box=append(ground,796,974695371007282ULL,
+                hotspot.x+601.0f,hotspot.y+502.0f)){
+            box->source_variable_0=103;
+            box->source_variable_1=0;
+        }
+    }
     return true;
 }
 
@@ -3070,6 +3191,18 @@ const WorldPlacement* WorldSystem::placement_by_instance_id(
     if (id == 0 || id > placements_.size() ||
         id > static_cast<std::uint64_t>(UINT32_MAX)) return nullptr;
     return placement_by_id(static_cast<std::uint32_t>(id));
+}
+
+bool WorldSystem::consume_source_npc_marker(
+    std::uint64_t runtime_uid) noexcept {
+    if(!generation_complete() || runtime_uid==0)return false;
+    for(auto& p:placements_){
+        if(p.runtime_uid!=runtime_uid)continue;
+        if(p.object!=216 || p.source_variable_0!=0)return false;
+        p.source_variable_0=1;
+        return true;
+    }
+    return false;
 }
 
 bool WorldTravel::begin(std::uint32_t seed, std::uint8_t level,

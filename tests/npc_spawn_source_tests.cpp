@@ -3,6 +3,7 @@
 #include "minidayz/generated/game_events_callsite_source.hpp"
 #include "minidayz/npc_system.hpp"
 #include "minidayz/source_equipment_animation.hpp"
+#include "minidayz/source_npc_roster.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -152,5 +153,27 @@ int main() {
     scheduled.update(0.05f, 3020.0f, 3000.0f);
     const auto* active = scheduled.actor(0);
     assert(active && active->x > distant_before.x);
+
+    // Spawn_NPC Param3 roster beyond the six walkers (Step 3).
+    static_assert(minidayz::kSourceNpcRosterCount == 31);
+    const auto* wolf_def = minidayz::source_npc_roster(13);
+    assert(wolf_def && wolf_def->controller == 475 &&
+           wolf_def->body_count == 1 && wolf_def->bodies[0] == 476 &&
+           wolf_def->health == 50.0f &&
+           wolf_def->kind == minidayz::SourceNpcKind::animal);
+    assert(minidayz::source_npc_roster(29)->controller == 829 &&
+           minidayz::source_npc_roster(29)->kind == minidayz::SourceNpcKind::survivor);
+    assert(minidayz::source_npc_roster(1)->body_count == 6);
+    assert(minidayz::source_npc_roster(2)->body_count == 0);
+    assert(minidayz::source_npc_roster(0) == nullptr);
+    minidayz::NpcSystem roster_npcs;
+    assert(roster_npcs.spawn_type_at(10.0f, 20.0f, 5.0f, 13, 0x77u));
+    const auto* wolf = roster_npcs.actor(0);
+    assert(wolf && wolf->spawn_type == 13 && wolf->controller_object == 475 &&
+           wolf->source_object == 476 && wolf->animal && !wolf->survivor &&
+           wolf->health == 50.0f);
+    assert(!roster_npcs.spawn_type_at(0.0f, 0.0f, 0.0f, 2, 0x78u));
+    assert(minidayz::source_npc_pose_animation(982,
+        minidayz::SourceNpcPose::dodge, minidayz::SourceNpcDirection::right, 0.0f).found);
     return 0;
 }
