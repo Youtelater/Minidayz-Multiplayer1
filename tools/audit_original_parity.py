@@ -177,7 +177,8 @@ require("generation_phase_ = 1" in world and
 require("start_source_location_reload(" in game and "update_source_location_reload(" in game and
         "source_placement_active(*p)" in game and "source_location_active(patch.marker_index)" in renderer,
         "Root reload active selection controls live native world rendering and collision")
-require("menu_active_ = false" in game and "npc_ready_ = npcs_.initialize(world_)" in game,
+require("menu_active_ = false" in game and "npc_ready_ = npcs_.initialize_streamed()" in game and
+        "update_source_markers(world_" in game,
         "Successful generation enables gameplay and initializes NPCs")
 require("draw_original_ground_floor(" in game and
         'romfs:/gfx/original_map_ground_layout.bin' in renderer,
