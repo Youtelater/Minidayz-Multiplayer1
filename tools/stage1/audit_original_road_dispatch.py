@@ -68,11 +68,11 @@ for sheet,events in p[6]:
 # CurrentLevel >= 4, and the second-half vertical Y+17 pass.
 world_source=(ROOT/"source/world.cpp").read_text(encoding="utf-8")
 assert "add_horizontal_roads(grid.width());" in world_source
-assert "if (level >= 4 && !legacy_split_roads) add_horizontal_roads(33);" in world_source
+assert "if (level >= 4 && !legacy_split_roads) add_horizontal_roads(grid.height());" in world_source
 split=next(e for _,events in p[6] for e,_ in walk(events) if e[4]==218522443826106)
 assert [-1,46,None,0,False,False,False,213132789622999,False,[[11,"CurrentLevel"],[8,5],[7,[0,4]]]] in split[5]
 for uid in (670277067257685,645572479399798):
  repeat=next(e for e,_ in walk(split[7]) if e[4]==uid)
  assert any(c[:2]==[-1,123] and c[9]==[[0,[0,33]]] for c in repeat[5])
-assert "if (level >= 4) add_vertical_roads(17);" in world_source
+assert "if (level >= 4) add_vertical_roads(second_half_row_offset);" in world_source
 print("PASS original road array anchor source extraction and split-map axis bounds")
