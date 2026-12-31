@@ -22,6 +22,7 @@
 #include "minidayz/source_crash_site_geometry.hpp"
 #include "minidayz/source_road_vehicle_geometry.hpp"
 #include "minidayz/source_radiation_zone.hpp"
+#include "minidayz/source_day_night.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1819,9 +1820,9 @@ bool WorldSystem::generate_source_radiation_sites(){
         if(ground==0xffff)return false;
         const auto placed_index=placements_.size();
         // Unity 3.0.2 event 737222181568007 uses random(1000, 16500 + map_dy).
-        const double terminal_max_y =
-            static_cast<double>(world_source::kOriginalRadiationTerminalMaxY) +
-            static_cast<double>(source_map_rules_.map_dy);
+        const double terminal_max_y = static_cast<double>(
+            world_source::source_radiation_terminal_max_y(
+                source_map_rules_.map_dy));
         const auto y=static_cast<float>(
             static_cast<double>(world_source::kOriginalRadiationTerminalMinY) +
             source_random_unit(rng_)*(terminal_max_y -
@@ -2011,10 +2012,14 @@ bool WorldSystem::load_source_bunker_spawns(bool map_fs) {
     if (!initialized_) return false;
     std::vector<WorldFeature> replacements;
     replacements.reserve(stage1::kBunkerSpawnSourceCount);
-    constexpr float origin_x=2306.0f, origin_y=17464.0f, alternate_offset_x=16900.0f;
+    // Unity 3.0.2 Bunker_generate events use map_b/map_c and map_dy.
+    // The old base has no big-map slots, so map_fs is the map_b switch
+    // and map_c stays false. Classic origin values are unchanged.
+    const float origin_x=items::source_bunker_generate_x(map_fs,false);
+    const float origin_y=items::source_bunker_generate_y(
+        source_map_rules_.map_dy);
     for (const auto& source : stage1::kBunkerSpawnSource) {
-        const WorldPoint pos{origin_x+source.x+(map_fs?alternate_offset_x:0.0f),
-                             origin_y+source.y};
+        const WorldPoint pos{origin_x+source.x,origin_y+source.y};
         if (!bounds_.contains(pos)) return false;
         const std::uint32_t source_value =
             (static_cast<std::uint32_t>(source.slot) << 16) | source.weight;

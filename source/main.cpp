@@ -1852,6 +1852,12 @@ public:
         return 0;
     }
 
+    // PlayerBase var7 follows the equipped headgear mapping.
+    int source_player_var7() const noexcept {
+        return step4b_headgear_var7(
+            equipment_.equipped(minidayz::items::EquipmentSlot::head));
+    }
+
     void step4b_sync_headgear_state() noexcept {
         using namespace minidayz::items;
         const std::uint16_t head=equipment_.equipped(EquipmentSlot::head);
@@ -3050,6 +3056,10 @@ public:
         if(!secondary && accessory>=0)return change_accessory(accessory,slot);
         if(!secondary && minidayz::items::source_inner_headgear(item_id)){
             if(!player_.state().alive || item_use_runtime_.busy())return false;
+            // Unity 3.0.2 item_activate 6611161850005466 / 8215025199251442
+            // reject mask equip while player var7 equals 63.
+            if(!minidayz::world_source::source_contamination_mask_equip_allowed(
+                   source_player_var7()))return false;
             if(!minidayz::items::source_headgear_compatible(equipment_.equipped(
                    minidayz::items::EquipmentSlot::head),item_id)){
                 source_furniture_feedback_=kIncompatibleLinerMessage;
@@ -4968,8 +4978,14 @@ public:
                 const auto source_slot = static_cast<std::size_t>(drag_source_slot_);
                 const auto target = gear_slot_for_card(drag_target_equipment_slot_);
                 const auto* incoming=inventory_.slot(source_slot);
-                const bool mask_locked = target==minidayz::items::EquipmentSlot::head &&
-                    incoming && headgear_pickup_locked(incoming->item_id);
+                const bool mask_locked =
+                    (target==minidayz::items::EquipmentSlot::head &&
+                     incoming && headgear_pickup_locked(incoming->item_id)) ||
+                    (target==minidayz::items::EquipmentSlot::underlayer &&
+                     incoming &&
+                     minidayz::items::source_inner_headgear(incoming->item_id) &&
+                     !minidayz::world_source::source_contamination_mask_equip_allowed(
+                         source_player_var7()));
                 bool changed = target==minidayz::items::EquipmentSlot::weapon &&
                     (try_attach_from_inventory(source_slot,false) || try_reload_from_inventory(source_slot,false));
                 if(!changed && !mask_locked && !(reload_timeline_.busy() &&

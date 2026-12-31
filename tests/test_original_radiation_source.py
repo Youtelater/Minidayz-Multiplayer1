@@ -77,6 +77,11 @@ for s in ("kOriginalRadioactiveSprite=1126",
           "source_contamination_mask_equip_allowed"):
     assert s in h,s
 assert "generate_source_radiation_sites()" in src
+main_src=(ROOT/"source/main.cpp").read_text()
+assert "source_contamination_mask_equip_allowed(" in main_src
+assert "source_player_var7()" in main_src
+assert "source_radiation_terminal_max_y(" in src
+assert "source_bunker_generate_x(" in src
 # Original Sprite1126 is visible on source Rain44; the renderer now
 # admits only root-verified high-layer gameplay art, including the
 # Sprite241 car trunk on Sunset_Dawn45. Do not require the obsolete
