@@ -34,13 +34,15 @@ int main() {
     {
         const auto firearm = sample_firearm();
         const auto packed = source_weapon_case_pack(firearm);
-        assert(packed == 1234ULL * 1000000000000ULL +
-                        87ULL * 1000000000ULL +
-                        12ULL * 1000000ULL +
-                        3ULL * 100000ULL +
-                        4ULL * 10000ULL +
-                        5ULL * 1000ULL +
-                        6ULL * 10ULL + 7ULL);
+        assert(packed == 1234ULL * 10000000000000ULL +
+                        7350000000000ULL +
+                        87ULL * 19699848000ULL +
+                        12ULL * 65448000ULL +
+                        3ULL * 4363200ULL +
+                        4ULL * 363600ULL +
+                        5ULL * 60600ULL +
+                        6ULL * 2020ULL +
+                        7ULL * 202ULL);
         const auto boxes = source_weapon_case_unpack(packed);
         assert(boxes.box_a == 1234);
         assert(boxes.box_b == 87);
@@ -60,7 +62,48 @@ int main() {
         assert(restored.attachment_var19 == firearm.attachment_var19);
         assert(restored.attachment_var20 == firearm.attachment_var20);
         assert(restored.attachment_var21 == firearm.attachment_var21);
+        assert(restored.attachment_var22 == 0);
+        assert(boxes.box_i == 0 && boxes.box_j == 0);
         assert(source_weapon_case_pack(restored) == packed);
+    }
+
+    // Unity 3.0.2 still decodes old saved decimal payloads.
+    {
+        const std::uint64_t legacy =
+            151ULL * 1000000000000ULL + 50ULL * 1000000000ULL +
+            5ULL * 1000000ULL + 1ULL * 100000ULL + 2ULL * 10000ULL +
+            3ULL * 1000ULL + 4ULL * 10ULL + 5ULL;
+        const auto boxes = source_weapon_case_unpack(legacy);
+        assert(boxes.box_a == 151 && boxes.box_b == 50);
+        assert(boxes.box_c == 5 && boxes.box_d == 1 && boxes.box_e == 2);
+        assert(boxes.box_f == 3 && boxes.box_g == 4 && boxes.box_h == 5);
+    }
+
+    // New pack clamps fields and maps var18 12 -> 9 before packing.
+    {
+        SourceFirearmState firearm{151, 999, 999, 99, 12, 99, 99, 99, 0};
+        const auto packed = source_weapon_case_pack(firearm);
+        const auto boxes = source_weapon_case_unpack(packed);
+        assert(boxes.box_a == 151);
+        assert(boxes.box_b == 100);
+        assert(boxes.box_c == 300);
+        assert(boxes.box_d == 14);
+        assert(boxes.box_e == 9);
+        assert(boxes.box_f == 5);
+        assert(boxes.box_g == 29);
+        assert(boxes.box_h == 9);
+        const auto restored = source_weapon_case_restore_firearm(boxes);
+        assert(restored.attachment_var18 == 9);
+    }
+
+    // New var22 and box_x occupy the final radix slots.
+    {
+        const std::uint64_t packed =
+            151ULL * 10000000000000ULL + 7350000000000ULL +
+            7ULL * 2ULL + 1ULL;
+        const auto boxes = source_weapon_case_unpack(packed);
+        assert(boxes.box_a == 151 && boxes.box_b == 0);
+        assert(boxes.box_i == 7 && boxes.box_j == 1);
     }
 
     // Source primary type exclusions are exact: 0, 13, 14 and 52.

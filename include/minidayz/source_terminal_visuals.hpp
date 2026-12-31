@@ -8,10 +8,13 @@ namespace minidayz::stage1 {
 // Game_events of data.deobfuscated.js.
 //
 // Two source events are the whole terminal transition. Both are children of
-// the frame-6 guard 770067287012560 and both run the same guard, engine cues,
-// two Waits and the x moves:
-//   912026894127838  terminal 1113 frame 0 -> frame 1  (enter map_fs)
+// the frame-6 guard 770067287012560 (Unity 3.0.2 adds player-terminal
+// distance <= 150) and both run the same guard, engine cues, two Waits and
+// the x moves:
+//   912026894127838  terminal 1113 frame 0 -> frame 1  (enter)
 //   368947078411327  terminal 1113 frame 1 -> frame 0  (return)
+// Unity 3.0.2 removes the old 519.opacity=100 action and the global map_fs
+// writes from both branches; the native old base keeps its own passage flag.
 // Only the return branch 368947078411327 also restores the six building and
 // NPC-bar animations, resets four zed scales and destroys the radiation buff
 // icon 1341.
@@ -46,12 +49,12 @@ struct TerminalVisualObjects {
 struct TerminalVisualValues {
     static constexpr float engine_start_wait_seconds = 2.0f;
     static constexpr float engine_stop_wait_seconds = 1.0f;
+    static constexpr float player_terminal_range = 150.0f;
     static constexpr int fuel_cost = 5;
     static constexpr int terminal_shift = 610;
     // [193,47] sets player x to terminal.x + 50 AFTER the terminal moved, in
     // both directions. It is not player.x +/- 50.
     static constexpr int player_offset_from_terminal = 50;
-    static constexpr int minimap_opacity = 100;
     static constexpr const char* engine_start_sound = "car_engine_start_uaz";
     static constexpr const char* engine_stop_sound = "car_engine_stop_uaz";
     static constexpr const char* enter_message = "fs_byt_2";
@@ -185,9 +188,7 @@ enum class TerminalVisualAction : std::uint8_t {
     engine_start,
     engine_stop,
     wait,
-    minimap_opacity,
     subtract_fuel,
-    set_map_fs,
     restore_animation,
     restore_scale,
     log_message,
@@ -208,16 +209,13 @@ struct TerminalVisualStep {
     float at_seconds;
 };
 
-constexpr std::array<TerminalVisualStep, 13> kTerminalEnterSteps{{
+constexpr std::array<TerminalVisualStep, 11> kTerminalEnterSteps{{
     {TerminalVisualAction::set_busy, TerminalVisualObjects::terminal, 1, nullptr, 0.0f},
     {TerminalVisualAction::engine_start, TerminalVisualObjects::engine_sound_target, 0,
      TerminalVisualValues::engine_start_sound, 0.0f},
     {TerminalVisualAction::wait, 0, 0, nullptr, 0.0f},
-    {TerminalVisualAction::minimap_opacity, TerminalVisualObjects::minimap_tile,
-     TerminalVisualValues::minimap_opacity, nullptr, 2.0f},
     {TerminalVisualAction::subtract_fuel, TerminalVisualObjects::terminal,
      TerminalVisualValues::fuel_cost, nullptr, 2.0f},
-    {TerminalVisualAction::set_map_fs, 0, 1, "map_fs", 2.0f},
     {TerminalVisualAction::log_message, 0, 0, TerminalVisualValues::enter_message, 2.0f},
     {TerminalVisualAction::shift_terminal_x, TerminalVisualObjects::terminal,
      TerminalVisualValues::terminal_shift, nullptr, 2.0f},
@@ -230,16 +228,13 @@ constexpr std::array<TerminalVisualStep, 13> kTerminalEnterSteps{{
     {TerminalVisualAction::set_busy, TerminalVisualObjects::terminal, 0, nullptr, 3.0f},
 }};
 
-constexpr std::array<TerminalVisualStep, 24> kTerminalLeaveSteps{{
+constexpr std::array<TerminalVisualStep, 22> kTerminalLeaveSteps{{
     {TerminalVisualAction::set_busy, TerminalVisualObjects::terminal, 1, nullptr, 0.0f},
     {TerminalVisualAction::engine_start, TerminalVisualObjects::engine_sound_target, 0,
      TerminalVisualValues::engine_start_sound, 0.0f},
     {TerminalVisualAction::wait, 0, 0, nullptr, 0.0f},
-    {TerminalVisualAction::minimap_opacity, TerminalVisualObjects::minimap_tile,
-     TerminalVisualValues::minimap_opacity, nullptr, 2.0f},
     {TerminalVisualAction::subtract_fuel, TerminalVisualObjects::terminal,
      TerminalVisualValues::fuel_cost, nullptr, 2.0f},
-    {TerminalVisualAction::set_map_fs, 0, 0, "map_fs", 2.0f},
     {TerminalVisualAction::restore_animation, 336, 0, "Default", 2.0f},
     {TerminalVisualAction::restore_animation, 340, 0, "Default", 2.0f},
     {TerminalVisualAction::restore_animation, 199, 0, "Default", 2.0f},

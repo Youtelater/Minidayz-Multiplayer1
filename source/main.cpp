@@ -684,9 +684,11 @@ public:
             }else source_combat_set_feedback("NEED VOG-25",0.8f);
             return;
         }
-        if(source_fire_modes_.toggle(item)){
-            if(const char* label=source_fire_mode_action_label(
-                   item,source_fire_modes_.is_auto(item)))
+        // Unity 3.0.2 removes the old moshi fire-mode row from
+        // Call_sub_menu (384527002489662 / 708499472355497).
+        if(const char* label=source_fire_mode_submenu_label(
+               item,source_fire_modes_.is_auto(item))){
+            if(source_fire_modes_.toggle(item))
                 source_combat_set_feedback(label,1.2f);
         }
     }
@@ -4780,12 +4782,9 @@ public:
                     weapon=equipment_.equipped(minidayz::items::EquipmentSlot::weapon);
                 else if(selected_equipment_slot_==8)
                     weapon=equipment_.quick_pistol();
-                if(minidayz::items::source_fire_mode_action_label(weapon,
-                       source_fire_modes_.is_auto(weapon)) &&
-                   source_fire_modes_.toggle(weapon)){
-                    if(const char* label=
-                           minidayz::items::source_fire_mode_action_label(weapon,
-                               source_fire_modes_.is_auto(weapon)))
+                if(const char* label=minidayz::items::source_fire_mode_submenu_label(
+                       weapon,source_fire_modes_.is_auto(weapon))){
+                    if(source_fire_modes_.toggle(weapon))
                         source_combat_set_feedback(label,1.2f);
                 }
             }
@@ -8274,7 +8273,7 @@ private:
             }
             if(item->count>1)menu.add(4,"Split");
             if(id==759)menu.add(5,"Filter lake water");
-            if(const char* mode=source_fire_mode_action_label(
+            if(const char* mode=source_fire_mode_submenu_label(
                    id,source_fire_modes_.is_auto(id)))
                 menu.add(7,mode);
             // Native drop remains on L, while drag-and-drop equipment and
@@ -8330,7 +8329,7 @@ private:
                         weapon,quick,variables[j],state.value(variables[j])))
                         menu.add(17+j,labels[j]);
                 }
-                if(const char* mode=source_fire_mode_action_label(
+                if(const char* mode=source_fire_mode_submenu_label(
                        weapon,source_fire_modes_.is_auto(weapon)))
                     menu.add(7,mode);
             }

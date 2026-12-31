@@ -141,13 +141,24 @@ constexpr SourceFireModeGroup source_fire_mode_group(std::uint16_t item) noexcep
     }
 }
 // Source l_eng_ui.xml text 510 "Full-auto mode" / 511 "Semi / burst mode"
-// shown by the weapon submenu action (Call_sub_menu 384527002489662 /
-// 708499472355497).
+// used by the old weapon submenu action (Call_sub_menu 384527002489662 /
+// 708499472355497). Unity 3.0.2 removes the "moshi" row from both
+// Call_sub_menu events, so the submenu no longer offers this action.
+// source_fire_mode_action_label remains for combat feedback and old callers;
+// source_fire_mode_submenu_label is the Unity 3.0.2 submenu result.
+// Wiring note: source/main.cpp still adds the submenu row from
+// source_fire_mode_action_label and must switch to the submenu helper.
 inline const char* source_fire_mode_action_label(std::uint16_t item,
         bool is_auto) noexcept {
     if (source_fire_mode_group(item) == SourceFireModeGroup::none)
         return nullptr;
     return is_auto ? "Semi / burst mode" : "Full-auto mode";
+}
+inline const char* source_fire_mode_submenu_label(std::uint16_t item,
+        bool is_auto) noexcept {
+    (void)item;
+    (void)is_auto;
+    return nullptr;
 }
 class SourceFireModeState {
 public:

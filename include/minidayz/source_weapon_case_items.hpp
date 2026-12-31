@@ -2,6 +2,7 @@
 
 #include "minidayz/inventory.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -17,24 +18,32 @@ namespace minidayz::items {
 // - item_activate branch 853205780864862 (event 811558802683107) stores the
 //   equipped primary firearm object 1030 inside the case. Primary weapon type
 //   player var1 must not be 0, 13, 14 or 52. The object is selected by
-//   player var2. The branch returns a packed integer built from object1030:
-//     var16 * 1e12 + int(var6) * 1e9 + var3 * 1e6 +
-//     var17 * 1e5 + var18 * 1e4 + var19 * 1e3 + var20 * 10 + var21.
+//   player var2. Unity 3.0.2 branch 811558802683107 replaces the old decimal
+//   pack with a mixed-radix pack:
+//     item * 1e13 + 7350000000000 + condition * 19699848000 +
+//     ammo * 65448000 + var17 * 4363200 + var18 * 363600 +
+//     var19 * 60600 + var20 * 2020 + var21 * 202 + var22 * 2 + box_x.
+//   Each field is clamped to its source range; var18 12 maps to 9 first.
 //   var16 is the item id, var6 the condition, var3 loaded ammunition and
-//   var17..var21 the five stored firearm attachment/state values. The source
-//   wraps var6 with system expression 237 (truncating to an integer), so a
-//   fractional condition is not stored in the case. The branch clears
+//   var17..var21 the five stored firearm attachment/state values. Its new
+//   var22 and global box_x stay 0 in the old base. The source wraps var6
+//   with system expression 237 (truncating to an integer), so a fractional
+//   condition is not stored in the case. The branch clears
 //   player var2=-1 and var1=0, clears objects 768/769/774/949, destroys
 //   object1030, locks player var21, calls Wpn_cooldown(2), waits 2 seconds,
 //   unlocks var21 and calls Switch_to_melee.
 // - The item_activate caller stores positive return values into the selected
 //   slot condition. The case stays in the inventory with the packed value.
+//   Unity 3.0.2 unpack event 561322014160491 still decodes the old decimal
+//   format (packed <= 999999999999999) and the new mixed-radix format, so
+//   old native saves keep working.
 // - If the guards fail, event 645478208203052 returns string "lol" and logs
 //   code 186. The item stays unchanged.
 // - item_activate2 branch 561322014160491 (event 561322014160491) retrieves
-//   the stored firearm. It unpacks param1 into globals box_a..box_h with
-//   box_a = floor(value / 1e12), then successively divides the remaining
-//   value by 1e9, 1e6, 1e5, 1e4, 1e3 and 10. box_h is the final units value.
+//   the stored firearm. It unpacks param1 into globals box_a..box_j. New
+//   values use the 7.35e12 marker and mixed-radix fields; old decimal values
+//   keep the old floor/divide unpack. Unity 3.0.2 then calls box_weapon,
+//   which restores var6, var3, var17..var22 on object 1030.
 //   It returns string "zero" (still continuing its actions), spawns the
 //   firearm box_a at the player with Spawn_drop(x, y, -1, -1, -1), waits 0.05,
 //   restores object1030 var6=box_b, var3=box_c, var17=box_d, var18=box_e,
@@ -155,8 +164,9 @@ struct SourceFirearmState {
     std::uint32_t attachment_var17{};     // object1030 var17
     std::uint32_t attachment_var18{};     // object1030 var18
     std::uint32_t attachment_var19{};     // object1030 var19
-    std::uint32_t attachment_var20{};     // object1030 var20
-    std::uint32_t attachment_var21{};     // object1030 var21
+    std::uint32_t attachment_var20{};    // object1030 var20
+    std::uint32_t attachment_var21{};    // object1030 var21
+    std::uint32_t attachment_var22{};    // object1030 var22 (Unity 3.0.2, old base 0)
 };
 
 struct SourceWeaponCaseBoxes {
@@ -168,62 +178,135 @@ struct SourceWeaponCaseBoxes {
     std::uint32_t box_f{};   // attachment var19
     std::uint32_t box_g{};   // attachment var20
     std::uint32_t box_h{};   // attachment var21
+    std::uint32_t box_i{};   // attachment var22 (Unity 3.0.2)
+    std::uint32_t box_j{};   // global box_x (Unity 3.0.2)
 };
 
 // Exact branch 853205780864862 return expression. The source computes this
 // with double arithmetic and wraps var6 with expression 237 (integer/floor).
 inline std::uint64_t source_weapon_case_pack(
     const SourceFirearmState& firearm) noexcept {
-    const double condition =
-        std::floor(static_cast<double>(firearm.condition));
+    const auto clamp_field = [](double value, double high) noexcept {
+        return value < 0.0 ? 0.0 : (value > high ? high : value);
+    };
+    const double condition = clamp_field(
+        std::floor(static_cast<double>(firearm.condition)), 100.0);
+    const double ammo = clamp_field(
+        static_cast<double>(firearm.loaded_ammo), 300.0);
+    const double var17 = clamp_field(
+        static_cast<double>(firearm.attachment_var17), 14.0);
+    const double var18_raw = firearm.attachment_var18 == 12u
+        ? 9.0 : static_cast<double>(firearm.attachment_var18);
+    const double var18 = clamp_field(var18_raw, 11.0);
+    const double var19 = clamp_field(
+        static_cast<double>(firearm.attachment_var19), 5.0);
+    const double var20 = clamp_field(
+        static_cast<double>(firearm.attachment_var20), 29.0);
+    const double var21 = clamp_field(
+        static_cast<double>(firearm.attachment_var21), 9.0);
+    const double var22 = clamp_field(
+        static_cast<double>(firearm.attachment_var22), 100.0);
+    const double box_x = 0.0; // old base has no box_x global
     const double packed =
-        static_cast<double>(firearm.attachment_var21) +
-        static_cast<double>(firearm.attachment_var20) * 10.0 +
-        static_cast<double>(firearm.attachment_var19) * 1000.0 +
-        static_cast<double>(firearm.attachment_var18) * 10000.0 +
-        static_cast<double>(firearm.attachment_var17) * 100000.0 +
-        static_cast<double>(firearm.loaded_ammo) * 1000000.0 +
-        condition * 1000000000.0 +
-        static_cast<double>(firearm.item_id) * 1000000000000.0;
+        static_cast<double>(firearm.item_id) * 10000000000000.0 +
+        7350000000000.0 +
+        condition * 19699848000.0 +
+        ammo * 65448000.0 +
+        var17 * 4363200.0 +
+        var18 * 363600.0 +
+        var19 * 60600.0 +
+        var20 * 2020.0 +
+        var21 * 202.0 +
+        var22 * 2.0 + box_x;
     return static_cast<std::uint64_t>(packed);
 }
 
-// Exact event 561322014160491 unpack expressions. box_a..box_h are global
-// variables in the source. All values fit exactly in the source double range.
+// Exact event 561322014160491 unpack expressions. The Unity 3.0.2 branch
+// decodes both the old decimal format (packed <= 999999999999999) and the
+// new mixed-radix format with base 7,350,000,000,000.
 inline SourceWeaponCaseBoxes source_weapon_case_unpack(
     std::uint64_t packed_value) noexcept {
     const double packed = static_cast<double>(packed_value);
-    const double a = std::floor(packed / 1000000000000.0);
-    const double b = std::floor(
-        (packed - a * 1000000000000.0) / 1000000000.0);
-    const double c = std::floor(
-        (packed - a * 1000000000000.0 - b * 1000000000.0) /
-        1000000.0);
-    const double d = std::floor(
-        (packed - a * 1000000000000.0 - b * 1000000000.0 -
-         c * 1000000.0) /
-        100000.0);
-    const double e = std::floor(
-        (packed - a * 1000000000000.0 - b * 1000000000.0 -
-         c * 1000000.0 - d * 100000.0) /
-        10000.0);
-    const double f = std::floor(
-        (packed - a * 1000000000000.0 - b * 1000000000.0 -
-         c * 1000000.0 - d * 100000.0 - e * 10000.0) /
-        1000.0);
-    const double g = std::floor(
-        (packed - a * 1000000000000.0 - b * 1000000000.0 -
-         c * 1000000.0 - d * 100000.0 - e * 10000.0 - f * 1000.0) /
-        10.0);
-    const double h = std::floor(
-        packed - a * 1000000000000.0 - b * 1000000000.0 -
-        c * 1000000.0 - d * 100000.0 - e * 10000.0 - f * 1000.0 -
-        g * 10.0);
-    return {
-        static_cast<std::uint32_t>(a), static_cast<std::uint32_t>(b),
-        static_cast<std::uint32_t>(c), static_cast<std::uint32_t>(d),
-        static_cast<std::uint32_t>(e), static_cast<std::uint32_t>(f),
-        static_cast<std::uint32_t>(g), static_cast<std::uint32_t>(h)};
+    if (packed <= 999999999999999.0) {
+        const double a = std::floor(packed / 1000000000000.0);
+        const double b = std::floor(
+            (packed - a * 1000000000000.0) / 1000000000.0);
+        const double c = std::floor(
+            (packed - a * 1000000000000.0 - b * 1000000000.0) /
+            1000000.0);
+        const double d = std::floor(
+            (packed - a * 1000000000000.0 - b * 1000000000.0 -
+             c * 1000000.0) /
+            100000.0);
+        const double e = std::floor(
+            (packed - a * 1000000000000.0 - b * 1000000000.0 -
+             c * 1000000.0 - d * 100000.0) /
+            10000.0);
+        const double f = std::floor(
+            (packed - a * 1000000000000.0 - b * 1000000000.0 -
+             c * 1000000.0 - d * 100000.0 - e * 10000.0) /
+            1000.0);
+        const double g = std::floor(
+            (packed - a * 1000000000000.0 - b * 1000000000.0 -
+             c * 1000000.0 - d * 100000.0 - e * 10000.0 - f * 1000.0) /
+            10.0);
+        const double h = std::floor(
+            packed - a * 1000000000000.0 - b * 1000000000.0 -
+            c * 1000000.0 - d * 100000.0 - e * 10000.0 - f * 1000.0 -
+            g * 10.0);
+        return {
+            static_cast<std::uint32_t>(a), static_cast<std::uint32_t>(b),
+            static_cast<std::uint32_t>(c), static_cast<std::uint32_t>(d),
+            static_cast<std::uint32_t>(e), static_cast<std::uint32_t>(f),
+            static_cast<std::uint32_t>(g), static_cast<std::uint32_t>(h),
+            0, 0};
+    }
+    SourceWeaponCaseBoxes boxes{};
+    const double a = std::floor(packed / 10000000000000.0);
+    const double rest = packed - a * 10000000000000.0;
+    boxes.box_a = static_cast<std::uint32_t>(a);
+    if (rest > 7349999999999.0) {
+        const double payload = rest - 7350000000000.0;
+        boxes.box_b = static_cast<std::uint32_t>(
+            std::floor(payload / 19699848000.0));
+        boxes.box_c = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 65448000.0), 301.0));
+        boxes.box_d = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 4363200.0), 15.0));
+        boxes.box_e = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 363600.0), 12.0));
+        boxes.box_f = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 60600.0), 6.0));
+        boxes.box_g = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 2020.0), 30.0));
+        boxes.box_h = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 202.0), 10.0));
+        boxes.box_i = static_cast<std::uint32_t>(
+            std::fmod(std::floor(payload / 2.0), 101.0));
+        boxes.box_j = static_cast<std::uint32_t>(std::fmod(payload, 2.0));
+        return boxes;
+    }
+    // Unity 3.0.2 middle fallback branch for values above 1e15 without the
+    // 7.35e12 marker. Old base items stay in the legacy branch above.
+    const double q100 = std::floor(rest / 72720000000.0);
+    const double q10 = std::floor(rest / 72720000.0);
+    const double q1 = std::floor(rest / 3636000.0);
+    const double q01 = std::floor(rest / 363600.0);
+    const double q001 = std::floor(rest / 60600.0);
+    const double q0001 = std::floor(rest / 2020.0);
+    const double q00001 = std::floor(rest / 202.0);
+    const double q000001 = std::floor(rest / 2.0);
+    boxes.box_b = static_cast<std::uint32_t>(q100);
+    boxes.box_c = static_cast<std::uint32_t>(q10 - q100 * 1000.0);
+    boxes.box_d = static_cast<std::uint32_t>(q1 - q10 * 20.0);
+    boxes.box_e = static_cast<std::uint32_t>(q01 - q1 * 10.0);
+    boxes.box_f = static_cast<std::uint32_t>(q001 - q01 * 6.0);
+    boxes.box_g = static_cast<std::uint32_t>(q0001 - q001 * 30.0);
+    boxes.box_h = static_cast<std::uint32_t>(q00001 - q0001 * 10.0);
+    boxes.box_i = static_cast<std::uint32_t>(q000001 - q00001 * 101.0);
+    boxes.box_j = static_cast<std::uint32_t>(
+        std::floor(rest) - q000001 * 2.0);
+    return boxes;
 }
 
 inline SourceFirearmState source_weapon_case_restore_firearm(
@@ -233,10 +316,13 @@ inline SourceFirearmState source_weapon_case_restore_firearm(
     firearm.condition = boxes.box_b;
     firearm.loaded_ammo = boxes.box_c;
     firearm.attachment_var17 = boxes.box_d;
-    firearm.attachment_var18 = boxes.box_e;
+    firearm.attachment_var18 = boxes.box_e == 9u &&
+            boxes.box_a >= 858u && boxes.box_a <= 860u
+        ? 12u : boxes.box_e;
     firearm.attachment_var19 = boxes.box_f;
     firearm.attachment_var20 = boxes.box_g;
     firearm.attachment_var21 = boxes.box_h;
+    firearm.attachment_var22 = boxes.box_i;
     return firearm;
 }
 

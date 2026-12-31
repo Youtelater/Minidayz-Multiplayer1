@@ -77,80 +77,72 @@ void test_restore_tables() {
 void test_enter_steps() {
     std::size_t count = 0;
     const auto* steps = terminal_visual_steps(TerminalDirection::enter, count);
-    check(count == 13, "enter step count");
+    check(count == 11, "enter step count");
     check(steps[0].action == TerminalVisualAction::set_busy && steps[0].value == 1,
           "enter sets busy first");
     check(steps[1].action == TerminalVisualAction::engine_start &&
           std::strcmp(steps[1].text, "car_engine_start_uaz") == 0 &&
           steps[1].object == 181, "enter engine start cue on player 181");
     check(steps[2].action == TerminalVisualAction::wait, "enter first wait");
-    check(steps[3].action == TerminalVisualAction::minimap_opacity &&
-          steps[3].object == 519 && steps[3].value == 100, "enter minimap opacity 100");
-    check(steps[4].action == TerminalVisualAction::subtract_fuel && steps[4].value == 5,
+    check(steps[3].action == TerminalVisualAction::subtract_fuel && steps[3].value == 5,
           "enter subtracts 5 fuel");
-    check(steps[5].action == TerminalVisualAction::set_map_fs && steps[5].value == 1,
-          "enter sets map_fs");
-    check(steps[6].action == TerminalVisualAction::log_message &&
-          std::strcmp(steps[6].text, "fs_byt_2") == 0, "enter log fs_byt_2");
-    check(steps[7].action == TerminalVisualAction::shift_terminal_x && steps[7].value == 610,
+    check(steps[4].action == TerminalVisualAction::log_message &&
+          std::strcmp(steps[4].text, "fs_byt_2") == 0, "enter log fs_byt_2");
+    check(steps[5].action == TerminalVisualAction::shift_terminal_x && steps[5].value == 610,
           "enter terminal +610");
-    check(steps[8].action == TerminalVisualAction::set_terminal_frame && steps[8].value == 1,
+    check(steps[6].action == TerminalVisualAction::set_terminal_frame && steps[6].value == 1,
           "enter frame 1 after the move");
-    check(steps[9].action == TerminalVisualAction::wait, "enter second wait");
-    check(steps[10].action == TerminalVisualAction::place_player_at_terminal &&
-          steps[10].value == 50, "enter player at terminal + 50");
-    check(steps[11].action == TerminalVisualAction::engine_stop &&
-          std::strcmp(steps[11].text, "car_engine_stop_uaz") == 0 &&
-          steps[11].object == 1113, "enter engine stop cue on terminal");
-    check(steps[12].action == TerminalVisualAction::set_busy && steps[12].value == 0,
+    check(steps[7].action == TerminalVisualAction::wait, "enter second wait");
+    check(steps[8].action == TerminalVisualAction::place_player_at_terminal &&
+          steps[8].value == 50, "enter player at terminal + 50");
+    check(steps[9].action == TerminalVisualAction::engine_stop &&
+          std::strcmp(steps[9].text, "car_engine_stop_uaz") == 0 &&
+          steps[9].object == 1113, "enter engine stop cue on terminal");
+    check(steps[10].action == TerminalVisualAction::set_busy && steps[10].value == 0,
           "enter clears busy last");
     for (std::size_t i = 0; i < count; ++i) check(steps[i].at_seconds >= 0.0f, "enter times");
     check(steps[0].at_seconds == 0.0f && steps[3].at_seconds == 2.0f &&
-          steps[10].at_seconds == 3.0f, "enter source wait boundaries");
+          steps[8].at_seconds == 3.0f, "enter source wait boundaries");
 }
 
 void test_leave_steps() {
     std::size_t count = 0;
     const auto* steps = terminal_visual_steps(TerminalDirection::leave, count);
-    check(count == 24, "leave step count");
+    check(count == 22, "leave step count");
     check(steps[0].action == TerminalVisualAction::set_busy && steps[0].value == 1,
           "leave sets busy first");
-    check(steps[3].action == TerminalVisualAction::minimap_opacity && steps[3].value == 100,
-          "leave minimap opacity 100");
-    check(steps[4].action == TerminalVisualAction::subtract_fuel && steps[4].value == 5,
+    check(steps[3].action == TerminalVisualAction::subtract_fuel && steps[3].value == 5,
           "leave subtracts 5 fuel");
-    check(steps[5].action == TerminalVisualAction::set_map_fs && steps[5].value == 0,
-          "leave clears map_fs");
-    for (std::size_t i = 6; i < 12; ++i) {
+    for (std::size_t i = 4; i < 10; ++i) {
         check(steps[i].action == TerminalVisualAction::restore_animation,
               "leave animation restore block");
-        check(steps[i].object == kTerminalAnimationRestores[i - 6].object,
+        check(steps[i].object == kTerminalAnimationRestores[i - 4].object,
               "leave animation order");
         check(std::strcmp(steps[i].text, "Default") == 0, "leave animation name");
     }
-    for (std::size_t i = 12; i < 16; ++i) {
+    for (std::size_t i = 10; i < 14; ++i) {
         check(steps[i].action == TerminalVisualAction::restore_scale,
               "leave scale restore block");
-        check(steps[i].object == kTerminalScaleRestores[i - 12].object,
+        check(steps[i].object == kTerminalScaleRestores[i - 10].object,
               "leave scale order");
         check(steps[i].value == 1, "leave scale value 1");
     }
-    check(steps[16].action == TerminalVisualAction::log_message &&
-          std::strcmp(steps[16].text, "fs_byt_1") == 0, "leave log fs_byt_1");
-    check(steps[17].action == TerminalVisualAction::destroy_object &&
-          steps[17].object == 1341, "leave destroys 1341");
-    check(steps[18].action == TerminalVisualAction::shift_terminal_x &&
-          steps[18].value == -610, "leave terminal -610");
-    check(steps[19].action == TerminalVisualAction::set_terminal_frame &&
-          steps[19].value == 0, "leave frame 0 after the move");
-    check(steps[20].action == TerminalVisualAction::wait, "leave second wait");
-    check(steps[21].action == TerminalVisualAction::place_player_at_terminal &&
-          steps[21].value == 50, "leave player at terminal + 50");
-    check(steps[22].action == TerminalVisualAction::engine_stop &&
-          steps[22].object == 1113, "leave engine stop on terminal");
-    check(steps[23].action == TerminalVisualAction::set_busy && steps[23].value == 0,
+    check(steps[14].action == TerminalVisualAction::log_message &&
+          std::strcmp(steps[14].text, "fs_byt_1") == 0, "leave log fs_byt_1");
+    check(steps[15].action == TerminalVisualAction::destroy_object &&
+          steps[15].object == 1341, "leave destroys 1341");
+    check(steps[16].action == TerminalVisualAction::shift_terminal_x &&
+          steps[16].value == -610, "leave terminal -610");
+    check(steps[17].action == TerminalVisualAction::set_terminal_frame &&
+          steps[17].value == 0, "leave frame 0 after the move");
+    check(steps[18].action == TerminalVisualAction::wait, "leave second wait");
+    check(steps[19].action == TerminalVisualAction::place_player_at_terminal &&
+          steps[19].value == 50, "leave player at terminal + 50");
+    check(steps[20].action == TerminalVisualAction::engine_stop &&
+          steps[20].object == 1113, "leave engine stop on terminal");
+    check(steps[21].action == TerminalVisualAction::set_busy && steps[21].value == 0,
           "leave clears busy last");
-    check(steps[3].at_seconds == 2.0f && steps[21].at_seconds == 3.0f,
+    check(steps[3].at_seconds == 2.0f && steps[19].at_seconds == 3.0f,
           "leave source wait boundaries");
 }
 
@@ -178,7 +170,8 @@ void test_button_and_player_math() {
     check(std::fabs(terminal_player_x(-352.0f) - (-302.0f)) < 1e-6f,
           "player x uses terminal position, not player delta");
     check(TerminalVisualValues::fuel_cost == 5, "fuel cost 5");
-    check(TerminalVisualValues::minimap_opacity == 100, "minimap opacity 100");
+    check(std::fabs(TerminalVisualValues::player_terminal_range - 150.0f) < 1e-6f,
+          "player terminal range 150");
 }
 
 } // namespace

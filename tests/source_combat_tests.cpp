@@ -290,6 +290,12 @@ int main() {
     assert(std::strcmp(source_fire_mode_action_label(188, true),
                        "Semi / burst mode") == 0);
     assert(source_fire_mode_action_label(151, true) == nullptr);
+    // Unity 3.0.2 removes the "moshi" row from weapon Call_sub_menu.
+    assert(source_fire_mode_submenu_label(188, false) == nullptr);
+    assert(source_fire_mode_submenu_label(188, true) == nullptr);
+    assert(source_fire_mode_submenu_label(191, false) == nullptr);
+    assert(source_fire_mode_submenu_label(232, true) == nullptr);
+    assert(source_fire_mode_submenu_label(151, true) == nullptr);
     SourcePlayerHitInput gloves{};
     assert(source_player_def_percent(gloves) == 0);
     gloves.perk_shoutao_2 = true;
