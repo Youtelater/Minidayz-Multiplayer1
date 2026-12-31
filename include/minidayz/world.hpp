@@ -317,8 +317,9 @@ public:
     std::uint8_t generation_phase() const noexcept { return generation_phase_; }
     bool generation_complete() const noexcept { return generation_phase_ == 6; }
     // Unity 3.0.2 map setup inputs for the next generation. The default is
-    // the original 16x16 campaign map. 32x32/64x64 Map layout support is not
-    // ported yet; generation rejects non-zero map_big.
+    // the original 16x16 campaign map. 32x32/64x64 and static chernarus64
+    // map layout support is not ported yet; generation rejects non-zero
+    // map_big or map_static.
     void set_source_map_options(const SourceMapOptions& options) noexcept {
         source_map_options_ = options;
     }

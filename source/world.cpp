@@ -721,9 +721,10 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     if (source_map_options_.map_big < 0 || source_map_options_.map_big > 2) return false;
     source_map_rules_ = source_unity_map_rules(level, source_map_options_,
         source_map_rules_.map_ext);
-    // The Unity 32x32/64x64 Map layout, hotspots and larger world bounds are
-    // not ported yet. Reject those modes instead of generating a broken map.
-    if (source_map_options_.map_big != 0) return false;
+    // The Unity 32x32/64x64 Map layout and baked chernarus64 world are not
+    // ported yet. Reject those modes instead of generating a broken map.
+    if (source_map_options_.map_big != 0 ||
+        source_map_options_.map_static != kSourceMapStaticNone) return false;
     WorldGenerationProfile profile{};
     generation_poi_profile_ = {};
     if (!source_world_profile(level, profile, false, &source_map_rules_) ||
@@ -1793,9 +1794,14 @@ bool WorldSystem::generate_source_radiation_sites(){
         }
     };
     const int map_kx = std::max(1, static_cast<int>(source_map_rules_.map_kx));
-    if(generation_level_==3)
+    // Unity 3.0.2 event 389956509163909 adds map_static == "" to every
+    // picked radiation branch. Classic map_static is empty; static map skips.
+    const bool allow_picked_radiation =
+        source_unity_map_static_procedural_allowed(source_map_rules_.map_static);
+    if(allow_picked_radiation && generation_level_==3)
         add_source_zone(0, source_map_rules_.map_left_end, 2);
-    if(generation_level_>=4 && (legacy_site_generation_ || generation_perk_dao_!=7)){
+    if(allow_picked_radiation && generation_level_>=4 &&
+       (legacy_site_generation_ || generation_perk_dao_!=7)){
         // Unity 3.0.2 event 389956509163909 repeats 3 * map_kx per half and
         // limits rows by map_left_end / map_right_start.
         add_source_zone(0, source_map_rules_.map_left_end, 3 * map_kx);
@@ -1805,7 +1811,8 @@ bool WorldSystem::generate_source_radiation_sites(){
     // Both source perk_dao==7 branches independently repeat six,
     // without a CurrentLevel condition. Keep earlier picked markers
     // excluded until the original temporary types are restored.
-    if(!legacy_site_generation_ && generation_perk_dao_==7){
+    if(allow_picked_radiation && !legacy_site_generation_ &&
+       generation_perk_dao_==7){
         add_source_zone(0, source_map_rules_.map_left_end, 6);
         add_source_zone(source_map_rules_.map_right_start,
             source_map_rules_.map_right_start + 15, 6);

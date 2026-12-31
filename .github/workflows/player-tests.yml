@@ -142,6 +142,7 @@ jobs:
           python3 tools/stage2/build_source_combat_catalog.py
           python3 tools/stage2/build_source_ballistics_catalog.py
           python3 tools/stage2/build_unity_302_weapon_catalog.py
+          python3 tools/stage2/build_unity_302_map_catalog.py
           python3 tools/stage2/audit_wear_rule_source.py
           python3 tools/stage2/build_item_effect_catalog.py
           python3 tools/stage2/build_item_medical_catalog.py
@@ -792,6 +793,16 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
             tests/unity_302_weapon_tests.cpp -o unity_302_weapon_tests
           ./unity_302_weapon_tests
+
+      - name: Verify Unity 3.0.2 map rules and baked map data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/stage2/build_unity_302_map_catalog.py --check
+          python3 tests/test_unity_302_map_source.py
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/unity_302_map_tests.cpp -o /tmp/unity_302_map_tests
+          /tmp/unity_302_map_tests
 
       - name: Verify original C-4 placement and detonation values
         run: |
