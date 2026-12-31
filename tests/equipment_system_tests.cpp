@@ -99,6 +99,13 @@ int main() {
     assert(EquipmentSystem::source_slot_for_item(206, slot));
     assert(slot == EquipmentSlot::hands); // original melee/pickaxe card
     assert(EquipmentSystem::source_slot_for_item(244, slot));
+    assert(EquipmentSystem::source_slot_for_item(850, slot) &&
+           slot == EquipmentSlot::weapon);
+    assert(EquipmentSystem::source_slot_for_item(879, slot) &&
+           slot == EquipmentSlot::weapon);
+    assert(!EquipmentSystem::source_slot_for_item(868, slot));
+    assert(!EquipmentSystem::source_slot_for_item(866, slot));
+    assert(!EquipmentSystem::source_slot_for_item(854, slot));
     assert(slot == EquipmentSlot::weapon); // Romero 77 Hatchet is a firearm
     assert(!EquipmentSystem::source_slot_for_item(137, slot)); // gloves are not a source equipment slot
     assert(!EquipmentSystem::source_slot_for_item(140, slot)); // no source footwear slot

@@ -3,6 +3,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include "minidayz/source_reload_types.hpp"
+#include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
 namespace minidayz::items {
 // Root Construct Game_events Mag_reload callers (item_activate UID
@@ -11,12 +13,6 @@ namespace minidayz::items {
 // Source caller expression: if gun var19 == fast_var19 then fast_seconds
 // else seconds. var19 is set by attached item 83 (ammo belt, value 1) or
 // item 89 (rubber magazine pull, values 2 and 3); 0 means no conditional.
-struct SourceReloadRule {
-    std::uint16_t weapon, ammo, capacity;
-    std::uint8_t family;
-    float seconds, fast_seconds;
-    std::uint8_t fast_var19;
-};
 inline constexpr SourceReloadRule kSourceReloadRules[]{
     {151,12,15,0,2.0f,0.0f,0},
     {152,12,7,0,2.0f,0.0f,0},
@@ -90,7 +86,15 @@ constexpr const SourceReloadRule* source_reload_rule(std::uint16_t weapon,
                                                      std::uint16_t ammo) noexcept {
     for(const auto& rule:kSourceReloadRules)
         if(rule.weapon==weapon && rule.ammo==ammo)return &rule;
+    if(const auto* rule=unity_302_reload_rule(weapon,ammo))return rule;
     return nullptr;
+}
+constexpr std::uint16_t source_reload_capacity(const SourceReloadRule& rule,
+                                               std::uint8_t var19) noexcept {
+    return unity_302_reload_capacity(rule,var19);
+}
+constexpr std::uint16_t source_reload_max_capacity(const SourceReloadRule& rule) noexcept {
+    return unity_302_reload_max_capacity(rule);
 }
 constexpr float source_reload_seconds(const SourceReloadRule& rule,
                                       std::uint8_t var19) noexcept {
@@ -107,7 +111,7 @@ static_assert(sizeof(LoadedAmmoSnapshot)==8);
 inline bool valid_loaded_ammo(LoadedAmmo ammo,std::uint16_t weapon) noexcept {
     if(!ammo.count)return ammo.ammo==0;
     const auto* rule=source_reload_rule(weapon,ammo.ammo);
-    return rule && ammo.count<=rule->capacity;
+    return rule && ammo.count<=source_reload_max_capacity(*rule);
 }
 enum class SourceReloadCue : std::uint8_t {
     none, pistol_magout,pistol_magin,pistol_charge,

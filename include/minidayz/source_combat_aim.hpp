@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
 namespace minidayz::items {
 // Original Game_events set_wpn_dispersion_f (413031251531079),
@@ -50,31 +51,60 @@ struct SourceAimModifiers {
     std::uint8_t var17{}, var18{}, var20{};
     bool perk_gunjiaojia{};
 };
+// Unity 3.0.2 aim modifier set (events 413031251531079 / 474158843142732):
+// var17 reductions add codes 9..14 (9->2, 10->2, 11->1 plus cooldown *1.1,
+// 12->4, 13->4, 14->3); var20 grips add 11..26 with the decoded per_shot,
+// recovery, angle_max and run_penalty branches. Old codes 1..8 and 3/4/5/6/9/10
+// keep their original values.
+constexpr void source_apply_aim_modifiers(bool quick, SourceAimModifiers m,
+        SourceAimParameters& out) noexcept {
+    if(quick) {
+        if(m.var18==1)out.resting-=2;
+        return;
+    }
+    if(m.var18==3) {out.resting-=8;out.maximum-=8;}
+    constexpr float reductions[]={0,1,2,2,2,3,2,2,1,2,2,1,4,4,3};
+    if(m.var17<15)out.resting-=reductions[m.var17];
+    if(m.var17==11)out.recovery*=1.1f;
+    const bool per_shot_reduce=m.var20==3||m.var20==4||
+        (m.var20>=9&&m.var20<=26);
+    if(per_shot_reduce)out.per_shot*=.7f;
+    if(m.perk_gunjiaojia)out.per_shot*=.2f;
+    const bool recovery_step=m.var20==5||m.var20==6||
+        (m.var20>=9&&m.var20<=18);
+    if(recovery_step)out.recovery*=1.3f;
+    if(m.var20==17||m.var20==18||m.var20==22||m.var20==23)
+        out.per_shot*=.93f;
+    if(m.var20==15||m.var20==16||m.var20==21||m.var20==26)
+        out.maximum*=.9f;
+    if(m.var20==13||m.var20==14||m.var20==20||m.var20==24)
+        out.recovery*=1.15f;
+    if(m.var20==11||m.var20==12||m.var20==19||m.var20==25)
+        out.moving*=.8f;
+}
 // The caller must supply modifiers from the source weapon instance selected
 // by the corresponding function's UID guard. Unknown codes fail closed.
 // Modifier order is preserved; clamping belongs to Player_check_targets.
 constexpr bool source_aim_parameters(bool quick, std::uint8_t code,
     SourceAimModifiers m, SourceAimParameters& out) noexcept {
-    const SourceAimRow* row=nullptr;
     if(quick) {
-        for(const auto& r:kQuickAim) if(r.code==code) {row=&r;break;}
-    } else {
-        for(const auto& r:kPrimaryAim) if(r.code==code) {row=&r;break;}
+        for(const auto& r:kQuickAim) if(r.code==code) {
+            out=r.aim;
+            source_apply_aim_modifiers(true,m,out);
+            return true;
+        }
+        return false;
     }
-    if(!row)return false;
-    out=row->aim;
-    if(quick) {
-        if(m.var18==1)out.resting-=2;
+    for(const auto& r:kPrimaryAim) if(r.code==code) {
+        out=r.aim;
+        source_apply_aim_modifiers(false,m,out);
         return true;
     }
-    if(m.var18==3) {out.resting-=8;out.maximum-=8;}
-    constexpr float reductions[]={0,1,2,2,2,3,2,2,1};
-    if(m.var17<9)out.resting-=reductions[m.var17];
-    if(m.var20==3||m.var20==4||m.var20==9||m.var20==10)
-        out.per_shot*=.7f;
-    if(m.perk_gunjiaojia)out.per_shot*=.2f;
-    if(m.var20==5||m.var20==6||m.var20==9||m.var20==10)
-        out.recovery*=1.3f;
-    return true;
+    if(const auto* row=unity_302_aim_row(code)) {
+        out={row->maximum,row->resting,row->recovery,row->per_shot,row->moving};
+        source_apply_aim_modifiers(false,m,out);
+        return true;
+    }
+    return false;
 }
 } // namespace minidayz::items

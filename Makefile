@@ -193,6 +193,7 @@ stage1-assets:
 	@python3 tools/stage2/build_item_source_catalog.py
 	@python3 tools/stage2/build_item_description_catalog.py
 	@python3 tools/stage2/build_unity_302_item_catalog.py
+	@python3 tools/stage2/build_unity_302_weapon_catalog.py
 	@python3 tools/stage2/build_backpack_capacity_catalog.py
 	@python3 tools/stage2/build_weather_cold_catalog.py
 	@python3 tools/stage2/build_item_secondary_crafting_catalog.py

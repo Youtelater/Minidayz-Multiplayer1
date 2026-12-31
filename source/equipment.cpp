@@ -5,6 +5,7 @@
 #include "minidayz/source_chemical_protection.hpp"
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
+#include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
 #include <cmath>
 
@@ -49,7 +50,8 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
     // firearms 151..199 and 230..246 (including Romero 77 Hatchet);
     // the Flare Gun / launchers and alternate Romero occupy ranged.
     if ((id >= 151 && id <= 199) || (id >= 230 && id <= 246) ||
-        id == 103 || id == 107 || id == 108 || id == 785) {
+        id == 103 || id == 107 || id == 108 || id == 785 ||
+        unity_302_firearm_stats(id) != nullptr) {
         slot = EquipmentSlot::weapon;
         return true;
     }
@@ -661,10 +663,12 @@ const SourceReloadRule* EquipmentSystem::reload_from_inventory(
     if(!item || item->empty() || !weapon || !condition)return nullptr;
     const auto* rule=source_reload_rule(weapon,item->item_id);
     auto& loaded=quick?loaded_ammo_.quick:loaded_ammo_.primary;
-    if(!rule || loaded.count>=rule->capacity ||
+    const auto capacity=rule?source_reload_capacity(*rule,
+        weapon_state(quick).belt):static_cast<std::uint16_t>(0);
+    if(!rule || loaded.count>=capacity ||
        (loaded.count && loaded.ammo!=item->item_id))return nullptr;
     const auto count=std::min<std::uint16_t>(item->count,
-        static_cast<std::uint16_t>(rule->capacity-loaded.count));
+        static_cast<std::uint16_t>(capacity-loaded.count));
     if(!count || !inventory.remove(slot,count))return nullptr;
     loaded.ammo=rule->ammo;
     loaded.count=static_cast<std::uint16_t>(loaded.count+count);

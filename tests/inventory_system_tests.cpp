@@ -67,6 +67,8 @@ int main() {
     assert(source_max_stack(12) == 60);
     assert(source_max_stack(24) == 10);
     assert(source_max_stack(17) == 30);
+    assert(source_max_stack(854) == 50);
+    assert(source_max_stack(855) == 50);
     assert(source_max_stack(58) == 80);
     assert(source_max_stack(1) == 1);
     assert(source_max_stack(18, true) == UINT16_MAX);

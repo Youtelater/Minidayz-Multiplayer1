@@ -152,7 +152,7 @@ std::uint16_t source_max_stack(std::uint16_t item_id) noexcept {
     // The item-ID groups and baseline limits are taken from the original
     // Check_stack_size Construct function in data.deobfuscated.js.
     switch (item_id) {
-        case 11: case 14: case 15: case 16: case 101:
+        case 11: case 14: case 15: case 16: case 101: case 854: case 855:
             return 50;
         case 18: case 5: case 6: case 7: case 26: case 32: case 33:
         case 29: case 45: case 46: case 710: case 718: case 143: case 777:

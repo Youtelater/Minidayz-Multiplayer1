@@ -88,6 +88,9 @@ def main():
     subprocess.run(
         [sys.executable, str(ROOT / "tools/stage2/build_source_ballistics_catalog.py"),
          "--check"], check=True, cwd=ROOT)
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/stage2/build_unity_302_weapon_catalog.py"),
+         "--check"], check=True, cwd=ROOT)
     header = (ROOT / "include/minidayz/generated/source_combat_catalog.hpp").read_text()
     for needle in (
             "kSourceFirearmStatsCount = 81",
@@ -219,11 +222,11 @@ def main():
             "input.pressed & KEY_B) (void)try_reload_active();",
             "try_reload_active()",
             "source_stimulant_.active(),hs_class",
-            "source_ballistics(item,loaded.ammo)",
-            "source_bullet_range_px(",
+            "source_ballistics_302(item,loaded.ammo)",
+            "source_bullet_range_px_302(",
             "source_bullet_hs_class_for_distance(hit_distance)",
             "source_dispersion_.at_resting(item,quick,mods)",
-            "source_scope_headshot_bonus(\n            item,state.scope,state.silencer)",
+            "source_scope_headshot_bonus_302(\n            item,state.scope,state.silencer)",
             "ballistics->pellets",
             "source_melee_hit_with_override(melee_item,stats,",
             "source_melee_arc_contains(dx,dy,facing_angle)",

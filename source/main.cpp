@@ -581,7 +581,7 @@ public:
             SourceRomeroAlt::kPelletObject,SourceRomeroAlt::kPelletDamage,
             SourceRomeroAlt::kPelletSpeed,1,SourceRomeroAlt::kPelletHsClass,
             false,false};
-        const float range_px=source_bullet_range_px(244,true,0);
+        const float range_px=source_bullet_range_px_302(244,true,0);
         source_spawn_shot_particles(17,fx,fy);
         // Event 875054325568454: pellets use dispersion_angle,
         // bullet var8=1 only when dispersion_angle==dispersion_default,
@@ -859,7 +859,7 @@ public:
         const std::uint16_t item=source_active_firearm(quick);
         if(source_gl_launcher(item))
             return source_try_gl_launcher(item,quick,source_firearm_stats(item));
-        const auto* stats=source_firearm_stats(item);
+        const auto* stats=source_firearm_stats_302(item);
         const bool romero=source_romero_alt_weapon(item);
         if(!stats && !romero)return false;
         const auto loaded=equipment_.loaded_ammo(quick);
@@ -870,7 +870,7 @@ public:
             source_combat_cooldown_ms_=120.0f;
             return false;
         }
-        const auto* ballistics=source_ballistics(item,loaded.ammo);
+        const auto* ballistics=source_ballistics_302(item,loaded.ammo);
         if(!ballistics){
             source_combat_set_feedback("NO SOURCE",0.8f);
             return false;
@@ -888,8 +888,8 @@ public:
             rested=spread<=SourceRomeroAlt::kSpreadMin+0.001f;
         }
         const auto state=equipment_.weapon_state(quick);
-        const float range_px=source_bullet_range_px(item,quick,state.scope);
-        const std::uint8_t scope_bonus=source_scope_headshot_bonus(
+        const float range_px=source_bullet_range_px_302(item,quick,state.scope);
+        const std::uint8_t scope_bonus=source_scope_headshot_bonus_302(
             item,state.scope,state.silencer);
         const bool can_headshot=rested && ballistics->headshot_at_rest &&
                                 !ballistics->var9_rest_neg1;
@@ -920,7 +920,7 @@ public:
         source_combat_cooldown_ms_=burst_shot?0.0f:
             static_cast<float>(stats?stats->shot_delay_ms:0u);
         if(const char* wav=minidayz::items::source_firearm_sound_name(item,quick,
-               static_cast<std::uint32_t>(random()))){
+               static_cast<std::uint32_t>(random()),state.silencer)){
             stage2_audio_.play_original_combat_sound(wav,0.9f);
         }
         const auto& p=player_.state();
@@ -1086,7 +1086,7 @@ public:
                 }else if(source_gl_launcher(firearm) ||
                          source_romero_alt_weapon(firearm)){
                     (void)source_try_firearm();
-                }else if(source_firearm_stats(firearm)){
+                }else if(source_firearm_stats_302(firearm)){
                     if(!source_combat_firearm_busy() &&
                        source_combat_cooldown_ms_<=0.0f){
                         const auto loaded=equipment_.loaded_ammo(quick);
@@ -6260,7 +6260,8 @@ public:
                     char rounds[12]{};
                     std::snprintf(rounds,sizeof(rounds),"%u/%u",
                         static_cast<unsigned>(equipment_.loaded_ammo(i==8).count),
-                        static_cast<unsigned>(reload_rule->capacity));
+                        static_cast<unsigned>(source_reload_capacity(*reload_rule,
+                            weapon_state.belt)));
                     const float top=i==7 ? y+h-24.0f : y+h+1.0f;
                     // Original GUI_drag ammo readout (Sprite624 UID 730/951).
                     // Use the source bar art, not a native dark rectangle.
@@ -7800,7 +7801,9 @@ private:
             std::snprintf(label,sizeof(label),"%s %u/%u%s",
                 reload_timeline_.busy()?"RELOAD":"AMMO",
                 static_cast<unsigned>(equipment_.loaded_ammo(active_quick_pistol_).count),
-                static_cast<unsigned>(rule->capacity),auto_mode?" AUTO":"");
+                static_cast<unsigned>(source_reload_capacity(*rule,
+                    equipment_.weapon_state(active_quick_pistol_).belt)),
+                auto_mode?" AUTO":"");
             renderer.draw_solid_rect(290,31,auto_mode?122:102,16,
                 C2D_Color32(31,28,23,230),0.89f);
             renderer.draw_text(label,295,32,0.32f);

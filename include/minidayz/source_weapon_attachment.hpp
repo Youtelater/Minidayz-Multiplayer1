@@ -2,17 +2,14 @@
 #include <cstdint>
 #include <cstddef>
 #include "minidayz/source_reload.hpp"
+#include "minidayz/source_weapon_attachment_types.hpp"
+#include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
 namespace minidayz::items {
 // Original item_activate root UID8381242860269222. Each row comes from
 // a source player weapon-code guard, picked weapon UID and its Set
 // instance variable 17/18/19/20 action. Item IDs resolved using the
 // original Map instance variable16, not inferred from weapon names.
-struct SourceAttachmentRule {
-    std::uint16_t item, weapon;
-    std::uint8_t variable, value;
-    bool quick;
-};
 inline constexpr SourceAttachmentRule kSourceAttachmentRules[]{
     {76,157,17,1,false},
     {76,158,17,1,false},
@@ -286,16 +283,11 @@ inline constexpr SourceAttachmentRule kSourceAttachmentRules[]{
 };
 constexpr const SourceAttachmentRule* source_attachment_rule(
     std::uint16_t attachment,std::uint16_t weapon,bool quick) noexcept {
-    for(const auto& r:kSourceAttachmentRules)
-        if(r.item==attachment && r.weapon==weapon && r.quick==quick)return &r;
-    return nullptr;
+    return unity_302_attachment_rule(attachment,weapon,quick);
 }
 constexpr std::uint16_t source_attached_item(std::uint16_t weapon,bool quick,
     std::uint8_t variable,std::uint8_t value) noexcept {
-    if(!value)return 0;
-    for(const auto& r:kSourceAttachmentRules)
-        if(r.weapon==weapon && r.quick==quick && r.variable==variable && r.value==value)return r.item;
-    return 0;
+    return unity_302_attached_item(weapon,quick,variable,value);
 }
 struct WeaponItemState {
     LoadedAmmo loaded{};

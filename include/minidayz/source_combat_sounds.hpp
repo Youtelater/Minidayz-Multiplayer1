@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
 namespace minidayz::items {
 
@@ -9,7 +10,8 @@ namespace minidayz::items {
 // 230/234 (Milkor MGL / M79) and 243 (Flamethrower) use their own
 // gl_shot / flamethrower paths and return nullptr here.
 constexpr const char* source_firearm_sound_name(
-        std::uint16_t item,bool quick,std::uint32_t draw) noexcept {
+        std::uint16_t item,bool quick,std::uint32_t draw,
+        std::uint8_t silencer=0) noexcept {
     (void)quick;
     // Quick-pistol alias IDs 730-746 resolve to the same source items.
     switch(item) {
@@ -77,7 +79,7 @@ constexpr const char* source_firearm_sound_name(
     case 242: return "ovg";
     case 245: return "m134";
     case 246: return "pkm";
-    default: return nullptr;
+    default: return unity_302_firearm_sound_name(item,silencer,draw);
     }
 }
 
