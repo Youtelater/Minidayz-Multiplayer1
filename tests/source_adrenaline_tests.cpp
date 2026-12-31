@@ -1,5 +1,5 @@
-// Root item 45 Adrenaline: 20-second Timer mf, perk_mf speed +20,
-// Player stats health +100, expiry health 10. No invented effect.
+// Root item 45 Adrenaline: 20-second Timer mf, Unity 3.0.2 perk_mf speed
+// +0 (old +20), Player stats health +100, expiry health 10. No invented effect.
 #include "minidayz/source_adrenaline.hpp"
 
 #include <cassert>
@@ -18,7 +18,7 @@ int main() {
     adrenaline.start();
     assert(adrenaline.active());
     assert(adrenaline.remaining() == 20.0f);
-    assert(adrenaline.speed_bonus() == 20.0f);
+    assert(adrenaline.speed_bonus() == 0.0f);
     assert(adrenaline.stats_health_bonus() == 100.0f);
 
     // Partial ticks keep the effect and do not round the timer.
@@ -56,7 +56,7 @@ int main() {
     SourceAdrenaline restored{};
     assert(restored.restore(6.5f));
     assert(restored.remaining() == 6.5f);
-    assert(restored.speed_bonus() == 20.0f);
+    assert(restored.speed_bonus() == 0.0f);
     // A rejected restore must leave the existing timer untouched.
     assert(!restored.restore(21.0f));
     assert(restored.remaining() == 6.5f);

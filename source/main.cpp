@@ -5322,9 +5322,10 @@ public:
         source_survival_.check_isolation_gear(isolation_gear_ready());
         source_survival_.update(dt);
         speed_effects.energy_boost=source_energy_drink_.bonus();
-        // Player stats event 140825177422390: perk_mf adds 20 to speed.
+        // Unity 3.0.2 player stats events 140825177422390 (perk_mf) and
+        // 478728625906973 (perk_ssxs) add 0 to PlayerBase var3 speed. The
+        // old source added 20; both speed bonuses are now removed.
         speed_effects.adrenaline_boost=source_adrenaline_.speed_bonus();
-        // Player stats event 478728625906973: perk_ssxs adds 20 to var3.
         speed_effects.stimulant_boost=source_stimulant_.speed_bonus();
         // Player stats event 944079452724415: perk_pilao==2 subtracts 10.
         speed_effects.fatigue_penalty=

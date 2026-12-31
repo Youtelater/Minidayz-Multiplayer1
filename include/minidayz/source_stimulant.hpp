@@ -22,7 +22,8 @@ namespace minidayz::stage1 {
 //   Call function Update_Stats (189:69).
 //
 // While global perk_ssxs == 1 the source applies three combat outputs:
-//   Player stats 478728625906973: PlayerBase193 var3 += 20 AltMove speed.
+//   Player stats 478728625906973: Unity 3.0.2 adds 0 to PlayerBase193 var3
+//     AltMove speed (the old source added 20).
 //     The same group resets var3 to 0 first (897626102888819), so the bonus
 //     is a per-tick value of 20, not an accumulator.
 //   NPCs / Damage dealing / Bullets_dmg_deal 9820426092173208:
@@ -43,8 +44,9 @@ public:
     static constexpr float kSourceUseLockSeconds = 1.0f;
     // Player instance variable 15 += 10 at activation.
     static constexpr float kSourceHealthGain = 10.0f;
-    // PlayerBase193 instance variable 3 += 20 under perk_ssxs.
-    static constexpr float kSourceSpeedBonus = 20.0f;
+    // PlayerBase193 variable 3 += 0 under perk_ssxs in Unity 3.0.2
+    // (event 478728625906973; the old source added 20).
+    static constexpr float kSourceSpeedBonus = 0.0f;
     // HS_power += 20 under perk_ssxs.
     static constexpr float kSourceHeadshotPowerBonus = 20.0f;
     // def_percent += 20 under perk_ssxs.

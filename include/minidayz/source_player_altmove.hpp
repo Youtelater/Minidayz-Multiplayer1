@@ -18,8 +18,8 @@ struct SourcePlayerAltMoveModifiers {
     float runner_bonus{};     // PlayerBase var3: runner perk +5/+15
     float regen_bonus{};      // PlayerBase var5: source perk_regen +10
     float equipment_bonus{};  // PlayerBase var8: source equipment events
-    float adrenaline_boost{}; // PlayerBase var3: item45 perk_mf +20
-    float stimulant_boost{};  // PlayerBase var3: item710 perk_ssxs +20
+    float adrenaline_boost{}; // PlayerBase var3: item45 perk_mf +0 (3.0.2)
+    float stimulant_boost{};  // PlayerBase var3: item710 perk_ssxs +0 (3.0.2)
     float fatigue_penalty{};  // PlayerBase var3: perk_pilao==2 subtracts 10
 };
 // Game_events 9428524688494565 starts the named Barbwire timer on

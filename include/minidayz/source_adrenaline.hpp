@@ -14,7 +14,8 @@ namespace minidayz::stage1 {
 //
 // While perk_mf == 1, the original Player stats group applies two outputs:
 // event 532637285043609 adds 100 to player variable 15 (health) and event
-// 140825177422390 adds 20 to player object 193 variable 3 (AltMove speed).
+// 140825177422390 adds 0 to player object 193 variable 3 (AltMove speed).
+// Unity 3.0.2 changed that speed add from 20 to 0.
 // Timer expiry 447763850172505 sets player variable 15 to 10, clears
 // perk_mf and calls Update_Stats.
 //
@@ -25,7 +26,8 @@ class SourceAdrenaline {
 public:
     static constexpr std::uint16_t kSourceItemId=45;
     static constexpr float kSourceDurationSeconds=20.0f;
-    static constexpr float kSourceSpeedBonus=20.0f;
+    // Unity 3.0.2 event 140825177422390 adds 0 (old source added 20).
+    static constexpr float kSourceSpeedBonus=0.0f;
     static constexpr float kSourceStatsHealthBonus=100.0f;
     static constexpr float kSourceExpiryHealth=10.0f;
 

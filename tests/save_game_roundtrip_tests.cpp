@@ -396,7 +396,7 @@ int main() {
     stage1::SourceAdrenaline resumed_adrenaline{};
     assert(resumed_adrenaline.restore(restored.source_adrenaline_seconds));
     assert(resumed_adrenaline.remaining()==12.5f &&
-           resumed_adrenaline.speed_bonus()==20.0f);
+           resumed_adrenaline.speed_bonus()==0.0f);
     assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
         tents, kFile, kTemp));
     assert(load_saved_game_from_path(restored,kFile));
@@ -416,7 +416,7 @@ int main() {
     assert(restored.source_stimulant_seconds==107.5f);
     stage1::SourceStimulant resumed_stimulant{};
     assert(resumed_stimulant.restore(restored.source_stimulant_seconds));
-    assert(resumed_stimulant.speed_bonus()==20.0f);
+    assert(resumed_stimulant.speed_bonus()==0.0f);
     assert(write_saved_game_to_paths(48, player, inventory, equipment, ground,
         tents, kFile, kTemp));
     assert(load_saved_game_from_path(restored,kFile));

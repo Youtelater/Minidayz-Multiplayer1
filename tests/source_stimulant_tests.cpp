@@ -1,4 +1,4 @@
-// Root item 710 Stimulants: Timer ssxs 120 s, perk_ssxs speed +20,
+// Root item 710 Stimulants: Timer ssxs 120 s, Unity 3.0.2 perk_ssxs speed +0,
 // headshot power +20, damage reduction +20, activation health +10.
 // No invented effect: values come from the pinned source events.
 #include "minidayz/source_stimulant.hpp"
@@ -15,7 +15,7 @@ int main() {
     static_assert(SourceStimulant::kSourceDurationSeconds == 120.0f, "timer");
     static_assert(SourceStimulant::kSourceUseLockSeconds == 1.0f, "wait");
     static_assert(SourceStimulant::kSourceHealthGain == 10.0f, "health");
-    static_assert(SourceStimulant::kSourceSpeedBonus == 20.0f, "speed");
+    static_assert(SourceStimulant::kSourceSpeedBonus == 0.0f, "speed");
     static_assert(SourceStimulant::kSourceHeadshotPowerBonus == 20.0f,
                   "headshot");
     static_assert(SourceStimulant::kSourceDamageReductionPercent == 20.0f,
@@ -38,7 +38,7 @@ int main() {
     stimulant.start();
     assert(stimulant.active());
     assert(stimulant.remaining() == 120.0f);
-    assert(stimulant.speed_bonus() == 20.0f);
+    assert(stimulant.speed_bonus() == 0.0f);
     assert(stimulant.headshot_power_bonus() == 20.0f);
     assert(stimulant.damage_reduction_percent() == 20.0f);
 
@@ -79,7 +79,7 @@ int main() {
     SourceStimulant restored{};
     assert(restored.restore(90.0f));
     assert(restored.remaining() == 90.0f);
-    assert(restored.speed_bonus() == 20.0f);
+    assert(restored.speed_bonus() == 0.0f);
     // A rejected restore must leave the existing timer untouched.
     assert(!restored.restore(121.0f));
     assert(restored.remaining() == 90.0f);

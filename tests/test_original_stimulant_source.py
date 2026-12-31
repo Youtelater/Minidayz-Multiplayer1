@@ -7,9 +7,10 @@ Root item_activate branch 606595127523305 turns item 710 into its child
 for the 1 second Wait, show icon t1189 frame 1, call Wpn_cooldown(1), then
 clear var21 and call Update_Stats.
 
-While perk_ssxs == 1 the source adds 20 to PlayerBase193 var3 speed, 20 to
-HS_power on bullet damage and 20 to def_percent on a player hit. Timer
-expiry 2931530628810677 hides and destroys the icon and clears the perk.
+While perk_ssxs == 1 the old source adds 20 to PlayerBase193 var3 speed,
+20 to HS_power on bullet damage and 20 to def_percent on a player hit.
+Unity 3.0.2 event 478728625906973 changed the speed add from 20 to 0.
+Timer expiry 2931530628810677 hides and destroys the icon and clears the perk.
 """
 from pathlib import Path
 import sys
@@ -142,7 +143,7 @@ assert "<id>710</id>" in localization and "<name>Stimulants</name>" in \
 header = (ROOT / "include/minidayz/source_stimulant.hpp").read_text()
 for text in ("kSourceItemId = 710", "kSourceDurationSeconds = 120.0f",
              "kSourceUseLockSeconds = 1.0f", "kSourceHealthGain = 10.0f",
-             "kSourceSpeedBonus = 20.0f",
+             "kSourceSpeedBonus = 0.0f",
              "kSourceHeadshotPowerBonus = 20.0f",
              "kSourceDamageReductionPercent = 20.0f",
              "kSourceIconObject = 1189", "kSourceIconFrame = 1",
