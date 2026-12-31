@@ -300,11 +300,13 @@ int main() {
     assert(!source_melee_arc_contains(-40.0f, 0.0f, 0.0f));
     assert(source_melee_arc_contains(0.0f, 40.0f, 1.5707963f));
     assert(!source_melee_arc_contains(18.0f, 40.0f, 1.5707963f));
-    assert(source_melee_base_override(244) == 50);
+    static_assert(SourceMeleeSwing::kQuick3gBaseDamage == 40);
+    static_assert(SourceMeleeSwing::kQuick3gCooldownMs == 800.0f);
+    assert(source_melee_base_override(244) == 40);
     assert(source_melee_base_override(0) == 10);
     const auto quick_hit = source_melee_hit_with_override(
         244, source_melee_stats(244), 0.5f, 0.9f, 0);
-    assert(quick_hit.damage == 50.0f && !quick_hit.critical);
+    assert(quick_hit.damage == 40.0f && !quick_hit.critical);
     const auto fist_hit = source_melee_hit_with_override(
         0, nullptr, 0.5f, 0.0f, 2);
     assert(fist_hit.damage == 10.0f && !fist_hit.critical);

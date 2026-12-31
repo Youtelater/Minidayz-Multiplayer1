@@ -97,7 +97,9 @@ assert any(text_present(c[9], "Edrink") for c in stop_event[5]
 assert any(numeric_param(a, 10) == 4 and numeric_param(a, 7) == 0
            for a in called(stop_event, 193, 88)), "Timer expiry var4 reset missing"
 print(f"PASS: source item63 at Game_events:{'.'.join(map(str,path))} "
-      "starts Edrink(60s), PlayerBase193.var4=15; expiry resets var4=0")
+      "starts Edrink(60s), old PlayerBase193.var4=15; expiry resets var4=0")
+header=(ROOT/"include/minidayz/source_energy_drink_boost.hpp").read_text()
+assert "kSourceSpeedBonus=0.0f" in header, "Unity 3.0.2 removes Edrink speed"
 
 # Verify all consume sound, activation mode and first-Wait mappings from
 # the supplied root source, not a manually categorized list of food.

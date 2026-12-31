@@ -713,8 +713,10 @@ public:
         in.quick_category_18=quick18;
         in.perk_pilao_2=source_fatigue_.fatigued();
         in.perk_ssxs_1=source_stimulant_.active();
-        // Combat Gloves item 137 maps to perk_shoutao=2 (source_glove_swap).
-        in.perk_shoutao_2=source_survival_.accessory(0).item==137;
+        // Unity 3.0.2: Combat Gloves item 137 now maps to perk_shoutao=5.
+        // The defense rule still checks perk_shoutao==2 (new item 1415 only).
+        in.perk_shoutao_2=minidayz::items::source_glove_perk_value(
+            source_survival_.accessory(0).item)==2;
         in.has_item_1024=inventory_.count(1024)>0;
         in.perk_meleedef=perks_.level(SourcePerk::meleedef);
         if(!bullet){
@@ -937,8 +939,9 @@ public:
         float fx=0.0f,fy=0.0f;
         source_facing_unit(fx,fy);
         const float facing_angle=std::atan2(fy,fx);
-        const float cooldown=stats?static_cast<float>(stats->attack_speed_ms)
-            :(melee_item==0?500.0f:SourceMeleeSwing::kQuick3gCooldownMs);
+        const bool quick3g=melee_item==244 || melee_item==785;
+        const float cooldown=quick3g?SourceMeleeSwing::kQuick3gCooldownMs
+            :stats?static_cast<float>(stats->attack_speed_ms):500.0f;
         source_combat_cooldown_ms_=cooldown;
         // Melee events 2144307765286239 / 2098275646157213 spawn original
         // object 204 at the crosshair on every swing.
@@ -5302,8 +5305,9 @@ public:
         // on the second purchased Regen level (PlayerBase.var5=10).
         speed_effects.regen_bonus=minidayz::stage1::source_player_regen_speed_bonus(
             perks_.level(minidayz::items::SourcePerk::regen));
-        // Root PlayerBase variable 4 is +15 only while the original
-        // 60-second Edrink timer is active (source UID435941792839578).
+        // Unity 3.0.2 removes the PlayerBase var4 +15 Edrink speed write
+        // (event 435941792839578). The timer stays, and its bonus is 0;
+        // new spr_edrink/spr_stam state is not in the old base.
         source_energy_drink_.update(dt);
         // Root item 45 branch 674154730188204: 20s Timer mf. The expiry
         // event 447763850172505 sets health to 10 and clears perk_mf.

@@ -177,23 +177,24 @@ int main() {
     }
     assert(original_animation_checks==24);
 
-    // Original source item_activate(63) starts Timer "Edrink" for 60s
-    // and adds +15 to PlayerBase variable4; timer-end resets to zero.
+    // Original source item_activate(63) starts Timer "Edrink" for 60s and
+    // added +15 to PlayerBase variable4. Unity 3.0.2 removes that speed
+    // write, so the timer stays and the bonus is zero.
     SourceEnergyDrinkBoost energy{};
     assert(energy.bonus()==0.0f);
     assert(!energy.on_successful_item_use(63,true,true));
     assert(!energy.on_successful_item_use(63,false,false));
     assert(!energy.on_successful_item_use(49,false,true));
     assert(energy.on_successful_item_use(63,false,true));
-    assert(energy.bonus()==15.0f && energy.remaining()==60.0f);
+    assert(energy.bonus()==0.0f && energy.remaining()==60.0f);
     energy.update(59.75f);
-    assert(energy.bonus()==15.0f && energy.remaining()==0.25f);
+    assert(energy.bonus()==0.0f && energy.remaining()==0.25f);
     assert(energy.on_successful_item_use(63,false,true)); // original Timer.Start restarts
     assert(energy.remaining()==60.0f);
     energy.update(60.0f);
     assert(energy.bonus()==0.0f && energy.remaining()==0.0f);
     assert(!energy.restore(61.0f) && !energy.restore(-1.0f));
-    assert(energy.restore(24.0f) && energy.bonus()==15.0f);
+    assert(energy.restore(24.0f) && energy.bonus()==0.0f);
     assert(energy.restore(0.0f) && energy.bonus()==0.0f);
 
     // Original Game_events UID189013257553857 checks perk_regen > 1.

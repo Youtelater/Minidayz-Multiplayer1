@@ -25,15 +25,15 @@ void fill_inventory(InventorySystem& inventory) {
 
 int main() {
     static_assert(kSourceGloveReturnCondition == 0);
-    static_assert(source_glove_perk_value(701) == 1);
-    static_assert(source_glove_perk_value(137) == 2);
-    static_assert(source_glove_perk_value(757) == 3);
+    static_assert(source_glove_perk_value(137) == 5);
+    static_assert(source_glove_perk_value(701) == 6);
+    static_assert(source_glove_perk_value(757) == 7);
     static_assert(source_glove_perk_value(700) == 0);
-    static_assert(source_glove_item_for_perk(1) == 701);
-    static_assert(source_glove_item_for_perk(2) == 137);
-    static_assert(source_glove_item_for_perk(3) == 757);
+    static_assert(source_glove_item_for_perk(5) == 137);
+    static_assert(source_glove_item_for_perk(6) == 701);
+    static_assert(source_glove_item_for_perk(7) == 757);
     static_assert(source_glove_item_for_perk(0) == 0);
-    static_assert(source_glove_item_for_perk(4) == 0);
+    static_assert(source_glove_item_for_perk(1) == 0);
     static_assert(source_accessory_slot(757) == 0);
 
     // First glove equip: no old item, no return sound, selected item removed.

@@ -116,12 +116,13 @@ def main():
     header = (ROOT / "include/minidayz/source_glove_swap.hpp").read_text(
         encoding="utf-8")
     assert "kSourceGloveReturnCondition = 0" in header
-    for item, perk in ((701, 1), (137, 2), (757, 3)):
+    # Unity 3.0.2 remaps old glove items to perks 5/6/7.
+    for item, perk in ((137, 5), (701, 6), (757, 7)):
         assert f"item == {item} ? {perk}u" in header
         assert f"value == {perk} ? {item}" in header
 
-    print("work gloves 757 source: PASS (xx_tuoshoutao returns old glove "
-          "condition 0 for 701/137/757)")
+    print("work gloves 757 source: PASS (old glove swap returns condition 0; "
+          "Unity 3.0.2 perks 137/701/757 = 5/6/7)")
 
 
 if __name__ == "__main__":

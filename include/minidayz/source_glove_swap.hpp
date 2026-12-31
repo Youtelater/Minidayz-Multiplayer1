@@ -7,13 +7,14 @@
 
 namespace minidayz::items {
 
-// Root item_activate branch 316013471203573 selects Work Gloves 757 and
-// calls xx_tuoshoutao (function UID 304593263081717), then sets global
-// perk_shoutao = 3. Glove branches 701 and 137 call the same function and
-// set perk_shoutao to 1 and 2.
+// Unity 3.0.2 remaps the glove perks. Item 757 now sets perk_shoutao = 7,
+// item 701 sets 6 and item 137 sets 5 (events 316013471203573, 6716569286583282
+// and 972228349677216). The new items 1411/1415/1416/1398 use perks 1..4
+// and are not in the old base.
 //
-// xx_tuoshoutao checks global perk_shoutao for 1, 2 or 3. On a match it
-// sets perk_shoutao to 0 and calls Check_space_inventory(-1, old_item, 0).
+// Root item_activate branches call xx_tuoshoutao (function UID 304593263081717).
+// The function checks global perk_shoutao and calls Check_space_inventory(-1,
+// old_item, 0). Old glove items 137/701/757 return themselves for perks 5/6/7.
 // The third argument is the source condition value, so the returned old
 // glove has condition 0. Check_space_inventory also plays original pick1 or
 // pick2 sound when it adds the item. The source ignores the function return,
@@ -27,11 +28,11 @@ namespace minidayz::items {
 inline constexpr std::uint8_t kSourceGloveReturnCondition = 0;
 
 constexpr std::uint8_t source_glove_perk_value(std::uint16_t item) noexcept {
-    return item == 701 ? 1u : item == 137 ? 2u : item == 757 ? 3u : 0u;
+    return item == 137 ? 5u : item == 701 ? 6u : item == 757 ? 7u : 0u;
 }
 
 constexpr std::uint16_t source_glove_item_for_perk(std::uint8_t value) noexcept {
-    return value == 1 ? 701 : value == 2 ? 137 : value == 3 ? 757 : 0;
+    return value == 5 ? 137 : value == 6 ? 701 : value == 7 ? 757 : 0;
 }
 
 struct SourceGloveSwap {

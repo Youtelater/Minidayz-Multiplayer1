@@ -362,7 +362,7 @@ int main() {
     stage1::SourceEnergyDrinkBoost resumed_energy{};
     assert(resumed_energy.restore(restored.source_energy_seconds));
     assert(resumed_energy.remaining()==47.5f &&
-           resumed_energy.bonus()==15.0f);
+           resumed_energy.bonus()==0.0f);
 
     // Fuel Pack object 1390 var6 fuel and World Rule flags roundtrip through
     // optional trailers. Absent trailers keep fuel 100 and rules 0.

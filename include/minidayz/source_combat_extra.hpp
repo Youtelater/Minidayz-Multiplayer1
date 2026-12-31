@@ -193,8 +193,10 @@ struct SourceMeleeSwing {
     static constexpr float kTargetRadius = 12.0f;
     static constexpr float kVisualSeconds = 0.2f;
     static constexpr std::uint16_t kFistBaseDamage = 10;
-    static constexpr std::uint16_t kQuick3gBaseDamage = 50; // P4 category 18
-    static constexpr float kQuick3gCooldownMs = 1500.0f;    // Wpn_cooldown 1.5
+    // Unity 3.0.2 update: object 204 var0 is 40 (event 6326427994993125)
+    // and Wpn_cooldown is 0.8s (event 6297524523477955); old values were 50 and 1.5s.
+    static constexpr std::uint16_t kQuick3gBaseDamage = 40;
+    static constexpr float kQuick3gCooldownMs = 800.0f;
 };
 // Rotated 10x21 rectangle placed along the facing direction. The original
 // 204 sprite is spawned at crosshair 507; the native port uses the player's
@@ -210,8 +212,8 @@ inline bool source_melee_arc_contains(float dx, float dy, float facing_angle,
            std::fabs(side) <=
                SourceMeleeSwing::kWidth * 0.5f + target_radius;
 }
-// Quick-pistol 3g (item 244/785) uses P4 category 18 var0 50; unarmed Fist
-// has no category branch and keeps object 204 template var0 10.
+// Quick-pistol 3g (item 244/785) uses P4 category 18 var0 40 in Unity 3.0.2;
+// unarmed Fist has no category branch and keeps object 204 template var0 10.
 constexpr std::uint16_t source_melee_base_override(std::uint16_t item) noexcept {
     if (item == 244 || item == 785) return SourceMeleeSwing::kQuick3gBaseDamage;
     if (item == 0) return SourceMeleeSwing::kFistBaseDamage;

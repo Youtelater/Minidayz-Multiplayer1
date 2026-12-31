@@ -7,14 +7,17 @@ namespace minidayz::stage1 {
 
 // Root Game_events / Interaction / Using inventory items:
 // UID 435941792839578, item_activate=63 starts PlayerCollision181's
-// Timer "Edrink" at 60 seconds and sets PlayerBase193 variable 4 to +15.
-// Player stats UID 197231340522492 resets variable 4 to zero when that
-// timer expires. The timer belongs to the survivor, not the inventory icon.
+// Timer "Edrink" at 60 seconds. The old source also set PlayerBase193
+// variable 4 to +15. Unity 3.0.2 removes that speed write and sets the
+// new globals spr_edrink=1 and spr_stam=100 instead. The old base has no
+// sprint or stamina model, so the timer remains and the speed bonus is 0.
+// Player stats UID 197231340522492 still resets variable 4 and now also
+// clears spr_edrink when the timer expires.
 class SourceEnergyDrinkBoost {
 public:
     static constexpr std::uint16_t kSourceItemId=63;
     static constexpr float kSourceDurationSeconds=60.0f;
-    static constexpr float kSourceSpeedBonus=15.0f;
+    static constexpr float kSourceSpeedBonus=0.0f;
 
     bool on_successful_item_use(std::uint16_t item_id,
                                 bool secondary,bool consumed) noexcept {

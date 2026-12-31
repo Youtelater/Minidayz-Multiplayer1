@@ -14,7 +14,7 @@ namespace minidayz::stage1 {
 struct SourcePlayerAltMoveModifiers {
     float damage_slowdown{};  // PlayerBase var6: tank hit, wire contact
     float terrain_slowdown{}; // PlayerBase var7: original tile checks
-    float energy_boost{};     // PlayerBase var4: Edrink timer
+    float energy_boost{};     // PlayerBase var4: Edrink +0 in 3.0.2 (uses sprint stamina now)
     float runner_bonus{};     // PlayerBase var3: runner perk +5/+15
     float regen_bonus{};      // PlayerBase var5: source perk_regen +10
     float equipment_bonus{};  // PlayerBase var8: source equipment events

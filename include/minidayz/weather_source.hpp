@@ -137,12 +137,18 @@ constexpr float source_shelter_temperature_bonus(float warmth,unsigned sweethome
 }
 // Root Update_Stats UIDs 2733185322651209/748502656904477,
 // 880531393558396/230362215199103 and 416162527171141/104659260240281.
-// IDs map to the original perk variables via item_activate, not armor warmth.
+// Unity 3.0.2 remaps the accessory perks and their temperature guards:
+//   gloves perk 2 (item 1415) -> +1, perk 4 (item 1398) -> +3;
+//   boots perk 2 (items 140/1412) -> +1, perks 3/5/6 (141/1413/1400/1401) -> +2.
+// Old gloves 137/701/757 are now perks 5/6/7 and add 0 warmth.
+// Old boots 139/700 are now perks 1/9 and add 0 warmth; 140 adds 1; 141 adds 2.
+// New item IDs are listed for completeness; the old base does not define them.
 constexpr float source_accessory_temperature_bonus(std::uint16_t inner,
     std::uint16_t gloves,std::uint16_t boots) noexcept {
     return (inner==134?2.0f:inner==135?1.0f:0.0f)
-        + (gloves==757?3.0f:(gloves==137 || gloves==701)?1.0f:0.0f)
-        + ((boots==140 || boots==141)?2.0f:(boots==139 || boots==700)?1.0f:0.0f);
+        + (gloves==1398?3.0f:gloves==1415?1.0f:0.0f)
+        + ((boots==140 || boots==1412)?1.0f:
+           (boots==141 || boots==1413 || boots==1400 || boots==1401)?2.0f:0.0f);
 }
 
 } // namespace minidayz::items
