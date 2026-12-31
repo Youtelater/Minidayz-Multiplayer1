@@ -74,6 +74,27 @@ int main() {
         "Food +0 to 40\nWater +0 to 20\nHealth -0 to 20\n") == 0);
     assert(std::strcmp(source_item_description(1405), "Food +15\nWater +10\n") == 0);
     assert(source_item_description(1399) == nullptr);
+    assert(unity_302_item(1399) == nullptr);
+    // Unity 3.0.2 bulk item additions: all 532 rows have names/descriptions;
+    // title-grouped descriptions keep the right body text.
+    assert(kUnity302ItemAdditionCount == 532);
+    for (std::size_t i = 0; i < kUnity302ItemAdditionCount; ++i) {
+        const auto& row = kUnity302ItemAdditions[i];
+        assert(row.item_id != 1399);
+        assert(row.name && row.name[0]);
+        assert(row.description && row.description[0]);
+        assert(source_item_description(row.item_id) == row.description);
+        if (i > 0) assert(kUnity302ItemAdditions[i - 1].item_id < row.item_id);
+    }
+    assert(std::strstr(source_item_description(217), "Green Barrel"));
+    assert(std::strstr(source_item_description(247), "SCAR-17"));
+    assert(!std::strstr(source_item_description(247), "M92"));
+    assert(std::strstr(source_item_description(789), "NVG P45"));
+    assert(std::strstr(source_item_description(791), "Assault Helmet P45"));
+    assert(std::strstr(source_item_description(1001), "Corroded fastening bolts"));
+    assert(std::strstr(source_item_description(1417), "DryBag Backpack"));
+    assert(std::strstr(source_item_description(1417), "Slots: +16 (2 pages)"));
+    assert(std::strstr(source_item_description(1433), "olive-drab steel crate"));
     for (std::uint16_t id = 0; id <= 900; ++id) {
         const char* desc = source_item_description(id);
         if (desc) assert(std::strlen(desc) < 4096);

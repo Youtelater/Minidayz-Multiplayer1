@@ -58,17 +58,18 @@ int main() {
     }
     assert(marker_guarded_count >= 50);
     assert(seed_guarded_count >= 20);
-    // Unity 3.0.2 changed/new LOOT Respawn pools contain every ported
-    // glove/boot and canned food item with source weights preserved.
-    const std::uint16_t new_ids[] = {1398, 1400, 1401, 1402, 1403, 1404,
-                                     1405, 1411, 1412, 1413, 1414, 1415,
-                                     1416};
-    bool seen_new[13]{};
+    // Unity 3.0.2 changed/new LOOT Respawn pools contain ported outfits,
+    // foods, medical items and gear with source weights preserved.
+    const std::uint16_t new_ids[] = {84, 149, 150, 217, 247, 278, 279,
+        291, 416, 789, 793, 816, 854, 861, 1395, 1398, 1400, 1401, 1402,
+        1403, 1404, 1405, 1410, 1411, 1412, 1413, 1414, 1415, 1416, 1417,
+        1418, 1419, 1420, 1421, 1428, 1432};
+    bool seen_new[sizeof(new_ids) / sizeof(new_ids[0])]{};
     for (std::size_t i = 0; i < kSourceLootChoiceCount; ++i)
-        for (std::size_t j = 0; j < 13; ++j)
+        for (std::size_t j = 0; j < sizeof(new_ids) / sizeof(new_ids[0]); ++j)
             if (kSourceLootChoices[i] == new_ids[j]) seen_new[j] = true;
     for (bool seen : seen_new) assert(seen);
-    assert(kSourceLootPoolCount >= 113);
+    assert(kSourceLootPoolCount >= 151);
     assert(!source_loot_dispatch_guarded(
         kSourceLootPoolCount, SourceLootGuardContext{}));
     assert(source_loot_pool(kSourceLootPoolCount) == nullptr);

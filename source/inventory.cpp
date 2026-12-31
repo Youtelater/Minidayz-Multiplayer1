@@ -117,6 +117,8 @@ bool is_backpack_item(std::uint16_t item_id) noexcept {
         case 752: case 753: case 754:
             return true;
         default:
+            if (const auto* addition = unity_302_item(item_id))
+                return addition->backpack_extra_slots > 0;
             return false;
     }
 }
@@ -137,8 +139,12 @@ std::size_t source_backpack_capacity(std::uint16_t item_id) noexcept {
             last = mid;
     }
     if (first == kSourceBackpackCapacityRowCount ||
-        kSourceBackpackCapacityRows[first].item_id != item_id)
+        kSourceBackpackCapacityRows[first].item_id != item_id) {
+        const auto* addition = unity_302_item(item_id);
+        if (addition && addition->backpack_extra_slots > 0)
+            return kInventorySlotCount + addition->backpack_extra_slots;
         return 0;
+    }
     return kInventorySlotCount + kSourceBackpackCapacityRows[first].extra_slots;
 }
 

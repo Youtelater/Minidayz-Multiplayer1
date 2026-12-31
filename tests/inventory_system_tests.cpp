@@ -157,6 +157,29 @@ int main() {
     assert(minidayz::items::unity_302_item(1403)->sprite_frame == 0);
     assert(minidayz::items::unity_302_item(1404)->sprite_frame == 0);
     assert(minidayz::items::unity_302_item(1405)->sprite_frame == 0);
+    // Unity 3.0.2 bulk item additions: source names, objects and frames.
+    static_assert(kUnity302ItemAdditionCount == 532);
+    for (std::size_t i = 0; i < kUnity302ItemAdditionCount; ++i) {
+        const auto& row = kUnity302ItemAdditions[i];
+        assert(row.item_id != 1399 && row.name && row.name[0] &&
+               row.description && row.description[0]);
+        assert(source_item_exists(row.item_id));
+        assert(std::strcmp(source_item_name(row.item_id), row.name) == 0);
+        assert(source_sprite_object(row.item_id) == row.sprite_object);
+        assert(source_construct_object(row.item_id) == row.sprite_object);
+        if (i > 0) assert(kUnity302ItemAdditions[i - 1].item_id < row.item_id);
+    }
+    assert(source_item_exists(84));
+    assert(std::strcmp(source_item_name(84), "4-dial Codelock") == 0);
+    assert(source_item_exists(1001));
+    assert(std::strcmp(source_item_name(1001), "Rusty Bolts") == 0);
+    assert(source_sprite_object(1001) == 1831);
+    assert(unity_302_item(1001)->sprite_frame == 0);
+    assert(unity_302_item(1393)->sprite_frame == 392);
+    assert(std::strcmp(source_item_name(1417), "DryBag Backpack (Yellow)") == 0);
+    assert(source_sprite_object(1433) == 1374);
+    assert(!source_item_exists(1399));
+    assert(source_item_name(1399) == nullptr);
 
     InventorySystem inventory;
     assert(inventory.occupied_slots() == 0);
@@ -180,7 +203,7 @@ int main() {
     assert(inventory.remove(0, 2));
     assert(inventory.slot(0)->count == 1);
     assert(!inventory.remove(0, 2));
-    assert(!inventory.add(84, 1));
+    assert(!inventory.add(1399, 1));
     assert(!inventory.add(0, 1));
     assert(inventory.add(1, 1)); // source default is one per slot
 
@@ -298,6 +321,12 @@ int main() {
     assert(source_backpack_capacity(456) == 0);
     assert(source_backpack_capacity(461) == 0);
     assert(source_backpack_capacity(1) == 0);
+    for (std::uint16_t id = 1417; id <= 1421; ++id) {
+        assert(is_backpack_item(id));
+        assert(source_backpack_capacity(id) == 31);
+    }
+    assert(!is_backpack_item(1001));
+    assert(source_backpack_capacity(1001) == 0);
     const std::uint16_t backpack_ids[] = {
         450, 451, 452, 453, 454, 455, 457, 458, 459, 460, 462, 752, 753, 754
     };
@@ -305,6 +334,13 @@ int main() {
         assert(source_construct_object(id) != 65535);
         assert(source_sprite_object(id) != 65535);
     }
+
+    InventorySystem drybag;
+    assert(drybag.add(1417, 1));
+    assert(drybag.equip_backpack_from_slot(0));
+    assert(drybag.capacity() == 31);
+    assert(drybag.unequip_backpack_to_slot(0));
+    assert(drybag.slot(0)->item_id == 1417);
 
     InventorySystem fuel_pack;
     assert(fuel_pack.add(462, 1));

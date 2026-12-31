@@ -143,7 +143,7 @@ int main() {
         assert(!unity_302_start_kit_grants_new_item(*kit0, id));
         assert(!unity_302_start_kit_grants_new_item(*kit1, id));
     }
-    static_assert(kUnity302ItemAdditionCount == 13);
+    static_assert(kUnity302ItemAdditionCount == 532);
     assert(std::strcmp(unity_302_item(1402)->name, "Canned Yellow Peaches") == 0);
     assert(std::strcmp(unity_302_item(1403)->name, "Canned Spaghetti") == 0);
     assert(std::strcmp(unity_302_item(1404)->name, "Unknown Can") == 0);
@@ -163,6 +163,13 @@ int main() {
     assert(unity_302_item(1416)->sprite_frame == 1);
     assert(unity_302_item(1398)->sprite_frame == 0);
     assert(unity_302_item(1399) == nullptr);
+    assert(std::strcmp(unity_302_item(247)->name, "SCAR-17") == 0);
+    assert(unity_302_item(1001)->sprite_object == 1831);
+    assert(unity_302_item(1001)->sprite_frame == 0);
+    assert(unity_302_item(1393)->sprite_frame == 392);
+    assert(unity_302_item(1433)->sprite_object == 1374);
+    assert(unity_302_item(1417)->backpack_extra_slots == 16);
+    assert(unity_302_item(1433)->backpack_extra_slots == 0);
 
     // First glove equip: no old item, no return sound, selected item removed.
     {
