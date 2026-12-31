@@ -73,6 +73,7 @@
 #include "minidayz/source_protective_case.hpp"
 #include "minidayz/source_christmas_presents.hpp"
 #include "minidayz/source_glove_swap.hpp"
+#include "minidayz/source_boot_swap.hpp"
 #include "minidayz/source_ground_place_items.hpp"
 #include "minidayz/source_map_reveal_items.hpp"
 #include "minidayz/step4b_runtime.hpp"
@@ -1514,6 +1515,19 @@ public:
                    next,swapped))return false;
             inventory_=bag;
             source_survival_.set_accessory(0,next);
+            source_survival_.check_isolation_gear(isolation_gear_ready());
+            if(swapped.returned_old)stage2_audio_.play_item_pickup();
+            return true;
+        }
+        if(index==1){
+            // Unity 3.0.2 xx_tuoxie (UID 423998029655065) returns boots by
+            // perk_xie before selected-slot removal with condition 0.
+            minidayz::items::SourceBootSwap swapped{};
+            if(!minidayz::items::source_boot_swap(
+                   bag,inventory_slot,source_survival_.accessory(1),
+                   next,swapped))return false;
+            inventory_=bag;
+            source_survival_.set_accessory(1,next);
             source_survival_.check_isolation_gear(isolation_gear_ready());
             if(swapped.returned_old)stage2_audio_.play_item_pickup();
             return true;

@@ -9,8 +9,9 @@ namespace minidayz::items {
 
 // Unity 3.0.2 remaps the glove perks. Item 757 now sets perk_shoutao = 7,
 // item 701 sets 6 and item 137 sets 5 (events 316013471203573, 6716569286583282
-// and 972228349677216). The new items 1411/1415/1416/1398 use perks 1..4
-// and are not in the old base.
+// and 972228349677216). New items 1411/1415/1416/1398 set perks 1..4
+// (events 700026623652614, 5565800769563594, 7295631476463576 and
+// 305557836851636). Function 304593263081717 returns these items by perk.
 //
 // Root item_activate branches call xx_tuoshoutao (function UID 304593263081717).
 // The function checks global perk_shoutao and calls Check_space_inventory(-1,
@@ -28,11 +29,15 @@ namespace minidayz::items {
 inline constexpr std::uint8_t kSourceGloveReturnCondition = 0;
 
 constexpr std::uint8_t source_glove_perk_value(std::uint16_t item) noexcept {
-    return item == 137 ? 5u : item == 701 ? 6u : item == 757 ? 7u : 0u;
+    return item == 1411 ? 1u : item == 1415 ? 2u : item == 1416 ? 3u :
+           item == 1398 ? 4u : item == 137 ? 5u : item == 701 ? 6u :
+           item == 757 ? 7u : 0u;
 }
 
 constexpr std::uint16_t source_glove_item_for_perk(std::uint8_t value) noexcept {
-    return value == 5 ? 137 : value == 6 ? 701 : value == 7 ? 757 : 0;
+    return value == 1 ? 1411 : value == 2 ? 1415 : value == 3 ? 1416 :
+           value == 4 ? 1398 : value == 5 ? 137 : value == 6 ? 701 :
+           value == 7 ? 757 : 0;
 }
 
 struct SourceGloveSwap {

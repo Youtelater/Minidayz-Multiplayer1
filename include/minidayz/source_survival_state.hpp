@@ -15,8 +15,10 @@ struct SourceAccessory {
     std::uint8_t condition{100},fraction{};
 };
 constexpr int source_accessory_slot(std::uint16_t item) noexcept {
-    if(item==701 || item==137 || item==757)return 0;
-    if(item==700 || (item>=139 && item<=141))return 1;
+    if(item==701 || item==137 || item==757 || item==1398 ||
+       item==1411 || item==1415 || item==1416)return 0;
+    if(item==700 || (item>=139 && item<=141) || item==1400 ||
+       item==1401 || (item>=1412 && item<=1414))return 1;
     return -1;
 }
 struct SourceSurvivalSnapshot {

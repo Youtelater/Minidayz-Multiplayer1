@@ -57,6 +57,18 @@ int main() {
     }
     assert(std::strstr(source_item_description(42),"field dressing"));
     assert(std::strstr(source_item_description(191),"Colt 4-way"));
+    // Unity 3.0.2 new accessory descriptions from l_eng_new.xml.
+    assert(std::strstr(source_item_description(1398),"looting corpses"));
+    assert(std::strstr(source_item_description(1398),"Heat +3"));
+    assert(std::strstr(source_item_description(1400),"Movement speed +15%"));
+    assert(std::strstr(source_item_description(1401),"Ignores swamp slowdown"));
+    assert(std::strstr(source_item_description(1411),"looting corpses"));
+    assert(std::strstr(source_item_description(1412),"Movement speed +5%"));
+    assert(std::strstr(source_item_description(1413),"Melee block chance +5%"));
+    assert(std::strstr(source_item_description(1414),"Movement speed +10%"));
+    assert(std::strstr(source_item_description(1415),"Heat +1"));
+    assert(std::strstr(source_item_description(1416),"Melee crit chance +5%"));
+    assert(source_item_description(1399) == nullptr);
     for (std::uint16_t id = 0; id <= 900; ++id) {
         const char* desc = source_item_description(id);
         if (desc) assert(std::strlen(desc) < 4096);

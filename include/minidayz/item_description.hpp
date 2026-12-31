@@ -1,5 +1,6 @@
 #pragma once
 #include "minidayz/generated/item_description_catalog.hpp"
+#include "minidayz/unity_302_items.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -14,8 +15,10 @@ inline const char* source_item_description(std::uint16_t item_id) noexcept {
         if (kVerifiedItemDescriptions[middle].item_id < item_id) low = middle + 1;
         else high = middle;
     }
-    return low < kVerifiedItemDescriptionCount &&
-           kVerifiedItemDescriptions[low].item_id == item_id
-        ? kVerifiedItemDescriptions[low].description : nullptr;
+    if (low < kVerifiedItemDescriptionCount &&
+        kVerifiedItemDescriptions[low].item_id == item_id)
+        return kVerifiedItemDescriptions[low].description;
+    const auto* addition = unity_302_item(item_id);
+    return addition ? addition->description : nullptr;
 }
 } // namespace minidayz::items

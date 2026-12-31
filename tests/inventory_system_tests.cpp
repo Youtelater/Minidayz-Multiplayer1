@@ -100,6 +100,36 @@ int main() {
     assert(std::strcmp(source_item_name(455), "Improvised Backpack") == 0);
     assert(source_item_name(0) == nullptr);
     assert(source_item_name(65535) == nullptr);
+    // Unity 3.0.2 new accessory rows from l_eng_items.xml.
+    assert(source_item_exists(1398));
+    assert(source_item_exists(1400));
+    assert(source_item_exists(1401));
+    assert(source_item_exists(1411));
+    assert(source_item_exists(1412));
+    assert(source_item_exists(1413));
+    assert(source_item_exists(1414));
+    assert(source_item_exists(1415));
+    assert(source_item_exists(1416));
+    assert(std::strcmp(source_item_name(1398), "Wool Gloves") == 0);
+    assert(std::strcmp(source_item_name(1400), "Combat Boots") == 0);
+    assert(std::strcmp(source_item_name(1401), "Rain Boots") == 0);
+    assert(std::strcmp(source_item_name(1411), "Surgical Gloves") == 0);
+    assert(std::strcmp(source_item_name(1412), "Hiking Boots") == 0);
+    assert(std::strcmp(source_item_name(1413), "Work Boots") == 0);
+    assert(std::strcmp(source_item_name(1414), "Winter Boots") == 0);
+    assert(std::strcmp(source_item_name(1415), "Service Gloves") == 0);
+    assert(std::strcmp(source_item_name(1416), "Padded Gloves") == 0);
+    assert(source_sprite_object(1398) == 1898);
+    assert(source_construct_object(1398) == 1898);
+    assert(source_sprite_object(1400) == 1900);
+    assert(source_sprite_object(1401) == 1901);
+    assert(source_sprite_object(1411) == 1092);
+    assert(source_sprite_object(1412) == 1108);
+    assert(source_sprite_object(1413) == 1109);
+    assert(source_sprite_object(1414) == 1128);
+    assert(source_sprite_object(1415) == 1129);
+    assert(source_sprite_object(1416) == 1364);
+    assert(source_sprite_object(1399) == 65535);
 
     InventorySystem inventory;
     assert(inventory.occupied_slots() == 0);

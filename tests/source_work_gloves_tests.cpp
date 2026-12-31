@@ -1,6 +1,9 @@
 #include "minidayz/source_glove_swap.hpp"
+#include "minidayz/source_boot_swap.hpp"
+#include "minidayz/unity_302_items.hpp"
 
 #include <cassert>
+#include <cstring>
 
 using namespace minidayz;
 using namespace minidayz::items;
@@ -25,16 +28,56 @@ void fill_inventory(InventorySystem& inventory) {
 
 int main() {
     static_assert(kSourceGloveReturnCondition == 0);
+    static_assert(source_glove_perk_value(1411) == 1);
+    static_assert(source_glove_perk_value(1415) == 2);
+    static_assert(source_glove_perk_value(1416) == 3);
+    static_assert(source_glove_perk_value(1398) == 4);
     static_assert(source_glove_perk_value(137) == 5);
     static_assert(source_glove_perk_value(701) == 6);
     static_assert(source_glove_perk_value(757) == 7);
     static_assert(source_glove_perk_value(700) == 0);
+    static_assert(source_glove_item_for_perk(1) == 1411);
+    static_assert(source_glove_item_for_perk(2) == 1415);
+    static_assert(source_glove_item_for_perk(3) == 1416);
+    static_assert(source_glove_item_for_perk(4) == 1398);
     static_assert(source_glove_item_for_perk(5) == 137);
     static_assert(source_glove_item_for_perk(6) == 701);
     static_assert(source_glove_item_for_perk(7) == 757);
     static_assert(source_glove_item_for_perk(0) == 0);
-    static_assert(source_glove_item_for_perk(1) == 0);
     static_assert(source_accessory_slot(757) == 0);
+    static_assert(source_accessory_slot(1411) == 0);
+    static_assert(source_accessory_slot(1415) == 0);
+    static_assert(source_accessory_slot(1416) == 0);
+    static_assert(source_accessory_slot(1398) == 0);
+    static_assert(source_accessory_slot(139) == 1);
+    static_assert(source_accessory_slot(1412) == 1);
+    static_assert(source_accessory_slot(1413) == 1);
+    static_assert(source_accessory_slot(1414) == 1);
+    static_assert(source_accessory_slot(1400) == 1);
+    static_assert(source_accessory_slot(1401) == 1);
+    static_assert(source_boot_perk_value(139) == 1);
+    static_assert(source_boot_perk_value(140) == 2);
+    static_assert(source_boot_perk_value(1412) == 2);
+    static_assert(source_boot_perk_value(141) == 3);
+    static_assert(source_boot_perk_value(1413) == 3);
+    static_assert(source_boot_perk_value(1414) == 4);
+    static_assert(source_boot_perk_value(1400) == 5);
+    static_assert(source_boot_perk_value(1401) == 6);
+    static_assert(source_boot_perk_value(700) == 9);
+    static_assert(source_boot_item_for_perk(1) == 139);
+    static_assert(source_boot_item_for_perk(2) == 1412);
+    static_assert(source_boot_item_for_perk(3) == 1413);
+    static_assert(source_boot_item_for_perk(4) == 1414);
+    static_assert(source_boot_item_for_perk(5) == 1400);
+    static_assert(source_boot_item_for_perk(6) == 1401);
+    static_assert(source_boot_item_for_perk(7) == 1412);
+    static_assert(source_boot_item_for_perk(8) == 1413);
+    static_assert(source_boot_item_for_perk(9) == 700);
+    static_assert(kUnity302ItemAdditionCount == 9);
+    assert(std::strcmp(unity_302_item(1398)->name, "Wool Gloves") == 0);
+    assert(unity_302_item(1400)->sprite_object == 1900);
+    assert(unity_302_item(1412)->sprite_object == 1108);
+    assert(unity_302_item(1399) == nullptr);
 
     // First glove equip: no old item, no return sound, selected item removed.
     {
@@ -137,6 +180,74 @@ int main() {
         assert(!source_glove_swap(inventory, 0, {701, 100, 0}, next, result));
         assert(next.item == 0 && result.returned_item == 0);
         assert(inventory.count(49) == 1 && inventory.count(701) == 0);
+    }
+
+    // Unity 3.0.2 new glove equip: perk 1 and old 757 return 757.
+    {
+        InventorySystem inventory;
+        assert(inventory.add(1411, 1, 0, 92, 7));
+        SourceAccessory next{};
+        SourceGloveSwap result{};
+        assert(source_glove_swap(inventory, 0, {757, 100, 0}, next, result));
+        assert(next.item == 1411 && next.condition == 92 && next.fraction == 7);
+        assert(result.returned_old && result.returned_item == 757);
+        assert(inventory.count(1411) == 0 && inventory.count(757) == 1);
+    }
+
+    // New glove 1416 removal returns 1416 with condition 0.
+    {
+        InventorySystem inventory;
+        SourceAccessory next{};
+        SourceGloveSwap result{};
+        assert(source_glove_swap(inventory, -1, {1416, 80, 20}, next, result));
+        assert(next.item == 0 && result.returned_item == 1416);
+        assert(result.returned_old && inventory.count(1416) == 1);
+        assert(inventory.slot(find_item(inventory, 1416))->condition == 0);
+    }
+
+    // Boots: new Hiking Boots 1412 equip calls xx_tuoxie. Old Woodland
+    // Boots 140 use perk 2, so the function returns 1412 with condition 0.
+    {
+        InventorySystem inventory;
+        assert(inventory.add(1412, 1, 0, 77, 9));
+        SourceAccessory next{};
+        SourceBootSwap result{};
+        assert(source_boot_swap(inventory, 0, {140, 100, 0}, next, result));
+        assert(next.item == 1412 && next.condition == 77 && next.fraction == 9);
+        assert(result.returned_old && result.returned_item == 1412);
+        assert(inventory.count(1412) == 1 && inventory.count(140) == 0);
+        assert(inventory.slot(find_item(inventory, 1412))->condition == 0);
+    }
+
+    // Removing Winter Boots 1414 returns 1414.
+    {
+        InventorySystem inventory;
+        SourceAccessory next{};
+        SourceBootSwap result{};
+        assert(source_boot_swap(inventory, -1, {1414, 60, 0}, next, result));
+        assert(next.item == 0 && result.returned_item == 1414);
+        assert(result.returned_old && inventory.count(1414) == 1);
+    }
+
+    // Removing NBC Boots 700 uses perk 9 and returns 700.
+    {
+        InventorySystem inventory;
+        SourceAccessory next{};
+        SourceBootSwap result{};
+        assert(source_boot_swap(inventory, -1, {700, 50, 0}, next, result));
+        assert(next.item == 0 && result.returned_item == 700);
+        assert(result.returned_old && inventory.count(700) == 1);
+    }
+
+    // A non-boot selected slot is refused without changing the inventory.
+    {
+        InventorySystem inventory;
+        assert(inventory.add(757, 1, 0, 100));
+        SourceAccessory next{};
+        SourceBootSwap result{};
+        assert(!source_boot_swap(inventory, 0, {1401, 100, 0}, next, result));
+        assert(next.item == 0 && result.returned_item == 0);
+        assert(inventory.count(757) == 1 && inventory.count(1401) == 0);
     }
     return 0;
 }

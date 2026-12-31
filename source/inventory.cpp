@@ -5,6 +5,7 @@
 #include <algorithm>
 #include "minidayz/generated/item_catalog.hpp"
 #include "minidayz/generated/item_source_catalog.hpp"
+#include "minidayz/unity_302_items.hpp"
 #include "minidayz/generated/item_sprite_catalog.hpp"
 #include "minidayz/generated/item_condition_catalog.hpp"
 #include "minidayz/source_wear.hpp"
@@ -33,10 +34,12 @@ bool valid_item(std::uint16_t item_id) noexcept {
 } // namespace
 
 bool source_item_exists(std::uint16_t item_id) noexcept {
-    return valid_item(item_id);
+    return valid_item(item_id) || unity_302_item(item_id) != nullptr;
 }
 
 const char* source_item_name(std::uint16_t item_id) noexcept {
+    if (const auto* addition = unity_302_item(item_id))
+        return addition->name;
     if (!valid_item(item_id)) return nullptr;
     std::size_t first = 0;
     std::size_t last = kItemDefinitionCount;
@@ -82,8 +85,10 @@ std::uint16_t source_construct_object(std::uint16_t item_id) noexcept {
         else last = middle;
     }
     if (first == kSourceItemDefinitionCount ||
-        kSourceItemDefinitions[first].id != item_id)
-        return 65535;
+        kSourceItemDefinitions[first].id != item_id) {
+        const auto* addition = unity_302_item(item_id);
+        return addition ? addition->sprite_object : 65535;
+    }
     return kSourceItemDefinitions[first].construct_object;
 }
 
@@ -96,8 +101,10 @@ std::uint16_t source_sprite_object(std::uint16_t item_id) noexcept {
         else last = middle;
     }
     if (first == kItemSpriteDefinitionCount ||
-        kItemSpriteDefinitions[first].item_id != item_id)
-        return 65535;
+        kItemSpriteDefinitions[first].item_id != item_id) {
+        const auto* addition = unity_302_item(item_id);
+        return addition ? addition->sprite_object : 65535;
+    }
     return kItemSpriteDefinitions[first].object;
 }
 
@@ -496,7 +503,7 @@ bool InventorySystem::add(std::uint16_t item_id, std::uint16_t amount,
                           std::uint16_t max_stack,
                           std::uint8_t condition, std::uint8_t fractional_loss,
                           WeaponItemState weapon, ChemicalLiner liner) noexcept {
-    if (!valid_item(item_id) || amount == 0 || !valid_stored_weapon_state(weapon,item_id,amount)) return false;
+    if (!source_item_exists(item_id) || amount == 0 || !valid_stored_weapon_state(weapon,item_id,amount)) return false;
     if (liner.known() && liner.hundredths > 10000) return false;
     if (condition == kUseSourceItemCondition)
         condition = source_default_condition(item_id);
@@ -552,7 +559,7 @@ bool InventorySystem::add_to_slot(std::size_t index, std::uint16_t item_id,
                                   std::uint16_t max_stack,
                                   std::uint8_t condition, std::uint8_t fractional_loss,
                                   WeaponItemState weapon, ChemicalLiner liner) noexcept {
-    if (index >= capacity_ || !valid_item(item_id) || amount == 0 ||
+    if (index >= capacity_ || !source_item_exists(item_id) || amount == 0 ||
         !slot_accepts(index, item_id) || !valid_stored_weapon_state(weapon,item_id,amount) ||
         (liner.known() && liner.hundredths > 10000))
         return false;
@@ -661,7 +668,7 @@ bool InventorySystem::repair_equipped_backpack_from_inventory_slot(
 
 bool InventorySystem::pickup(GroundItem& ground, std::uint16_t max_stack) noexcept {
     if (ground.empty() || (ground.item_id == 0) != (ground.count == 0) ||
-        !valid_item(ground.item_id))
+        !source_item_exists(ground.item_id))
         return false;
     if (max_stack == 0) max_stack = source_max_stack(ground.item_id);
     if (max_stack == 0) return false;
@@ -691,7 +698,7 @@ bool InventorySystem::drop(std::size_t index, std::uint16_t amount,
         const std::uint8_t ground_condition =
             ground.condition == kUseSourceItemCondition
                 ? source_default_condition(ground.item_id) : ground.condition;
-        if (!valid_item(ground.item_id) || ground.item_id != source.item_id ||
+        if (!source_item_exists(ground.item_id) || ground.item_id != source.item_id ||
             ground_condition != source.condition ||
             ground.fractional_loss != source.fractional_loss || ground.weapon!=source.weapon ||
             ground.liner.hundredths!=source.liner.hundredths ||
@@ -848,7 +855,7 @@ bool InventorySystem::restore_with_satchel(
         }
         if ((entry.item_id == 0) != (entry.count == 0)) return false;
         if (!entry.empty() &&
-            (!valid_item(entry.item_id) ||
+            (!source_item_exists(entry.item_id) ||
              entry.count > source_max_stack(entry.item_id)))
             return false;
     }

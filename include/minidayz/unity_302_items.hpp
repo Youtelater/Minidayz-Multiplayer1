@@ -1,0 +1,36 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+namespace minidayz::items {
+
+// Unity 3.0.2 decoded item additions for old-base accessories.
+// Names come from textassets/l_eng_items.xml and descriptions from
+// textassets/l_eng_new.xml. Sprite objects come from the Unity item drop
+// branches (189,112 selector -> action 94 create object). The old base has
+// no item_catalog rows for these IDs because the generated catalogs rebuild
+// from the original 405-row XML; runtime lookup falls back to this table.
+struct Unity302ItemAddition {
+    std::uint16_t item_id;
+    const char* name;
+    const char* description;
+    std::uint16_t sprite_object;
+};
+inline constexpr std::size_t kUnity302ItemAdditionCount = 9;
+inline constexpr Unity302ItemAddition kUnity302ItemAdditions[] = {
+    {1398, "Wool Gloves", "Ignores the penalty for looting corpses\nHeat +3", 1898},
+    {1400, "Combat Boots", "Heat +2\nMovement speed +15%", 1900},
+    {1401, "Rain Boots", "Ignores swamp slowdown\nHeat +2\nMovement speed +5%", 1901},
+    {1411, "Surgical Gloves", "Ignores the penalty for looting corpses\n", 1092},
+    {1412, "Hiking Boots", "Heat +1\nMovement speed +5%\n", 1108},
+    {1413, "Work Boots", "Heat +2\nMelee block chance +5%\n", 1109},
+    {1414, "Winter Boots", "Heat +3\nMovement speed +10%", 1128},
+    {1415, "Service Gloves", "Ignores the penalty for looting corpses\nHeat +1\nMelee block chance +5%", 1129},
+    {1416, "Padded Gloves", "Ignores the penalty for looting corpses\nHeat +2\nMelee crit chance +5%\n", 1364},
+};
+constexpr const Unity302ItemAddition* unity_302_item(std::uint16_t item_id) noexcept {
+    for (const auto& row : kUnity302ItemAdditions)
+        if (row.item_id == item_id) return &row;
+    return nullptr;
+}
+} // namespace minidayz::items
