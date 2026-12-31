@@ -16,6 +16,7 @@ PROJECT = ROOT / "data/stage1/construct_project_parsed.json"
 ITEMS = ROOT / "l_eng_items.xml"
 HEADER = ROOT / "include/minidayz/generated/loot_source_pools.hpp"
 AUDIT = ROOT / "data/stage2/loot_spawn_expressions.json"
+OVERRIDES = ROOT / "data/stage1/unity_302_loot_pools.json"
 GROUP_UID = 3772264929481614
 
 def children(event):
@@ -106,6 +107,11 @@ def main():
     if group is None:
         raise SystemExit("Original LOOT Respawn group changed")
     known = {int(e.findtext("id")) for e in ET.parse(ITEMS).getroot().findall("item")}
+    unity_overrides = []
+    if OVERRIDES.is_file():
+        payload = json.loads(OVERRIDES.read_text(encoding="utf-8"))
+        known.update(int(item) for item in payload.get("added_item_ids", []))
+        unity_overrides = payload.get("pools", [])
     pools = []
     dynamic = []
     audit = []
@@ -136,6 +142,31 @@ def main():
                 raise SystemExit(f"Original Spawn_drop references IDs not in root XML: {missing}")
             marker, pubg, other = source_dispatch_context(event, ancestry)
             pools.append((action[3], event[4], selected, marker, pubg, other))
+    # Unity 3.0.2 overrides for pools that contain the ported glove/boot
+    # items (plus one new loot event). Rows replace source hits by exact
+    # event/action UID; unported Unity item IDs are filtered out in the JSON
+    # until their own port batch, while duplicate weights stay exact.
+    override_by_key = {(int(row["action_uid"]), int(row["event_uid"])): row
+                       for row in unity_overrides}
+    replaced = set()
+    updated = []
+    for action_uid, event_uid, selected, marker, pubg, other in pools:
+        key = (action_uid, event_uid)
+        row = override_by_key.get(key)
+        if row is None:
+            updated.append((action_uid, event_uid, selected, marker, pubg, other))
+            continue
+        replaced.add(key)
+        updated.append((action_uid, event_uid, [int(x) for x in row["items"]],
+                        int(row["marker"]), int(row["seed_pubg"]),
+                        int(row["other_guard_count"])))
+    for key, row in sorted(override_by_key.items()):
+        if key in replaced:
+            continue
+        updated.append((key[0], key[1], [int(x) for x in row["items"]],
+                        int(row["marker"]), int(row["seed_pubg"]),
+                        int(row["other_guard_count"])))
+    pools = updated
     if not pools:
         raise SystemExit("No literal source loot pools were found")
     # The original Construct export reuses some ACE action UIDs in cloned
@@ -164,6 +195,7 @@ def main():
     HEADER.write_text("\n".join(lines), encoding="utf-8")
     AUDIT.parent.mkdir(parents=True, exist_ok=True)
     AUDIT.write_text(json.dumps({"literal_pools": len(pools),
+        "unity_302_override_count": len(override_by_key),
         "dynamic_actions": dynamic, "all_actions": audit},
         separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print(f"Original LOOT Respawn: {len(audit)} Spawn_drop calls, "

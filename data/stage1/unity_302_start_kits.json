@@ -1,0 +1,101 @@
+{
+  "source": "Unity MiniDayZ+ Expansion Edition 3.0.2 Game_events / Start events",
+  "notes": [
+    "Skins 1..21 start inventories and perks are unchanged from the old base; skin 21 adds global comp_auto_join=1 (multiplayer flag, not ported).",
+    "Unity adds skin type 22 (King) via Start branch 7614984114559856 and diff_yh 0/1 kit branches 4198795231977783 and 4799198195455563.",
+    "None of the ported new glove/boot item IDs 1398, 1400, 1401, 1411, 1412, 1413, 1414, 1415 or 1416 are spawned or granted by any Start events branch.",
+    "Skin 22 diff_yh 0 sets perk_shoutao=5 and perk_xie=5 (the new Combat Gloves / Combat Boots resulting effects) and its Spawn_drop grants item 876 (Yellow King Helmet), which is another unported Unity item."
+  ],
+  "added_item_ids": [
+    1398,
+    1400,
+    1401,
+    1411,
+    1412,
+    1413,
+    1414,
+    1415,
+    1416
+  ],
+  "skins": [
+    {
+      "skin_type": 22,
+      "diff_yh": 0,
+      "event_uid": 4198795231977783,
+      "skin_object": 2112,
+      "hands_object": 85,
+      "ground_drops": [
+        {
+          "item_id": 876,
+          "condition": 100
+        },
+        {
+          "item_id": 358,
+          "condition": 100
+        },
+        {
+          "item_id": 404,
+          "condition": 100
+        },
+        {
+          "item_id": 301,
+          "condition": 100
+        },
+        {
+          "item_id": 158,
+          "condition": 100
+        }
+      ],
+      "inventory_grants": [
+        {
+          "item_id": 142,
+          "third_argument": 100
+        },
+        {
+          "item_id": 11,
+          "third_argument": 50
+        },
+        {
+          "item_id": 11,
+          "third_argument": 50
+        },
+        {
+          "item_id": 11,
+          "third_argument": 30
+        },
+        {
+          "item_id": 18,
+          "third_argument": 3
+        },
+        {
+          "item_id": 42,
+          "third_argument": 100
+        }
+      ],
+      "globals": {
+        "perk_neiceng1": 134,
+        "perk_shoutao": 5,
+        "perk_xie": 5,
+        "perk_metabolism": 2,
+        "perk_regen": 2,
+        "perk_spotter": 2,
+        "perk_eye": 2,
+        "player_bandit": 1,
+        "yk_buddies": 0
+      },
+      "karma": 100
+    },
+    {
+      "skin_type": 22,
+      "diff_yh": 1,
+      "event_uid": 4799198195455563,
+      "ground_drops": [],
+      "inventory_grants": [],
+      "globals": {
+        "player_bandit": 1,
+        "yk_buddies": 0
+      },
+      "karma": 100
+    }
+  ]
+}

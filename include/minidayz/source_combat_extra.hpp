@@ -230,9 +230,19 @@ constexpr std::uint16_t source_melee_base_override(std::uint16_t item) noexcept 
     if (item == 0) return SourceMeleeSwing::kFistBaseDamage;
     return 0;
 }
+// Unity 3.0.2 Melee_2_auto children 8638551322453103 and 692888748279660:
+// Puncher (perk_meleeatk >= 1) SETs global Crit_bonus=10; gloves with
+// perk_shoutao in {3,5} (Padded Gloves 1416 / Combat Gloves 137) run next
+// and SET Crit_bonus=5, replacing that Puncher value for the swing.
+constexpr unsigned source_melee_crit_bonus(std::uint8_t glove_perk,
+        std::uint8_t puncher_level) noexcept {
+    if (glove_perk == 3u || glove_perk == 5u) return 5u;
+    return puncher_level >= 1u ? 10u : 0u;
+}
 inline SourceMeleeHit source_melee_hit_with_override(
         std::uint16_t item, const SourceMeleeStats* stats,
-        float damage_unit, float crit_unit, std::uint8_t puncher_level) noexcept {
+        float damage_unit, float crit_unit, std::uint8_t puncher_level,
+        int crit_bonus = -1) noexcept {
     const std::uint16_t override_damage = source_melee_base_override(item);
     if (override_damage && item != 0) {
         SourceMeleeHit hit{};
@@ -242,7 +252,9 @@ inline SourceMeleeHit source_melee_hit_with_override(
         hit.damage = std::max(0.0f,
             std::floor(base + (-quarter + 2.0f * quarter * clamped)));
         unsigned chance = stats ? stats->crit_percent : 25u;
-        if (puncher_level >= 1u) chance += 10u;
+        chance += crit_bonus >= 0
+            ? static_cast<unsigned>(crit_bonus)
+            : (puncher_level >= 1u ? 10u : 0u);
         if (chance > 100u) chance = 100u;
         const float crit_clamped =
             std::max(0.0f, std::min(0.999999f, crit_unit));
@@ -266,7 +278,7 @@ inline SourceMeleeHit source_melee_hit_with_override(
         return hit;
     }
     if (stats) return source_melee_hit(item, *stats, damage_unit, crit_unit,
-                                       puncher_level);
+                                       puncher_level, crit_bonus);
     return {};
 }
 
@@ -347,6 +359,8 @@ struct SourcePlayerHitInput {
     bool has_item_1024{};
     bool perk_ssxs_1{};
     bool perk_shoutao_2{};
+    // Unity 3.0.2 Work Boots item 1413 / perk_xie==3 adds block +5.
+    bool perk_xie_3{};
     std::uint8_t perk_meleedef{};
 };
 inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
@@ -383,7 +397,10 @@ inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
     if (in.perk_pilao_2) def -= 20;
     if (in.has_item_1024) def += 20;
     if (in.perk_ssxs_1) def += 20;
+    // Unity 3.0.2 event 317509797733106: glove perk_shoutao in {2,5,6}
+    // adds block +5. Event 978003234628706: Work Boots perk_xie==3 adds +5.
     if (in.perk_shoutao_2) def += 5;
+    if (in.perk_xie_3) def += 5;
     if (in.perk_meleedef == 1) def += 5;
     else if (in.perk_meleedef >= 2) def += 15;
     return def;

@@ -24,6 +24,18 @@ constexpr std::uint8_t source_boot_perk_value(std::uint16_t item) noexcept {
            item == 1400 ? 5u : item == 1401 ? 6u : item == 700 ? 9u : 0u;
 }
 
+// Startup migration event 5152916296606546 (r62_gb==0): old saved
+// perk_xie values 2/3/4 become 7/8/9 so legacy boots keep their old
+// terrain-immunity effect. r62_gb==1 leaves the value unchanged.
+constexpr std::uint8_t source_boot_perk_after_startup_migration(
+        std::uint8_t saved_perk, bool r62_gb_done) noexcept {
+    if (r62_gb_done) return saved_perk;
+    if (saved_perk == 2u) return 7u;
+    if (saved_perk == 3u) return 8u;
+    if (saved_perk == 4u) return 9u;
+    return saved_perk;
+}
+
 constexpr std::uint16_t source_boot_item_for_perk(std::uint8_t value) noexcept {
     return value == 1 ? 139 : (value == 2 || value == 7) ? 1412 :
            (value == 3 || value == 8) ? 1413 : value == 4 ? 1414 :

@@ -34,6 +34,17 @@ constexpr std::uint8_t source_glove_perk_value(std::uint16_t item) noexcept {
            item == 757 ? 7u : 0u;
 }
 
+// Startup migration event 5152916296606546 (r62_gb==0): old saved
+// perk_shoutao values 1/2/3 become 6/5/7 (NBC/Combat/Work Gloves).
+constexpr std::uint8_t source_glove_perk_after_startup_migration(
+        std::uint8_t saved_perk, bool r62_gb_done) noexcept {
+    if (r62_gb_done) return saved_perk;
+    if (saved_perk == 1u) return 6u;
+    if (saved_perk == 2u) return 5u;
+    if (saved_perk == 3u) return 7u;
+    return saved_perk;
+}
+
 constexpr std::uint16_t source_glove_item_for_perk(std::uint8_t value) noexcept {
     return value == 1 ? 1411 : value == 2 ? 1415 : value == 3 ? 1416 :
            value == 4 ? 1398 : value == 5 ? 137 : value == 6 ? 701 :

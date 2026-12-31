@@ -244,13 +244,16 @@ struct SourceMeleeHit {
 // Decoded melee swing (Melee_2_auto): obj204 var0 = P4 category base value
 // rolled with the same +/-25% expression as bullets. Knife submenu callbacks
 // map items 42/43/44 to P4 8/9/7. Source crit clones hold fixed crit percent
-// plus Crit_bonus (Puncher level 1 adds 10). Event UID 8812533622820611
-// doubles a critical hit and child UID 6448953256031301 then adds 30% of
-// the doubled value when Puncher level 2 is owned.
+// plus Crit_bonus. Puncher level 1 sets it to 10; Unity 3.0.2 glove
+// perk_shoutao {3,5} sets it to 5 (event 692888748279660). Event UID
+// 8812533622820611 doubles a critical hit and child UID 6448953256031301
+// adds 30% of the doubled value when Puncher level 2 is owned. crit_bonus < 0
+// the old Puncher-only rule for existing callers.
 inline SourceMeleeHit source_melee_hit(std::uint16_t item,
                                        const SourceMeleeStats& stats,
                                        float damage_unit, float crit_unit,
-                                       std::uint8_t puncher_level) noexcept {
+                                       std::uint8_t puncher_level,
+                                       int crit_bonus = -1) noexcept {
     SourceMeleeHit hit{};
     const auto* decoded = source_melee_base(item);
     if (decoded) {
@@ -265,7 +268,10 @@ inline SourceMeleeHit source_melee_hit(std::uint16_t item,
     unsigned chance = stats.crit_percent;
     if (decoded && decoded->crit_percent != 255u)
         chance = decoded->crit_percent;
-    if (puncher_level >= 1u) chance += 10u;
+    if (crit_bonus >= 0)
+        chance += static_cast<unsigned>(crit_bonus);
+    else if (puncher_level >= 1u)
+        chance += 10u;
     if (chance > 100u) chance = 100u;
     const float clamped = std::max(0.0f, std::min(0.999999f, crit_unit));
     hit.critical = static_cast<unsigned>(std::floor(clamped * 100.0f)) < chance;

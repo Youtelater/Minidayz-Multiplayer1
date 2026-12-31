@@ -716,10 +716,15 @@ public:
         in.quick_category_18=quick18;
         in.perk_pilao_2=source_fatigue_.fatigued();
         in.perk_ssxs_1=source_stimulant_.active();
-        // Unity 3.0.2: Combat Gloves item 137 now maps to perk_shoutao=5.
-        // The defense rule still checks perk_shoutao==2 (new item 1415 only).
-        in.perk_shoutao_2=minidayz::items::source_glove_perk_value(
-            source_survival_.accessory(0).item)==2;
+        // Unity 3.0.2 event 317509797733106: glove perk_shoutao in
+        // {2,5,6} adds block +5 (item 1415, 137, 701). Event
+        // 978003234628706: Work Boots item 1413 / perk_xie==3 adds +5.
+        const auto glove_perk=minidayz::items::source_glove_perk_value(
+            source_survival_.accessory(0).item);
+        in.perk_shoutao_2=glove_perk==2u || glove_perk==5u ||
+            glove_perk==6u;
+        in.perk_xie_3=minidayz::items::source_boot_perk_value(
+            source_survival_.accessory(1).item)==3u;
         in.has_item_1024=inventory_.count(1024)>0;
         in.perk_meleedef=perks_.level(SourcePerk::meleedef);
         if(!bullet){
@@ -972,8 +977,14 @@ public:
         }
         const float damage_unit=source_shot_unit(random());
         const float crit_unit=source_shot_unit(random());
+        const auto glove_perk=minidayz::items::source_glove_perk_value(
+            source_survival_.accessory(0).item);
+        const int crit_bonus=static_cast<int>(
+            minidayz::items::source_melee_crit_bonus(glove_perk,
+                perks_.level(SourcePerk::meleeatk)));
         const auto hit=source_melee_hit_with_override(melee_item,stats,
-            damage_unit,crit_unit,perks_.level(SourcePerk::meleeatk));
+            damage_unit,crit_unit,perks_.level(SourcePerk::meleeatk),
+            crit_bonus);
         npcs_.damage(static_cast<std::size_t>(best),hit.damage,source_byt_hp_);
         if(!source_world_rule_wxnj_ && melee_item==hands && stats &&
            stats->wear_hundredths)
@@ -5327,8 +5338,14 @@ public:
         // their original event subsystems. Remaining original damage,
         // terrain and equipment modifiers are not silently fabricated.
         minidayz::stage1::SourcePlayerAltMoveModifiers speed_effects{};
-        speed_effects.runner_bonus=static_cast<float>(
-            perks_.source_runner_speed_bonus());
+        // Unity 3.0.2 Player stats boot events run after the runner events
+        // and SET PlayerBase var3 to 5/10/15, so equipped boot speed
+        // replaces the runner value; otherwise runner stays. Work Boots
+        // (perk_xie==3) has no speed event.
+        const auto boot_perk=minidayz::items::source_boot_perk_value(
+            source_survival_.accessory(1).item);
+        speed_effects.runner_bonus=minidayz::stage1::source_player_var3_speed(
+            static_cast<float>(perks_.source_runner_speed_bonus()),boot_perk);
         // Original Player stats condition UID189013257553857 is
         // perk_regen > 1, not perk_regen > 0. The bonus activates only
         // on the second purchased Regen level (PlayerBase.var5=10).
@@ -10424,8 +10441,12 @@ private:
         }
         // Source 181 is the 30x30 interaction sprite, not the independent
         // 2x2 PlayerBase used by the original house-zone overlap condition.
+        // Rain Boots 1401 (perk_xie 6) and legacy perks 7/8 clear var7.
+        const auto boot_perk=minidayz::items::source_boot_perk_value(
+            source_survival_.accessory(1).item);
         return minidayz::stage1::source_player_terrain_slowdown(frame,
-            terrain_collision_.sand_overlaps(x,y,15.0f),indoors);
+            terrain_collision_.sand_overlaps(x,y,15.0f),indoors,false,
+            minidayz::stage1::source_boot_ignores_terrain_slowdown(boot_perk));
     }
     void play_source_footsteps(float x,float y) noexcept {
         using minidayz::terrain::FootstepSurface;

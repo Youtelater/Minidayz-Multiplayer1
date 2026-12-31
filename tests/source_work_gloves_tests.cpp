@@ -1,6 +1,9 @@
 #include "minidayz/source_glove_swap.hpp"
 #include "minidayz/source_boot_swap.hpp"
+#include "minidayz/source_player_altmove.hpp"
+#include "minidayz/source_corpse_loot.hpp"
 #include "minidayz/unity_302_items.hpp"
+#include "minidayz/unity_302_start_kits.hpp"
 
 #include <cassert>
 #include <cstring>
@@ -44,6 +47,15 @@ int main() {
     static_assert(source_glove_item_for_perk(6) == 701);
     static_assert(source_glove_item_for_perk(7) == 757);
     static_assert(source_glove_item_for_perk(0) == 0);
+    static_assert(source_glove_perk_after_startup_migration(1, false) == 6);
+    static_assert(source_glove_perk_after_startup_migration(2, false) == 5);
+    static_assert(source_glove_perk_after_startup_migration(3, false) == 7);
+    static_assert(source_glove_perk_after_startup_migration(2, true) == 2);
+    static_assert(source_boot_perk_after_startup_migration(2, false) == 7);
+    static_assert(source_boot_perk_after_startup_migration(3, false) == 8);
+    static_assert(source_boot_perk_after_startup_migration(4, false) == 9);
+    static_assert(source_boot_perk_after_startup_migration(5, false) == 5);
+    static_assert(source_boot_perk_after_startup_migration(2, true) == 2);
     static_assert(source_accessory_slot(757) == 0);
     static_assert(source_accessory_slot(1411) == 0);
     static_assert(source_accessory_slot(1415) == 0);
@@ -73,6 +85,64 @@ int main() {
     static_assert(source_boot_item_for_perk(7) == 1412);
     static_assert(source_boot_item_for_perk(8) == 1413);
     static_assert(source_boot_item_for_perk(9) == 700);
+    // Unity 3.0.2 boot speed / terrain / block effect values.
+    static_assert(minidayz::stage1::source_boot_speed_bonus(0) == 0.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(1) == 5.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(2) == 5.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(3) == 0.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(4) == 10.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(5) == 15.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(6) == 5.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(7) == 5.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(8) == 10.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(9) == 5.0f);
+    static_assert(minidayz::stage1::source_boot_ignores_terrain_slowdown(2) == false);
+    static_assert(minidayz::stage1::source_boot_ignores_terrain_slowdown(6) == true);
+    static_assert(minidayz::stage1::source_boot_ignores_terrain_slowdown(7) == true);
+    static_assert(minidayz::stage1::source_boot_ignores_terrain_slowdown(8) == true);
+    static_assert(minidayz::stage1::source_player_var3_speed(15.0f, 5) == 15.0f);
+    static_assert(minidayz::stage1::source_player_var3_speed(15.0f, 2) == 5.0f);
+    static_assert(minidayz::stage1::source_player_var3_speed(15.0f, 3) == 15.0f);
+    static_assert(minidayz::stage1::source_boot_speed_bonus(source_boot_perk_value(1400)) == 15.0f);
+    static_assert(source_boot_perk_value(1401) == 6u &&
+                  minidayz::stage1::source_boot_speed_bonus(6) == 5.0f);
+    static_assert(source_boot_perk_value(1413) == 3u &&
+                  minidayz::stage1::source_boot_speed_bonus(3) == 0.0f);
+    assert(minidayz::stage1::source_player_terrain_slowdown(13, false, false) == 45.0f);
+    assert(minidayz::stage1::source_player_terrain_slowdown(
+        13, false, false, false, true) == 0.0f);
+    // Corpse loot rules (group 516258804588820).
+    static_assert(source_corpse_loot_health_penalty(733, 0, 0) == 5u);
+    static_assert(source_corpse_loot_health_penalty(782, 0, 0) == 15u);
+    static_assert(source_corpse_loot_health_penalty(1317, 0, 0) == 30u);
+    static_assert(source_corpse_loot_health_penalty(1332, 0, 0) == 30u);
+    static_assert(source_corpse_loot_health_penalty(733, 4, 0) == 0u);
+    static_assert(source_corpse_loot_health_penalty(1317, 0, 1) == 0u);
+    static_assert(source_corpse_loot_sets_var35(1317, true, 0, 0));
+    static_assert(!source_corpse_loot_sets_var35(1317, true, 5, 0));
+    static_assert(!source_corpse_loot_sets_var35(1317, false, 0, 0));
+    static_assert(source_corpse_loot_secondary_item(717, 2, false) == 0u);
+    static_assert(source_corpse_loot_secondary_item(717, 1, false) == 703u);
+    static_assert(source_corpse_loot_secondary_item(717, 2, true) == 1411u);
+    static_assert(source_corpse_loot_secondary_item(782, 1, true) == 1411u);
+    static_assert(source_corpse_loot_secondary_item(1317, 1, false) == 711u);
+    static_assert(source_corpse_loot_secondary_item(1332, 1, false) == 702u);
+    // Start-kit data: skin 22 sets new accessory effects but grants none
+    // of the nine new item IDs; item 876 is an unported Unity helmet.
+    const auto* kit0 = unity_302_start_kit(22, 0);
+    const auto* kit1 = unity_302_start_kit(22, 1);
+    assert(kit0 && kit1);
+    assert(kit0->perk_shoutao == 5 && kit0->perk_xie == 5);
+    assert(kit0->ground_item_count == 5 && kit0->ground_item_ids[0] == 876);
+    assert(kit0->inventory_grant_count == 6);
+    assert(kit0->inventory_grants[0].item_id == 142 &&
+           kit0->inventory_grants[5].item_id == 42);
+    assert(unity_302_start_kit(21, 0) == nullptr);
+    for (std::uint16_t id : {1398u, 1400u, 1401u, 1411u, 1412u,
+                             1413u, 1414u, 1415u, 1416u}) {
+        assert(!unity_302_start_kit_grants_new_item(*kit0, id));
+        assert(!unity_302_start_kit_grants_new_item(*kit1, id));
+    }
     static_assert(kUnity302ItemAdditionCount == 9);
     assert(std::strcmp(unity_302_item(1398)->name, "Wool Gloves") == 0);
     assert(unity_302_item(1398)->sprite_object == 1898);

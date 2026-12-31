@@ -300,6 +300,29 @@ int main() {
     assert(source_player_def_percent(gloves) == 0);
     gloves.perk_shoutao_2 = true;
     assert(source_player_def_percent(gloves) == 5);
+    gloves.perk_xie_3 = true;
+    assert(source_player_def_percent(gloves) == 10);
+    gloves.perk_shoutao_2 = false;
+    assert(source_player_def_percent(gloves) == 5);
+    // Unity 3.0.2 glove crit event 692888748279660: perk_shoutao {3,5}
+    // sets Crit_bonus=5 after Puncher's 10.
+    static_assert(source_melee_crit_bonus(3, 0) == 5u);
+    static_assert(source_melee_crit_bonus(5, 1) == 5u);
+    static_assert(source_melee_crit_bonus(2, 1) == 10u);
+    static_assert(source_melee_crit_bonus(0, 0) == 0u);
+    {
+        const auto* knife_crit = source_melee_stats(42);
+        assert(knife_crit != nullptr);
+        const auto glove_hit = source_melee_hit(42, *knife_crit, 0.5f,
+            0.22f, 1, static_cast<int>(source_melee_crit_bonus(5, 1)));
+        assert(!glove_hit.critical); // knife 15 + gloves 5 = 20 < 22
+        const auto glove_low = source_melee_hit(42, *knife_crit, 0.5f,
+            0.18f, 1, static_cast<int>(source_melee_crit_bonus(5, 1)));
+        assert(glove_low.critical); // 20 > 18
+        const auto no_glove_hit = source_melee_hit(42, *knife_crit, 0.5f,
+            0.22f, 1, static_cast<int>(source_melee_crit_bonus(0, 1)));
+        assert(no_glove_hit.critical); // knife 15 + Puncher 10 = 25 > 22
+    }
 
     assert(source_melee_arc_contains(40.0f, 0.0f, 0.0f));
     assert(!source_melee_arc_contains(40.0f, 18.0f, 0.0f));
