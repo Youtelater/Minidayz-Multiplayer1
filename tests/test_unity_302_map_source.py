@@ -156,10 +156,24 @@ def main():
             "unity_302_map_place_tpl_name"):
         assert needle in data_api, needle
     world_text = WORLD.read_text(encoding="utf-8")
-    assert "source_map_options_.map_static != kSourceMapStaticNone" in world_text
-    assert "source_unity_map_static_procedural_allowed(" in world_text
+    for needle in (
+            "unity_302_map_chernarus64()",
+            "generate_static_map_proposals",
+            "source_unity_map_layout_width(source_map_options_)",
+            "source_unity_map_static_procedural_allowed("):
+        assert needle in world_text, needle
+    main_text = (ROOT / "source/main.cpp").read_text(encoding="utf-8")
+    for needle in (
+            "BootPage::world_map", "source_unity_map_menu_cycle",
+            "source_unity_map_menu_apply", "kMapSetupStartButton",
+            "set_source_map_options(active_map_options_)",
+            "active_map_options_ = map_menu_.options"):
+        assert needle in main_text, needle
     world_hpp = WORLD_HPP.read_text(encoding="utf-8")
-    assert "generation rejects non-zero" in world_hpp
+    assert "kMaxSourceMapMarkers" in world_hpp
+    save_text = (ROOT / "source/save_game.cpp").read_text(encoding="utf-8")
+    assert "kMapOptionsPrefix" in save_text
+    assert "source_map_options" in save_text
 
     workflow = (ROOT / ".github/workflows/player-tests.yml").read_text(
         encoding="utf-8")

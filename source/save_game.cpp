@@ -403,6 +403,15 @@ constexpr int kProgressPrefix=0x36;
 constexpr int kFuelPackPrefix=0x37;
 // Source World Rule flags: Immortal (perk_wxnj) and Blood Bath (perk_xgzz).
 constexpr int kWorldRulesPrefix=0x38;
+// Unity 3.0.2 map options. Optional trailer after world rules.
+constexpr int kMapOptionsPrefix=0x39;
+bool map_options_are_default(const SourceMapOptions& o) noexcept {
+    return o.map_big==0 && o.map_loc_mult==2 &&
+        o.map_static==kSourceMapStaticNone && !o.seed_pubg && !o.map_fs;
+}
+std::uint8_t map_options_flags(const SourceMapOptions& o) noexcept {
+    return static_cast<std::uint8_t>((o.seed_pubg?1u:0u)|(o.map_fs?2u:0u));
+}
 bool read_terminal_state(std::FILE* f,items::SourceRadiationTerminal::Snapshot& s) noexcept {
     int fuel=0,active=0,map_fs=0,phase=0;
     if(std::fread(&fuel,sizeof(int),1,f)!=1 ||
@@ -948,6 +957,27 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             (candidate.source_world_rules&~3u)==0;
         if(body_ok)next=std::fgetc(file);
     }
+    candidate.source_map_options={};
+    if(body_ok && next==kMapOptionsPrefix){
+        std::int16_t map_big=0,map_static=0;
+        std::uint8_t map_loc_mult=2,flags=0;
+        body_ok=std::fread(&map_big,sizeof(map_big),1,file)==1 &&
+            std::fread(&map_static,sizeof(map_static),1,file)==1 &&
+            std::fread(&map_loc_mult,sizeof(map_loc_mult),1,file)==1 &&
+            std::fread(&flags,sizeof(flags),1,file)==1 &&
+            map_big>=0 && map_big<=2 &&
+            (map_static==minidayz::kSourceMapStaticNone ||
+             map_static==minidayz::kSourceMapStaticChernarus64) &&
+            map_loc_mult<=4u && (flags&~3u)==0u;
+        if(body_ok){
+            candidate.source_map_options.map_big=map_big;
+            candidate.source_map_options.map_loc_mult=map_loc_mult;
+            candidate.source_map_options.map_static=map_static;
+            candidate.source_map_options.seed_pubg=(flags&1u)!=0u;
+            candidate.source_map_options.map_fs=(flags&2u)!=0u;
+            next=std::fgetc(file);
+        }
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -955,8 +985,12 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         candidate.seed != 0 && candidate.world_level <= 5u &&
         std::isfinite(candidate.player.x) && std::isfinite(candidate.player.y) &&
         candidate.player.x >= 0.0f && candidate.player.y >= 0.0f &&
-        candidate.player.x <= minidayz::WorldSystem::kSourceMapWidth &&
-        candidate.player.y <= minidayz::WorldSystem::kSourceMapHeight &&
+        candidate.player.x <= static_cast<float>(
+            minidayz::source_unity_map_layout_width(
+                candidate.source_map_options)) &&
+        candidate.player.y <= static_cast<float>(
+            minidayz::source_unity_map_layout_height(
+                candidate.source_map_options)) &&
         minidayz::stage1::SourceEnergyDrinkBoost::valid(
             candidate.source_energy_seconds) &&
         minidayz::stage1::SourceAdrenaline::valid(
@@ -1086,7 +1120,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       const items::CampfireSystem::Snapshot* campfires,
                       const items::Step4bProgressSnapshot* progress,
                       const float* fuel_pack_fuel,
-                      std::uint8_t world_rules) noexcept {
+                      std::uint8_t world_rules,
+                      const SourceMapOptions* source_map_options) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -1108,6 +1143,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.source_fuel_pack_fuel=fuel_pack_fuel?*fuel_pack_fuel:
         items::SourceFlamethrower::kStartFuel;
     save.source_world_rules=world_rules;
+    save.source_map_options=source_map_options?*source_map_options:
+        SourceMapOptions{};
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
@@ -1148,10 +1185,17 @@ bool write_saved_game_to_paths(std::uint32_t seed,
         save.source_fuel_pack_fuel<0.0f ||
         save.source_fuel_pack_fuel>items::SourceFlamethrower::kMaxFuel ||
         (save.source_world_rules&~3u)!=0u ||
+        save.source_map_options.map_big<0 || save.source_map_options.map_big>2 ||
+        save.source_map_options.map_loc_mult<0 ||
+        save.source_map_options.map_loc_mult>4 ||
+        (save.source_map_options.map_static!=kSourceMapStaticNone &&
+         save.source_map_options.map_static!=kSourceMapStaticChernarus64) ||
         !std::isfinite(save.player.x) || !std::isfinite(save.player.y) ||
         save.player.x < 0.0f || save.player.y < 0.0f ||
-        save.player.x > minidayz::WorldSystem::kSourceMapWidth ||
-        save.player.y > minidayz::WorldSystem::kSourceMapHeight)
+        save.player.x > static_cast<float>(
+            source_unity_map_layout_width(save.source_map_options)) ||
+        save.player.y > static_cast<float>(
+            source_unity_map_layout_height(save.source_map_options)))
         return false;
     minidayz::PlayerSystem player_validation(save.player);
     minidayz::items::InventorySystem inventory_validation;
@@ -1199,6 +1243,9 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     if (!file) return false;
     const auto backpack_fraction = save.inventory.equipped_backpack_fractional_loss;
     const auto satchel_fraction = save.satchel.fractional_loss;
+    const std::uint8_t map_flags = map_options_flags(save.source_map_options);
+    const std::uint8_t map_loc_mult =
+        static_cast<std::uint8_t>(save.source_map_options.map_loc_mult);
     save.inventory.equipped_backpack_fractional_loss = 0;
     save.satchel.fractional_loss = 0;
     auto wire=std::unique_ptr<LegacySavedGame>(new(std::nothrow) LegacySavedGame(save));
@@ -1258,6 +1305,12 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          (save.source_world_rules==0u ||
                             (std::fputc(kWorldRulesPrefix,file)!=EOF &&
                              std::fwrite(&save.source_world_rules,sizeof(std::uint8_t),1,file)==1)) &&
+                         (map_options_are_default(save.source_map_options) ||
+                            (std::fputc(kMapOptionsPrefix,file)!=EOF &&
+                             std::fwrite(&save.source_map_options.map_big,sizeof(std::int16_t),1,file)==1 &&
+                             std::fwrite(&save.source_map_options.map_static,sizeof(std::int16_t),1,file)==1 &&
+                             std::fwrite(&map_loc_mult,sizeof(std::uint8_t),1,file)==1 &&
+                             std::fwrite(&map_flags,sizeof(std::uint8_t),1,file)==1)) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1313,13 +1366,14 @@ bool write_saved_game(std::uint32_t seed,
                       const items::CampfireSystem::Snapshot* campfires,
                       const items::Step4bProgressSnapshot* progress,
                       const float* fuel_pack_fuel,
-                      std::uint8_t world_rules) noexcept {
+                      std::uint8_t world_rules,
+                      const SourceMapOptions* source_map_options) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules,source_map_options);
 }
 
 } // namespace minidayz::persistence

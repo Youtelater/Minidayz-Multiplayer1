@@ -2042,10 +2042,71 @@ void test_source_unity_map_rules(){
     assert(source_world_profile(5, unscaled, true));
     assert(unscaled.villages == 3 && unscaled.gas_stations == 4);
     assert(unscaled.second_half_villages == 4 && unscaled.map_kx == 1);
-    // 32x32/64x64 Map layout support is not ported yet: reject, do not fake it.
+    // 32x32/64x64 Unity 3.0.2 Map profiles resize the procedural Array.
+    WorldGenerationProfile big_profile{};
+    assert(source_world_profile(0, big_profile, true, &b1));
+    assert(big_profile.map_size_x == 32 && big_profile.map_size_y == 32);
+    assert(big_profile.grid_height == 32 &&
+           big_profile.second_half_start_y == 0);
+    assert(source_world_profile(5, big_profile, true, &b1s));
+    assert(big_profile.map_size_x == 32 && big_profile.map_size_y == 32);
+    assert(big_profile.grid_height == 66 &&
+           big_profile.second_half_start_y == 34);
+    assert(source_world_profile(0, big_profile, true, &b2));
+    assert(big_profile.map_size_x == 64 && big_profile.map_size_y == 64);
+    assert(big_profile.grid_height == 64 &&
+           big_profile.second_half_start_y == 0);
+    assert(source_world_profile(5, big_profile, true, &b2s));
+    assert(big_profile.map_size_x == 64 && big_profile.map_size_y == 64);
+    assert(big_profile.grid_height == 98 &&
+           big_profile.second_half_start_y == 66);
+
+    // 32x32 procedural world wires into the Unity Map layout.
     WorldSystem big_world;
-    big_world.set_source_map_options(big1);
-    assert(!big_world.generate_from_source(123u, "Map", 0));
+    SourceMapOptions big32{}; big32.map_big = 1;
+    big_world.set_source_map_options(big32);
+    assert(big_world.begin_source_generation(123u, "Map", 0, 0,
+        false, false, false, false, true, true, true, true, true, true,
+        true, true, true));
+    while (!big_world.generation_complete())
+        assert(big_world.advance_source_generation());
+    assert(big_world.bounds().width == 102400.0f);
+    assert(big_world.bounds().height == 70140.0f);
+    assert(big_world.grid().width() == 32 && big_world.grid().height() == 32);
+    assert(big_world.map_marker_count() == 32u * 32u);
+    assert(big_world.placement_count() > 1000);
+    minidayz::WorldPoint big_start{};
+    assert(big_world.source_start_position(big_start));
+    assert(big_world.bounds().contains(big_start));
+
+    // Baked chernarus64 static map: 64x64 cells, baked tiles and elements.
+    WorldSystem static_world;
+    SourceMapOptions extract{};
+    extract.map_big = 2;
+    extract.map_loc_mult = 1;
+    extract.map_static = kSourceMapStaticChernarus64;
+    static_world.set_source_map_options(extract);
+    assert(static_world.generate_from_source(123u, "Map", 0));
+    assert(static_world.source_map_options().map_big == 2);
+    assert(static_world.source_map_options().map_loc_mult == 1);
+    assert(static_world.bounds().width == 102400.0f);
+    assert(static_world.bounds().height == 70140.0f);
+    assert(static_world.grid().width() == 64 &&
+           static_world.grid().height() == 64);
+    assert(static_world.map_marker_count() == 64u * 64u);
+    assert(static_world.placement_count() > 50000);
+    minidayz::WorldPoint static_start{};
+    assert(static_world.source_start_position(static_start));
+    assert(static_start.x == 56280.0f && static_start.y == 29380.0f);
+    assert(static_world.bounds().contains(static_start));
+    assert(static_world.start_source_location_reload(static_start));
+    const auto airfield_hotspot =
+        minidayz::world_source::mapgen_hotspot(49, 11);
+    assert(static_world.start_source_location_reload(
+        {airfield_hotspot.x + 500.0f, airfield_hotspot.y + 500.0f}));
+    assert(static_world.source_ground_frame_at(
+        airfield_hotspot.x + 930.0f,
+        airfield_hotspot.y + 390.0f) == 15);
 }
 
 void test_original_map_layout_and_descriptors() {

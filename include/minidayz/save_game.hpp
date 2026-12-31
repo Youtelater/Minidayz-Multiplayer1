@@ -20,6 +20,7 @@
 #include "minidayz/step4b_progress.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/perks.hpp"
+#include "minidayz/source_unity_map_rules.hpp"
 #include <cstdint>
 
 namespace minidayz::persistence {
@@ -101,6 +102,9 @@ struct BasicSavedGame {
     // World rules bits: 1 = perk_wxnj Immortal, 2 = perk_xgzz Blood Bath.
     // Optional trailer; older saves default to 0.
     std::uint8_t source_world_rules{};
+    // Unity 3.0.2 map options (16/32/64, extract chernarus64, locations).
+    // Optional trailer; older saves default to the classic 16x16 map.
+    minidayz::SourceMapOptions source_map_options{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -135,6 +139,7 @@ struct BasicSavedGame {
         progress=b.progress;
         source_fuel_pack_fuel=b.source_fuel_pack_fuel;
         source_world_rules=b.source_world_rules;
+        source_map_options=b.source_map_options;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -187,7 +192,8 @@ bool write_saved_game(std::uint32_t seed,
                       const items::CampfireSystem::Snapshot* campfires = nullptr,
                       const items::Step4bProgressSnapshot* progress = nullptr,
                       const float* fuel_pack_fuel = nullptr,
-                      std::uint8_t world_rules = 0) noexcept;
+                      std::uint8_t world_rules = 0,
+                      const SourceMapOptions* source_map_options = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -228,5 +234,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                const items::CampfireSystem::Snapshot* campfires = nullptr,
                                const items::Step4bProgressSnapshot* progress = nullptr,
                                const float* fuel_pack_fuel = nullptr,
-                               std::uint8_t world_rules = 0) noexcept;
+                               std::uint8_t world_rules = 0,
+                               const SourceMapOptions* source_map_options = nullptr) noexcept;
 } // namespace minidayz::persistence

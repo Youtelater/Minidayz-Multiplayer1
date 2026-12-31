@@ -26,8 +26,8 @@ struct TouchBounds {
 // These 320x240 hitboxes are screen adaptations, but share geometry with
 // the renderer and physical D-Pad selection.
 enum class BootPage : std::uint8_t {
-    main, character, difficulty, world_rules, achievements, unlocks, options,
-    credits, multiplayer
+    main, character, difficulty, world_rules, world_map, achievements, unlocks,
+    options, credits, multiplayer
 };
 enum class MenuEntry : std::uint8_t {
     continue_game, new_game, achievements, unlocks, options, none
@@ -67,6 +67,16 @@ inline constexpr TouchBounds kWorldRuleRows[2]={
     {38,65,282,98}, {38,105,282,138}
 };
 inline constexpr TouchBounds kWorldRulesStartButton{38,161,282,194};
+// Unity 3.0.2 map setup: size 16x16/32x32/64x64 and extract chernarus64.
+inline constexpr TouchBounds kMapSetupRows[2]={
+    {38,56,282,88}, {38,96,282,128}
+};
+inline constexpr TouchBounds kMapSetupStartButton{38,152,282,184};
+constexpr int map_setup_at(int x,int y) noexcept {
+    for(int i=0;i<2;++i)
+        if(kMapSetupRows[i].contains(x,y))return i;
+    return -1;
+}
 // 3DS Options page rows. Sound keeps its original 3DS adaptation slot;
 // Credits opens the Unity 3.0.2 credits page.
 inline constexpr TouchBounds kOptionsSoundButton{64,54,256,98};

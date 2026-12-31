@@ -1,5 +1,6 @@
 #include "minidayz/world.hpp"
 #include "minidayz/source_mapgen_geometry.hpp"
+#include "minidayz/source_unity_map_data.hpp"
 #include "minidayz/source_location_terrain.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/source_special_terrain.hpp"
@@ -195,7 +196,7 @@ bool is_road_anchor(std::uint16_t code) noexcept {
 }
 
 void generate_source_roads(WorldGrid& grid, std::uint8_t level, std::uint8_t active_y_count,
-                           bool legacy_split_roads) {
+                           bool legacy_split_roads, int second_half_row_offset) {
     // Root generate_array_roads_1 UID 921061167763666: Map_size_X
     // repeats on both axes. Separate UID 218522443826106 additionally
     // repeats 33 on both axes when CurrentLevel >= 4. Out-of-bounds
@@ -219,7 +220,7 @@ void generate_source_roads(WorldGrid& grid, std::uint8_t level, std::uint8_t act
 
     };
     add_horizontal_roads(grid.width());
-    if (level >= 4 && !legacy_split_roads) add_horizontal_roads(33);
+    if (level >= 4 && !legacy_split_roads) add_horizontal_roads(grid.height());
 
     const auto add_vertical_roads = [&grid, active_y_count](int y_offset) {
         // generate_array_roads_2 loops Map_size_Y on both axes. Array reads
@@ -244,7 +245,7 @@ void generate_source_roads(WorldGrid& grid, std::uint8_t level, std::uint8_t act
     };
 
     add_vertical_roads(0);
-    if (level >= 4) add_vertical_roads(17);
+    if (level >= 4) add_vertical_roads(second_half_row_offset);
 }
 
 // Original c2runtime.js: both System.choose (k.prototype.Fv) and
@@ -338,14 +339,15 @@ bool place_poi_count(WorldGrid& grid, std::uint16_t count, std::uint16_t code,
 void replace_source_road_markers(
     std::vector<WorldMapMarker>& markers,std::mt19937& rng,
     std::uint8_t repetitions,bool second_half,
-    std::uint16_t from_12,std::uint16_t from_13) {
+    std::uint16_t from_12,std::uint16_t from_13,
+    int left_end,int right_start) {
     for(std::uint8_t n=0;n<repetitions;++n){
         std::vector<std::size_t> eligible;
         for(std::size_t i=0;i<markers.size();++i){
             const auto& m=markers[i];
-            // Original first map tests Sprite514.var1 <= 15.
-            // Its second-half counterpart tests var1 >= 17.
-            if(second_half ? (m.cell_y<17) : (m.cell_y>15))continue;
+            // Original first map tests Sprite514.var1 <= map_left_end.
+            // Its second-half counterpart tests var1 >= map_right_start.
+            if(second_half ? (m.cell_y<right_start) : (m.cell_y>left_end))continue;
             if(m.marker_type!=12 && m.marker_type!=13)continue;
             eligible.push_back(i);
         }
@@ -403,7 +405,8 @@ void source_pick_marker(
 // Keep in-place, nested-repeat order: multiplying one center affects
 // the next neighbor's predicate, and prevents overlapping special sites.
 void source_flag_interior_markers(
-    std::vector<WorldMapMarker>& markers,int row_start,int columns){
+    std::vector<WorldMapMarker>& markers,int row_start,int columns,
+    int row_count=14,int col_start=1,int col_count=14){
     if(columns<3 || markers.size()%static_cast<std::size_t>(columns)!=0)
         return;
     const int rows=static_cast<int>(markers.size()/columns);
@@ -418,8 +421,8 @@ void source_flag_interior_markers(
         default:return false;
         }
     };
-    for(int row=row_start;row<row_start+14;++row){
-        for(int col=1;col<=14;++col){
+    for(int row=row_start;row<row_start+row_count;++row){
+        for(int col=col_start;col<col_start+col_count;++col){
             auto* center=at(row,col);
             auto* left=at(row,col-1);
             auto* right=at(row,col+1);
@@ -507,6 +510,19 @@ bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
     p.map_rows = map_rules->map_rows;
     p.isle_split = map_rules->isle_split != 0;
     p.map_three = map_rules->map_three != 0;
+    // Unity 3.0.2 32x32/64x64 maps resize the procedural Array. Split
+    // maps extend the row count to map_size_y and start the second half
+    // at map_right_start; classic 16x16 keeps its old 16x33 profile.
+    const bool big_map = map_rules->map_rows > 16;
+    if (big_map) {
+        p.map_size_x = static_cast<std::uint8_t>(map_rules->map_rows);
+        p.map_size_y = static_cast<std::uint8_t>(map_rules->map_rows);
+        p.grid_height = static_cast<std::uint8_t>(map_rules->map_size_y);
+        if (p.isle_split && map_rules->map_right_start > 17) {
+            p.second_half_start_y =
+                static_cast<std::uint8_t>(map_rules->map_right_start + 1);
+        }
+    }
     // Unity 3.0.2 events 3854740437275218 / 7151969850732377 multiply all
     // nine location counters by map_kx when map_kx != 1.
     const auto apply_map_kx = [&p, map_rules]() noexcept {
@@ -542,7 +558,7 @@ bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
         p.roadside_cafes=4; p.lite_shop=exact_service_quotas?1:0;
         apply_map_kx(); return true;
     case 4:
-        p.grid_height=33; p.second_half_start_y=18;
+        if(!big_map){p.grid_height=33; p.second_half_start_y=18;}
         p.villages=4; p.militaries=8; p.cities=6; p.hospitals=4;
         p.firestations=4; p.chaoshi=1;
         p.second_half_villages=4; p.second_half_militaries=6;
@@ -560,7 +576,7 @@ bool source_world_profile(std::uint8_t level, WorldGenerationProfile& p,
         if (level != 5) return false;
         // The source's CurrentLevel > 4 and >= 4 branches combine a first
         // and second map half with these independent POI quotas.
-        p.grid_height=33; p.second_half_start_y=18;
+        if(!big_map){p.grid_height=33; p.second_half_start_y=18;}
         p.villages=3; p.militaries=6; p.cities=3; p.hospitals=2;
         p.firestations=2; p.chaoshi=2;
         p.second_half_villages=4; p.second_half_militaries=6;
@@ -638,6 +654,11 @@ bool WorldSystem::begin_source_generation(std::uint32_t seed,
         reset();
         return false;
     }
+    if (name == "Map") {
+        bounds_ = {
+            static_cast<float>(source_unity_map_layout_width(source_map_options_)),
+            static_cast<float>(source_unity_map_layout_height(source_map_options_))};
+    }
     legacy_world_generation_ = legacy_world_generation;
     legacy_split_roads_ = legacy_world_generation || legacy_split_roads;
     legacy_crash_coordinates_ = legacy_split_roads_ || legacy_crash_coordinates;
@@ -665,14 +686,20 @@ bool WorldSystem::advance_source_generation() {
     switch (generation_phase_) {
     case 1: ok = generate_procedural_grid(generation_level_, seed_); break;
     case 2: ok = build_map_markers(generation_level_, seed_); break;
-    case 3: ok = !generation_is_map_ || generate_source_location_proposals(generation_level_); break;
+    case 3: ok = !generation_is_map_ ||
+        (source_map_options_.map_static != kSourceMapStaticNone
+            ? generate_static_map_proposals(generation_level_)
+            : generate_source_location_proposals(generation_level_)); break;
     case 4: ok = !generation_is_map_ ||
+        (source_map_options_.map_static != kSourceMapStaticNone ? true :
         (generate_source_crash_sites() && generate_source_bunker_entrances()
             && load_source_bunker_spawns(false)
-            && generate_source_radiation_sites()); break;
+            && generate_source_radiation_sites())); break;
     case 5: ok = !generation_is_map_ ||
-        (generate_source_road_vehicles() && load_source_bridge_elements()
-            && materialize_source_locations()); break;
+        (source_map_options_.map_static != kSourceMapStaticNone
+            ? materialize_source_locations()
+            : (generate_source_road_vehicles() && load_source_bridge_elements()
+                && materialize_source_locations())); break;
     default: return false;
     }
     if (!ok) {
@@ -719,12 +746,41 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     source_location_proposals_.clear();
     source_pond_patches_.clear();
     if (source_map_options_.map_big < 0 || source_map_options_.map_big > 2) return false;
+    if (source_map_options_.map_static != kSourceMapStaticNone &&
+        source_map_options_.map_static != kSourceMapStaticChernarus64) return false;
+    if (source_map_options_.map_static == kSourceMapStaticChernarus64) {
+        // Extract mode selection forces the static chernarus64 map, 64x64,
+        // location multiplier 1 and PUBG seed off (event 224857992938750).
+        source_map_options_.map_big = 2;
+        source_map_options_.map_loc_mult = 1;
+        source_map_options_.seed_pubg = false;
+        source_map_rules_ = source_unity_map_rules(level, source_map_options_,
+            source_map_rules_.map_ext);
+        const auto* static_world = unity_302_map_chernarus64();
+        if (!static_world || static_world->size != 64 ||
+            static_world->place_count == 0) return false;
+        if (!grid_.resize(64, 64)) return false;
+        for (int row = 0; row < 64; ++row) {
+            for (int col = 0; col < 64; ++col) {
+                const std::uint16_t code = unity_302_map_cell(
+                    *static_world, col, row);
+                if (!grid_.set(col, row, code)) return false;
+            }
+        }
+        seed_ = seed;
+        rng_.seed(seed);
+        // StaticMap.Spawn selects a land cell from the baked map. The shipped
+        // map has no start field; use the first decoded place-name capital
+        // (Chernogorsk at col=28,row=54, cell code 6) as the stable start.
+        const auto start_hotspot = world_source::mapgen_hotspot(28, 54);
+        source_start_position_ = {start_hotspot.x + 500.0f,
+                                  start_hotspot.y + 500.0f};
+        source_start_ready_ = true;
+        generation_poi_profile_ = {};
+        return true;
+    }
     source_map_rules_ = source_unity_map_rules(level, source_map_options_,
         source_map_rules_.map_ext);
-    // The Unity 32x32/64x64 Map layout and baked chernarus64 world are not
-    // ported yet. Reject those modes instead of generating a broken map.
-    if (source_map_options_.map_big != 0 ||
-        source_map_options_.map_static != kSourceMapStaticNone) return false;
     WorldGenerationProfile profile{};
     generation_poi_profile_ = {};
     if (!source_world_profile(level, profile, false, &source_map_rules_) ||
@@ -822,7 +878,8 @@ bool WorldSystem::generate_procedural_grid(std::uint8_t level, std::uint32_t see
     }
 
     generation_poi_profile_ = profile;
-    generate_source_roads(grid_, level, profile.map_size_y, legacy_split_roads_);
+    generate_source_roads(grid_, level, profile.map_size_y, legacy_split_roads_,
+        profile.map_right_start);
     return true;
 }
 
@@ -835,6 +892,17 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
     source_pond_patches_.clear();
     map_markers_.reserve(static_cast<std::size_t>(grid_.width()) * grid_.height());
     (void)seed; // The source uses one global random stream across generation stages.
+    if (source_map_options_.map_static == kSourceMapStaticChernarus64) {
+        // Baked cells already store the final Sprite514 marker kinds; do not
+        // re-roll classic wilderness/POI marker types over them.
+        for (std::uint8_t y = 0; y < grid_.height(); ++y) {
+            for (std::uint8_t x = 0; x < grid_.width(); ++x) {
+                const std::uint16_t code = grid_.at(x, y);
+                map_markers_.push_back({x, y, code, code});
+            }
+        }
+        return true;
+    }
     source_map_rules_ = source_unity_map_rules(level, source_map_options_,
         source_map_rules_.map_ext);
     WorldGenerationProfile profile{};
@@ -848,6 +916,15 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
             });
         }
     }
+    const int left_end = profile.map_left_end;
+    const int right_start = profile.second_half_start_y
+        ? profile.second_half_start_y - 1 : profile.map_right_start;
+    const int col_last = static_cast<int>(profile.map_rows) - 1;
+    const int col_inner_last = static_cast<int>(profile.map_rows) - 2;
+    const int second_last = static_cast<int>(grid_.height()) - 1;
+    const int first_center_last = col_inner_last;
+    const int second_center_first = right_start + 1;
+    const int second_center_last = second_last - 1;
     // Root generate_array_tomap first runs these three functions on
     // first-half road markers, then repeats them in the second map half
     // at levels 4/5. The source repeats the FULL count in EACH half:
@@ -856,35 +933,40 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
     for(int half=0;half<halves;++half){
         const bool second_half=half==1;
         replace_source_road_markers(map_markers_,rng_,
-            profile.gas_stations,second_half,30,31);
+            profile.gas_stations,second_half,30,31,left_end,right_start);
         replace_source_road_markers(map_markers_,rng_,
-            profile.roadside_cafes,second_half,50,51);
+            profile.roadside_cafes,second_half,50,51,left_end,right_start);
         replace_source_road_markers(map_markers_,rng_,
-            profile.lite_shop,second_half,108,109);
+            profile.lite_shop,second_half,108,109,left_end,right_start);
     }
 
     // Root generate_array_tomap branch 148779630202671 selects one
     // original wilderness marker and changes 514.var0 to 32 on maps
     // 1+, with an additional second-half selection at levels 4/5.
     if(level>=1)
-        source_pick_marker(map_markers_,rng_,0,15,0,15,
+        source_pick_marker(map_markers_,rng_,0,left_end,0,col_last,
             {2,8,1,10,3},{32});
     if(level>=4)
-        source_pick_marker(map_markers_,rng_,17,32,0,15,
+        source_pick_marker(map_markers_,rng_,right_start,second_last,0,col_last,
             {2,8,1,10,3},{32});
 
     // Root default sav_checked=0, not challenge-menu -2. The two
     // 105 branches use the same OR selection before interior marking.
-    source_pick_marker(map_markers_,rng_,0,15,0,15,
+    source_pick_marker(map_markers_,rng_,0,left_end,0,col_last,
         {2,8,1,10,3},{105});
     if(level>=4)
-        source_pick_marker(map_markers_,rng_,17,32,0,15,
+        source_pick_marker(map_markers_,rng_,right_start,second_last,0,col_last,
             {2,8,1,10,3},{105});
 
     // Root 14x14 interior tagging: first b_x=1..14, then 18..31.
-    source_flag_interior_markers(map_markers_,1,grid_.width());
+    const int first_interior_rows = static_cast<int>(profile.map_rows) - 2;
+    const int second_interior_rows =
+        second_center_last - second_center_first + 1;
+    source_flag_interior_markers(map_markers_,1,grid_.width(),
+        first_interior_rows,1,col_inner_last);
     if(level>=4)
-        source_flag_interior_markers(map_markers_,18,grid_.width());
+        source_flag_interior_markers(map_markers_,second_center_first,
+            grid_.width(),second_interior_rows,1,col_inner_last);
 
     // Root selected 514.var0 values 1000/2000/3000/8000/10000
     // are SOURCE TEMPORARY TYPES, not placed permanent scenery.
@@ -898,7 +980,7 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
         int first_row,int last_row,
         std::initializer_list<std::uint16_t> out) {
         source_pick_marker(map_markers_,rng_,
-            first_row,last_row,1,14,
+            first_row,last_row,1,col_inner_last,
             {2000,8000,1000,10000,3000},out);
     };
     const auto choose_source_special=[&](int first_row,int last_row){
@@ -906,7 +988,7 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
         for(std::size_t i=0;i<map_markers_.size();++i){
             const auto& m=map_markers_[i];
             if(m.cell_y<first_row||m.cell_y>last_row||
-               m.cell_x<1||m.cell_x>14)continue;
+               m.cell_x<1||m.cell_x>col_inner_last)continue;
             if(m.marker_type!=2000&&m.marker_type!=8000&&
                m.marker_type!=1000&&m.marker_type!=10000&&
                m.marker_type!=3000)continue;
@@ -918,22 +1000,22 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
         m.marker_type=choose_marker(chosen_source_types,rng_);
     };
     if(level>=4){
-        pick_source_special(18,31,{104});
-        pick_source_special(18,31,{102});
-        pick_source_special(18,31,{106});
+        pick_source_special(second_center_first,second_center_last,{104});
+        pick_source_special(second_center_first,second_center_last,{102});
+        pick_source_special(second_center_first,second_center_last,{106});
     }
     if(level>=5){
-        pick_source_special(1,14,{102});
-        pick_source_special(1,14,{110});
+        pick_source_special(1,first_center_last,{102});
+        pick_source_special(1,first_center_last,{110});
     }
-    if(level>=2)pick_source_special(1,14,{107});
-    if(level>=4)pick_source_special(18,31,{107});
-    choose_source_special(1,14); // Source branch 871254110967877
+    if(level>=2)pick_source_special(1,first_center_last,{107});
+    if(level>=4)pick_source_special(second_center_first,second_center_last,{107});
+    choose_source_special(1,first_center_last); // Source branch 871254110967877
     if(level>=5){
-        choose_source_special(1,14);
-        choose_source_special(18,31);
+        choose_source_special(1,first_center_last);
+        choose_source_special(second_center_first,second_center_last);
     }
-    if(level>=4)pick_source_special(18,31,{65});
+    if(level>=4)pick_source_special(second_center_first,second_center_last,{65});
     // Source DLC conditional (dlc_2==1) produces 67. Normal new-game
     // initialization resets dlc_2 to zero; do not invent this marker.
     for(auto& marker:map_markers_){
@@ -949,9 +1031,9 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
     // Original level-five return-to-wilderness branches convert six
     // first-half and four second-half markers to Sprite514 type 3.
     if(level>=5){
-        source_pick_marker(map_markers_,rng_,0,15,0,15,
+        source_pick_marker(map_markers_,rng_,0,left_end,0,col_last,
             {2,8,1,10},{3},6);
-        source_pick_marker(map_markers_,rng_,17,32,0,15,
+        source_pick_marker(map_markers_,rng_,right_start,second_last,0,col_last,
             {2,8,1,10},{3},4);
     }
 
@@ -964,18 +1046,18 @@ bool WorldSystem::build_map_markers(std::uint8_t level, std::uint32_t seed) {
                                  std::uint16_t result) {
         if(!count)return;
         for(int n=0;n<count;++n)
-            source_pick_marker(map_markers_,rng_,min_row,max_row,0,15,
+            source_pick_marker(map_markers_,rng_,min_row,max_row,0,col_last,
                 {22},{result});
     };
-    if(level==1)military_pick(0,15,1,5);
-    if(level==2)military_pick(0,15,2,5);
+    if(level==1)military_pick(0,left_end,1,5);
+    if(level==2)military_pick(0,left_end,2,5);
     if(level==3){
-        military_pick(0,15,1,70);
-        military_pick(0,15,3,5);
+        military_pick(0,left_end,1,70);
+        military_pick(0,left_end,3,5);
     }
     if(level>=4){
-        for(const auto& bounds: {std::pair<int,int>{0,15},
-                                std::pair<int,int>{17,32}}){
+        for(const auto& bounds: {std::pair<int,int>{0,left_end},
+                                std::pair<int,int>{right_start,second_last}}){
             military_pick(bounds.first,bounds.second,2,70);
             military_pick(bounds.first,bounds.second,3,5);
         }
@@ -1355,6 +1437,71 @@ bool WorldSystem::generate_source_location_proposals(std::uint8_t level) {
     return true;
 }
 
+// Unity 3.0.2 StaticMap: the baked chernarus64 map replaces procedural
+// location proposals and ground tiles. Places are keyed "col,row" and each
+// element position is relative to its cell centre (hotspot + 500,500).
+bool WorldSystem::generate_static_map_proposals(std::uint8_t level) {
+    (void)level;
+    if (!initialized_ || grid_.width() != 64 || grid_.height() != 64 ||
+        map_markers_.size() != 64u * 64u) return false;
+    const auto* world = unity_302_map_chernarus64();
+    if (!world) return false;
+    source_scatter_patches_.clear();
+    source_ground_patches_.clear();
+    source_location_proposals_.clear();
+    source_pond_patches_.clear();
+    source_ground_patches_.resize(map_markers_.size());
+    source_scatter_patches_.reserve(map_markers_.size());
+    for (int row = 0; row < 64; ++row) {
+        for (int col = 0; col < 64; ++col) {
+            const std::size_t marker_index =
+                static_cast<std::size_t>(row) * 64u +
+                static_cast<std::size_t>(col);
+            const auto hotspot = world_source::mapgen_hotspot(col, row);
+            const auto* place = unity_302_map_find_place(*world, col, row);
+            if (!place) continue;
+            const auto* tiles = unity_302_map_place_tiles(*world, *place);
+            if (tiles && place->tile_count != 0) {
+                WorldGroundPatch ground{};
+                ground.marker_index = marker_index;
+                ground.source_object = 1066;
+                ground.offset_x = 0;
+                ground.offset_y = 0;
+                ground.cells.fill(-1);
+                for (std::uint32_t i = 0; i < place->tile_count; ++i) {
+                    const auto& tile = tiles[i];
+                    if (tile.family != 1066) continue;
+                    const int tx = (static_cast<int>(tile.x) + 470) / 60;
+                    const int ty = (static_cast<int>(tile.y) + 470) / 60;
+                    if ((static_cast<int>(tile.x) + 470) % 60 != 0 ||
+                        (static_cast<int>(tile.y) + 470) % 60 != 0 ||
+                        tx < 0 || ty < 0 || tx >= 17 || ty >= 17) continue;
+                    ground.cells[static_cast<std::size_t>(ty) * 17u +
+                                 static_cast<std::size_t>(tx)] =
+                        static_cast<std::int16_t>(tile.value);
+                }
+                source_ground_patches_[marker_index] = ground;
+            }
+            const auto* elements = unity_302_map_place_elements(*world, *place);
+            if (!elements) continue;
+            for (std::uint32_t i = 0; i < place->element_count; ++i) {
+                const auto& element = elements[i];
+                // Elements with var1=0/var2=0 are static map metadata markers
+                // with out-of-range coordinates, not world objects.
+                if (element.var1 == 0) continue;
+                const WorldPoint position{
+                    hotspot.x + 500.0f + static_cast<float>(element.x),
+                    hotspot.y + 500.0f + static_cast<float>(element.y)};
+                if (!bounds_.contains(position)) continue;
+                source_location_proposals_.push_back({
+                    marker_index, element.var1, element.var2, element.var6,
+                    position, static_cast<double>(element.var3)});
+            }
+        }
+    }
+    return !source_location_proposals_.empty();
+}
+
 bool WorldSystem::materialize_source_locations() {
     if(!initialized_ || !generation_is_map_ || map_markers_.empty())
         return false;
@@ -1363,6 +1510,8 @@ bool WorldSystem::materialize_source_locations() {
     // nevertheless: all proposal and site-selection RNG has run before
     // the first location is materialized.
     std::size_t next=0;
+    const bool static_map =
+        source_map_options_.map_static == kSourceMapStaticChernarus64;
     if(source_active_location_events_)source_ground_patches_.resize(map_markers_.size());
     for(std::size_t marker=0;marker<map_markers_.size();++marker){
         while(next<source_location_proposals_.size() &&
@@ -1373,8 +1522,9 @@ bool WorldSystem::materialize_source_locations() {
             for(std::size_t i=first;i<placements_.size();++i)
                 placements_[i].source_reload_marker=marker+1;
         }
-        if(!add_source_secret_cache_placements(marker))return false;
-        if(!source_active_location_events_ && !build_source_location_terrain(marker))return false;
+        if(!static_map && !add_source_secret_cache_placements(marker))return false;
+        if(!static_map && !source_active_location_events_ &&
+           !build_source_location_terrain(marker))return false;
     }
     if(next!=source_location_proposals_.size())return false;
     source_location_proposals_.clear();
@@ -1543,9 +1693,17 @@ bool WorldSystem::generate_source_crash_sites() {
             marker.source_initial_loot_trigger=true;
         }
     };
+    const int crash_first_last = source_map_rules_.map_left_end > 15
+        ? source_map_rules_.map_left_end : 15;
+    const int crash_second_first = source_map_rules_.map_left_end > 15
+        ? source_map_rules_.map_right_start : 17;
+    const int crash_second_last = source_map_rules_.map_left_end > 15
+        ? std::min<int>(static_cast<int>(grid_.height()) - 1,
+                        crash_second_first + 32)
+        : 32;
     for(int half=0;half<(generation_level_>=4?2:1);++half){
-        const int first=half==0?0:17;
-        const int last=half==0?15:32;
+        const int first=half==0?0:crash_second_first;
+        const int last=half==0?crash_first_last:crash_second_last;
         const auto heli_quota=world_source::source_helicrash_quota(
             generation_level_);
         const auto hammer_quota=world_source::source_hammercrash_quota(
@@ -1909,12 +2067,16 @@ bool WorldSystem::generate_source_road_vehicles(){
             placements_[body_index].linked_runtime_uid=overlay.runtime_uid;
         }
     };
+    const int vehicle_first_last = source_map_rules_.map_left_end > 15
+        ? source_map_rules_.map_left_end : 15;
+    const int vehicle_full_last = source_map_rules_.map_left_end > 15
+        ? static_cast<int>(grid_.height()) - 1 : 32;
     const auto spawn_road=[&](
         const world_source::OriginalRoadVehicleFrame& spec,
         std::uint64_t vertical_event,
         std::uint64_t horizontal_event,
         std::uint64_t overlay_event){
-        const auto index=choose({12,13},0,15);
+        const auto index=choose({12,13},0,vehicle_first_last);
         if(index==map_markers_.size())return;
         const auto& m=map_markers_[index];
         const auto pos=world_source::mapgen_hotspot(m.cell_x,m.cell_y);
@@ -1943,7 +2105,7 @@ bool WorldSystem::generate_source_road_vehicles(){
         262613965798799ULL);
     // Root hammer car function selects an original military marker70
     // only on the first 16 map rows. SetAngle(180) is its final action.
-    const auto hammer=choose({70},0,15);
+    const auto hammer=choose({70},0,vehicle_first_last);
     if(hammer<map_markers_.size()){
         const auto& m=map_markers_[hammer];
         const auto p=world_source::mapgen_hotspot(m.cell_x,m.cell_y);
@@ -1952,7 +2114,7 @@ bool WorldSystem::generate_source_road_vehicles(){
     }
     // Root KA car function selects marker104 (second-half rare site
     // in levels4/5); no first-half predicate appears in this function.
-    const auto ka=choose({104},0,32);
+    const auto ka=choose({104},0,vehicle_full_last);
     if(ka<map_markers_.size()){
         const auto& m=map_markers_[ka];
         const auto p=world_source::mapgen_hotspot(m.cell_x,m.cell_y);
@@ -3011,7 +3173,7 @@ bool WorldSystem::mark_source_car_trunk_searched(
 
 bool WorldSystem::set_placement_x(std::size_t index,float x) noexcept {
     if(index>=placements_.size() || !std::isfinite(x) ||
-       x<0.0f || x>kSourceMapWidth)return false;
+       x<0.0f || x>bounds_.width)return false;
     placements_[index].x=x;
     return true;
 }
@@ -3222,10 +3384,11 @@ bool WorldTravel::begin(std::uint32_t seed, std::uint8_t level,
                         bool source_category5_events, bool source_category46_events,
                         bool source_category7_events, bool source_exact_crash_selection,
                         bool source_active_location_events, bool source_exact_service_quotas,
-                        bool group_service_locations) noexcept {
+                        bool group_service_locations, const SourceMapOptions& map_options) noexcept {
     cancel();
     try {
         auto candidate = std::make_unique<WorldSystem>();
+        candidate->set_source_map_options(map_options);
         if (!candidate->begin_source_generation(seed, "Map", level, perk_dao,
                                                false, false, false, false, source_start_events, source_category3_events, source_category5_events, source_category46_events, source_category7_events, source_exact_crash_selection, source_active_location_events, source_exact_service_quotas, group_service_locations)) return false;
         destination_ = std::move(candidate);
@@ -3280,7 +3443,9 @@ bool WorldSystem::start_source_location_reload(WorldPoint player) noexcept {
        !std::isfinite(player.x)||!std::isfinite(player.y))return false;
     select_source_active_locations(player,2800.0f);
     source_previously_loaded_locations_=source_active_locations_;
-    if(source_active_location_events_)source_pending_location_creation_=source_active_locations_;
+    if(source_active_location_events_ &&
+       source_map_options_.map_static == kSourceMapStaticNone)
+        source_pending_location_creation_=source_active_locations_;
     source_reload_anchor_=player;
     source_reload_started_=true;
     return true;
@@ -3305,11 +3470,13 @@ bool WorldSystem::update_source_location_reload(WorldPoint actor,float seconds) 
     if(source_category7_events_)replay_source_location_transitions(previous);
     if(source_active_location_events_){
         for(std::size_t i=0;i<map_markers_.size();++i){
-            if(previous[i] && !source_active_locations_[i]){
-                source_pending_location_creation_[i]=0;
-                if(i<source_ground_patches_.size())source_ground_patches_[i]={};
-            }else if(!previous[i] && source_active_locations_[i])
-                source_pending_location_creation_[i]=1;
+            if(source_map_options_.map_static == kSourceMapStaticNone){
+                if(previous[i] && !source_active_locations_[i]){
+                    source_pending_location_creation_[i]=0;
+                    if(i<source_ground_patches_.size())source_ground_patches_[i]={};
+                }else if(!previous[i] && source_active_locations_[i])
+                    source_pending_location_creation_[i]=1;
+            }
         }
         const auto inactive=[&](const WorldScatterPatch& patch){return !source_location_active(patch.marker_index);};
         source_scatter_patches_.erase(std::remove_if(source_scatter_patches_.begin(),source_scatter_patches_.end(),inactive),source_scatter_patches_.end());
@@ -3319,7 +3486,7 @@ bool WorldSystem::update_source_location_reload(WorldPoint actor,float seconds) 
 }
 
 void WorldSystem::replay_source_location_transitions(
-    const std::array<std::uint8_t,16*33>& previous) noexcept {
+    const std::array<std::uint8_t,kMaxSourceMapMarkers>& previous) noexcept {
     // Root erase_map_element 185349761267888 destroys each selected tree,
     // house roof/foundation, wall, door and their linked solids. These
     // instances have no persisted frame/opacity state in Array525 row5.
@@ -3430,7 +3597,8 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
     // then crash branches, in the order the selected Mapgen514s are picked.
     for(std::size_t marker=0;marker<map_markers_.size();++marker){
         if(!source_active_locations_[marker])continue;
-        const bool create=source_pending_location_creation_[marker]!=0;
+        const bool create=source_pending_location_creation_[marker]!=0 &&
+            source_map_options_.map_static == kSourceMapStaticNone;
         for(auto& p:placements_){
             if(p.source_reload_marker!=marker+1 || crash_loot(p))continue;
             if(create && (p.object==210 || world_source::source_tree_impact_point(p.object))){

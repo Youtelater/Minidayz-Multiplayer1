@@ -34,6 +34,14 @@ int main() {
         assert(level5.map_size_y == 50);
         assert(source_unity_map_layout_width(options) == 36850);
         assert(source_unity_map_layout_height(options) == 20000);
+        SourceMapOptions big32{}; big32.map_big = 1;
+        assert(source_unity_map_layout_width(big32) == 102400);
+        assert(source_unity_map_layout_height(big32) == 70140);
+        SourceMapOptions big64{}; big64.map_big = 2;
+        assert(source_unity_map_layout_width(big64) == 102400);
+        SourceMapOptions pubg64 = big64; pubg64.seed_pubg = true;
+        assert(source_unity_map_layout_width(pubg64) == 36850);
+        assert(source_unity_map_layout_height(pubg64) == 20000);
         assert(source_unity_map_static_name(0)[0] == '\0');
     }
 
@@ -43,7 +51,7 @@ int main() {
         state.options.map_loc_mult = 3;
         state.options.map_fs = true;
         const auto on = source_unity_map_menu_apply(true, state);
-        assert(on.options.map_big == 2);
+        assert(on.ng_extract && on.options.map_big == 2);
         assert(on.options.map_loc_mult == 1);
         assert(!on.options.seed_pubg && on.options.map_fs);
         assert(on.options.map_static == kSourceMapStaticChernarus64);
@@ -67,7 +75,7 @@ int main() {
         assert(extract_rules.map_size_x == 64 && extract_rules.map_size_y == 98);
 
         const auto off = source_unity_map_menu_apply(false, on);
-        assert(off.options.map_big == 2);
+        assert(!off.ng_extract && off.options.map_big == 2);
         assert(off.options.map_loc_mult == 1);
         assert(!off.options.seed_pubg && off.options.map_fs);
         assert(off.options.map_static == kSourceMapStaticNone);

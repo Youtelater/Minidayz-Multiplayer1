@@ -230,6 +230,7 @@ public:
             source_fuel_pack_fuel_ = restored->source_fuel_pack_fuel;
             source_world_rule_wxnj_ = (restored->source_world_rules & 1u) != 0u;
             source_world_rule_xgzz_ = (restored->source_world_rules & 2u) != 0u;
+            active_map_options_ = restored->source_map_options;
         }
         if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
@@ -310,6 +311,7 @@ public:
         source_fuel_pack_fuel_=restored->source_fuel_pack_fuel;
         source_world_rule_wxnj_=(restored->source_world_rules&1u)!=0u;
         source_world_rule_xgzz_=(restored->source_world_rules&2u)!=0u;
+        active_map_options_=restored->source_map_options;
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
@@ -3950,7 +3952,7 @@ public:
         }
         if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u))))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u)),&world.source_map_options()))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -4169,7 +4171,9 @@ public:
                 if((input.pressed & KEY_B) ||
                     (tap && minidayz::menu::kSubpageBack.contains(
                         input.touch.px,input.touch.py))){
-                    if(menu_page_==minidayz::menu::BootPage::world_rules){
+                    if(menu_page_==minidayz::menu::BootPage::world_map){
+                        menu_page_=minidayz::menu::BootPage::world_rules;
+                    }else if(menu_page_==minidayz::menu::BootPage::world_rules){
                         menu_page_=minidayz::menu::BootPage::difficulty;
                     }else if(menu_page_==minidayz::menu::BootPage::credits){
                         menu_page_=minidayz::menu::BootPage::options;
@@ -4227,6 +4231,7 @@ public:
                         source_world_rule_wxnj_=false;
                         source_world_rule_xgzz_=(chosen==2);
                         world_rules_selection_=0;
+                        map_setup_selection_=0;
                         menu_page_=minidayz::menu::BootPage::world_rules;
                     }
                 } else if(menu_page_==minidayz::menu::BootPage::world_rules){
@@ -4238,7 +4243,10 @@ public:
                             source_world_rule_wxnj_=!source_world_rule_wxnj_;
                         else if(world_rules_selection_==1)
                             source_world_rule_xgzz_=!source_world_rule_xgzz_;
-                        else start_new_game();
+                        else{
+                            map_setup_selection_=0;
+                            menu_page_=minidayz::menu::BootPage::world_map;
+                        }
                     }
                     if(tap){
                         const int rule=minidayz::menu::world_rule_at(
@@ -4246,6 +4254,34 @@ public:
                         if(rule==0)source_world_rule_wxnj_=!source_world_rule_wxnj_;
                         else if(rule==1)source_world_rule_xgzz_=!source_world_rule_xgzz_;
                         else if(minidayz::menu::kWorldRulesStartButton.contains(
+                            input.touch.px,input.touch.py)){
+                            map_setup_selection_=0;
+                            menu_page_=minidayz::menu::BootPage::world_map;
+                        }
+                    }
+                } else if(menu_page_==minidayz::menu::BootPage::world_map){
+                    if(input.pressed & (KEY_DUP|KEY_DDOWN))
+                        map_setup_selection_=(map_setup_selection_+1)%3;
+                    const auto cycle_map=[&]()noexcept{
+                        if(map_menu_.options.map_static==
+                           minidayz::kSourceMapStaticNone)
+                            map_menu_=minidayz::source_unity_map_menu_cycle(map_menu_);
+                    };
+                    const auto toggle_extract=[&]()noexcept{
+                        map_menu_=minidayz::source_unity_map_menu_apply(
+                            !map_menu_.ng_extract,map_menu_);
+                    };
+                    if(input.pressed & KEY_A){
+                        if(map_setup_selection_==0)cycle_map();
+                        else if(map_setup_selection_==1)toggle_extract();
+                        else start_new_game();
+                    }
+                    if(tap){
+                        const int row=minidayz::menu::map_setup_at(
+                            input.touch.px,input.touch.py);
+                        if(row==0)cycle_map();
+                        else if(row==1)toggle_extract();
+                        else if(minidayz::menu::kMapSetupStartButton.contains(
                             input.touch.px,input.touch.py))start_new_game();
                     }
                 } else if(menu_page_==minidayz::menu::BootPage::achievements ||
@@ -5880,9 +5916,44 @@ public:
                 }
                 wood(minidayz::menu::kWorldRulesStartButton,
                     world_rules_selection_==2,true);
-                renderer.draw_text("START NEW GAME",104.0f,173.0f,0.38f);
+                renderer.draw_text("NEXT : MAP SETUP",104.0f,173.0f,0.38f);
                 renderer.draw_text("UP/DOWN + A : SELECT / TOGGLE",
                     51.0f,205.0f,0.25f);
+                back();
+                break;
+            }
+            case BootPage::world_map:{
+                renderer.draw_text("MAP SETUP",104.0f,14.0f,0.47f);
+                const bool extract=map_menu_.options.map_static==
+                    minidayz::kSourceMapStaticChernarus64;
+                static constexpr const char* size_name[3]={
+                    "16x16","32x32","64x64"};
+                const int big=std::max(0,std::min(2,
+                    static_cast<int>(map_menu_.options.map_big)));
+                const auto rules=minidayz::source_unity_map_rules(
+                    0,map_menu_.options,map_menu_.mp_loc_prev);
+                wood(minidayz::menu::kMapSetupRows[0],
+                    map_setup_selection_==0,true);
+                char size_line[48]{};
+                std::snprintf(size_line,sizeof(size_line),
+                    "MAP SIZE : %s%s",size_name[big],
+                    extract?" (LOCKED)":"");
+                renderer.draw_text(size_line,84.0f,68.0f,0.35f);
+                wood(minidayz::menu::kMapSetupRows[1],
+                    map_setup_selection_==1,true);
+                renderer.draw_text(extract?
+                    "EXTRACT MODE : CHERNARUS 64":
+                    "EXTRACT MODE : NORMAL",79.0f,108.0f,0.33f);
+                char loc_line[48]{};
+                std::snprintf(loc_line,sizeof(loc_line),
+                    "LOCATION DENSITY : x%d",
+                    static_cast<int>(rules.map_kx));
+                renderer.draw_text(loc_line,90.0f,135.0f,0.28f);
+                wood(minidayz::menu::kMapSetupStartButton,
+                    map_setup_selection_==2,true);
+                renderer.draw_text("START NEW GAME",104.0f,164.0f,0.38f);
+                renderer.draw_text("UP/DOWN + A : SELECT / CYCLE",
+                    51.0f,203.0f,0.25f);
                 back();
                 break;
             }
@@ -9430,8 +9501,8 @@ private:
             // directions: the terminal itself moved 610 px first.
             float x=minidayz::stage1::terminal_player_x(placed->x);
             if(x<0.0f)x=0.0f;
-            if(x>minidayz::WorldSystem::kSourceMapWidth)
-                x=minidayz::WorldSystem::kSourceMapWidth;
+            if(x>world_.bounds().width)
+                x=world_.bounds().width;
             player_.state_for_setup().x=x;
         }
         stage2_audio_.play_original_world_sound(
@@ -10246,7 +10317,8 @@ private:
 
         // Keep the active world and its save state usable until the
         // destination has generated and accepted the survivor's spawn.
-        if (!travel_.begin(destination_seed, destination_level, 0, true, true, true, true, true, true, true, true, true)) {
+        if (!travel_.begin(destination_seed, destination_level, 0, true, true, true, true, true, true, true, true, true,
+                active_map_options_)) {
             travel_failed_ = true;
             return;
         }
@@ -10277,6 +10349,7 @@ private:
         stage2_audio_.stop_rain_loop();
         footstep_elapsed_=0.0f;
         world_level_ = 0;
+        active_map_options_ = map_menu_.options;
         legacy_world_generation_ = false;
         legacy_split_roads_ = false;
         legacy_crash_coordinates_ = false;
@@ -10432,6 +10505,7 @@ private:
         source_player_outline_=false;
         source_roof_elapsed_=0.0f;
         source_roof_background_layer_=0xffff;
+        world_.set_source_map_options(active_map_options_);
         loading_world_ = world_.begin_source_generation(world_seed_, "Map", world_level_, 0, legacy_world_generation_, legacy_split_roads_, legacy_crash_coordinates_, legacy_site_generation_, !legacy_start_order_, !legacy_category3_events_, !legacy_category5_events_, !legacy_category46_events_, !legacy_category7_events_, !legacy_exact_crash_selection_, !legacy_active_location_events_, !legacy_service_quotas_, !legacy_service_locations_);
         if (!loading_world_) fail_world_generation();
     }
@@ -10752,6 +10826,9 @@ private:
     minidayz::menu::StartInputGate boot_input_gate_{};
     minidayz::menu::BootPage menu_page_{minidayz::menu::BootPage::main};
     std::size_t world_rules_selection_{};
+    std::size_t map_setup_selection_{};
+    minidayz::SourceMapMenuState map_menu_{};
+    minidayz::SourceMapOptions active_map_options_{};
     minidayz::menu::MenuEntry menu_selection_{minidayz::menu::MenuEntry::new_game};
     minidayz::SurvivalDifficulty selected_difficulty_{minidayz::SurvivalDifficulty::regular};
     std::size_t difficulty_index_{1};

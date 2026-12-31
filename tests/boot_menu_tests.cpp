@@ -42,6 +42,13 @@ int main(){
     assert(difficulty_at(160,120)==1);
     assert(difficulty_at(160,165)==2);
     assert(difficulty_at(160,222)==-1);
+    assert(map_setup_at(160,72)==0);
+    assert(map_setup_at(160,112)==1);
+    assert(map_setup_at(160,168)==-1);
+    assert(kMapSetupStartButton.contains(160,168));
+    assert(!kMapSetupRows[0].contains(160,112));
+    assert(static_cast<int>(BootPage::world_map)!=
+           static_cast<int>(BootPage::world_rules));
     for(unsigned i=0;i<3;++i)
         assert(difficulty_at(160,
             (kDifficultyRows[i].top+kDifficultyRows[i].bottom)/2)

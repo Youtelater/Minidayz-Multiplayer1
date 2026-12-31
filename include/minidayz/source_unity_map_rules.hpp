@@ -171,11 +171,13 @@ struct SourceMapMenuState {
     std::int16_t isle_roll_lvl{-1};
     std::int16_t perk_tarkov{0};
     std::int16_t mp_loc_prev{2}; // MDZ_map64 global default
+    bool ng_extract{false}; // Menu_Events extract toggle
 };
 
 inline constexpr SourceMapMenuState source_unity_map_menu_apply(
     bool ng_extract, const SourceMapMenuState& current) noexcept {
     SourceMapMenuState result = current;
+    result.ng_extract = ng_extract;
     if (ng_extract) {
         result.options.map_static = kSourceMapStaticChernarus64;
         result.options.map_big = 2;
@@ -247,16 +249,23 @@ inline constexpr SourceMapWideUpdate source_unity_map_wide_update(
 }
 
 // Unity 3.0.2 map layout size. The classic 16x16 map keeps the old port
-// bounds; the extracted chernarus64 map uses the decoded 102400x70140 Map.
+// bounds; 32x32/64x64 and the extracted chernarus64 map use the decoded
+// 102400x70140 Unity Map layout.
+inline constexpr bool source_unity_map_uses_unity_layout(
+    const SourceMapOptions& options) noexcept {
+    return options.map_static == kSourceMapStaticChernarus64 ||
+        (options.map_big >= 1 && !options.seed_pubg);
+}
+
 inline constexpr int source_unity_map_layout_width(
     const SourceMapOptions& options) noexcept {
-    return options.map_static == kSourceMapStaticChernarus64
+    return source_unity_map_uses_unity_layout(options)
         ? kSourceUnityMapUnityWidth : kSourceUnityMapOldWidth;
 }
 
 inline constexpr int source_unity_map_layout_height(
     const SourceMapOptions& options) noexcept {
-    return options.map_static == kSourceMapStaticChernarus64
+    return source_unity_map_uses_unity_layout(options)
         ? kSourceUnityMapUnityHeight : kSourceUnityMapOldHeight;
 }
 

@@ -376,6 +376,44 @@ int main() {
     assert(load_saved_game_from_path(restored, kFile));
     assert(restored.seed==47 && restored.source_fuel_pack_fuel==37.5f &&
            restored.source_world_rules==3);
+    assert(restored.source_map_options.map_big==0 &&
+           restored.source_map_options.map_loc_mult==2 &&
+           restored.source_map_options.map_static==
+               minidayz::kSourceMapStaticNone);
+
+    // Unity 3.0.2 map options roundtrip through the optional trailer.
+    minidayz::SourceMapOptions saved_map{};
+    saved_map.map_big=2; saved_map.map_loc_mult=1;
+    saved_map.map_static=minidayz::kSourceMapStaticChernarus64;
+    saved_map.map_fs=true;
+    assert(write_saved_game_to_paths(49, player, inventory, equipment,
+        ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+        false, false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, 0, &saved_map));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.seed==49 &&
+           restored.source_map_options.map_big==2 &&
+           restored.source_map_options.map_loc_mult==1 &&
+           restored.source_map_options.map_static==
+               minidayz::kSourceMapStaticChernarus64 &&
+           restored.source_map_options.map_fs &&
+           !restored.source_map_options.seed_pubg);
+    // Unity layout saves accept positions outside the old 36850x20000 map.
+    PlayerState wide_player=player;
+    wide_player.x=80000.0f; wide_player.y=30000.0f;
+    assert(!write_saved_game_to_paths(50, wide_player, inventory, equipment,
+        ground, tents, kFile, kTemp));
+    assert(write_saved_game_to_paths(50, wide_player, inventory, equipment,
+        ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+        false, false, false, false, false, false, false, nullptr, false,
+        WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, 0, &saved_map));
+    assert(load_saved_game_from_path(restored,kFile));
+    assert(restored.seed==50 && restored.player.x==80000.0f &&
+           restored.player.y==30000.0f);
     resumed_energy.update(47.5f);
     assert(resumed_energy.bonus()==0.0f);
 
