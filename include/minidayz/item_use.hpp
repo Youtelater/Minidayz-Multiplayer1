@@ -13,6 +13,9 @@ struct ItemUseEffect {
     float thirst{};
     float health{};
     float temperature{};
+    // Source Player variable50 (resistance) delta, negative when lowered.
+    // The caller applies it to SourceSurvivalState; PlayerRules has no field.
+    float resistance{};
 };
 
 // These flags represent the evaluated original Construct perk conditions.
@@ -27,6 +30,19 @@ bool source_item_use_effect(std::uint16_t item_id, bool secondary,
 bool source_item_use_effect(std::uint16_t item_id, bool secondary,
                             const ItemUsePerks& perks,
                             ItemUseEffect& effect) noexcept;
+// Same lookup with explicit 32-bit draws for the Unity 3.0.2 Unknown Can
+// floor(random(0,40/20/20)) source actions. Static lookup uses zero draws.
+bool source_item_use_effect_rolled(std::uint16_t item_id, bool secondary,
+                                   const ItemUsePerks& perks,
+                                   std::uint32_t hunger_draw,
+                                   std::uint32_t thirst_draw,
+                                   std::uint32_t resistance_draw,
+                                   ItemUseEffect& effect) noexcept;
+
+// Apply hunger, thirst, health and temperature fields (not resistance).
+bool apply_source_item_use_effect_values(const ItemUseEffect& effect,
+                                         PlayerSystem& player,
+                                         const PlayerRules& rules) noexcept;
 
 // Apply an already verified source stat effect without consuming a second item.
 bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,

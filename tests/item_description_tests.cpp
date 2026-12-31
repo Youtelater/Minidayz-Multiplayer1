@@ -68,6 +68,11 @@ int main() {
     assert(std::strstr(source_item_description(1414),"Movement speed +10%"));
     assert(std::strstr(source_item_description(1415),"Heat +1"));
     assert(std::strstr(source_item_description(1416),"Melee crit chance +5%"));
+    assert(std::strcmp(source_item_description(1402), "Food +15\nWater +20\n") == 0);
+    assert(std::strcmp(source_item_description(1403), "Food +25\nWater +10\n") == 0);
+    assert(std::strcmp(source_item_description(1404),
+        "Food +0 to 40\nWater +0 to 20\nHealth -0 to 20\n") == 0);
+    assert(std::strcmp(source_item_description(1405), "Food +15\nWater +10\n") == 0);
     assert(source_item_description(1399) == nullptr);
     for (std::uint16_t id = 0; id <= 900; ++id) {
         const char* desc = source_item_description(id);

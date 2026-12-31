@@ -274,6 +274,94 @@
           ]
         }
       ]
+    },
+    {
+      "object": 1902,
+      "name": "t1902",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/guantou-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1903,
+      "name": "t1903",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/guantou-sheet1.png",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1904,
+      "name": "t1904",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/guantou-sheet2.png",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1905,
+      "name": "t1905",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/guantou-sheet3.png",
+              "x": 0,
+              "y": 0,
+              "w": 9,
+              "h": 8,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
     }
   ]
 }

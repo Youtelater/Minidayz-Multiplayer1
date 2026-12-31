@@ -106,10 +106,18 @@ assert "kSourceSpeedBonus=0.0f" in header, "Unity 3.0.2 removes Edrink speed"
 import re
 header=(ROOT/"include/minidayz/source_consume_rules.hpp").read_text()
 rows=re.findall(r"\{(\d+),(true|false),SourceConsumeSound::(\w+),(\d+)\.0f,(\d+)ULL\}",header)
-assert len(rows)==52
+assert len(rows)==56
+# The last four rows are Unity 3.0.2 canned foods 1402-1405; their events
+# live in the decoded Unity project, not the old root data.deobfuscated.js.
+assert rows[52:]==[
+    ("1402","false","soft","2","950551353699945"),
+    ("1403","false","soft","2","468535675962086"),
+    ("1404","false","soft","2","649484275334448"),
+    ("1405","false","soft","2","479563244425284"),
+], rows[52:]
 events={e[4]:(e,ancestors) for _,e,ancestors in records}
 sounds={"soft":"EatingSoft_0","crunchy":"EatingCrunchy_0","drink":"DrinkSoda_0","whiskey":"Whiskey","vitamins":"vitamins"}
-for id,secondary,sound,seconds,uid in rows:
+for id,secondary,sound,seconds,uid in rows[:52]:
     e,ancestors=events[int(uid)]
     assert any(c[:2]==[189,112] and c[9][0]==[0,[0,0]] and
                c[9][2]==[7,[0,int(id)]] for parent in (*ancestors,e) for c in parent[5])

@@ -218,6 +218,12 @@ public:
     bool immune() const noexcept {return state_.immune_seconds>0;}
     bool regenerating() const noexcept {return state_.regeneration_active!=0;}
     float resistance() const noexcept {return state_.resistance;}
+    // Unity 3.0.2 Unknown Can 1404 action [181,87] subtracts
+    // floor(random(0,20)) from source Player variable50 (resistance).
+    void apply_resistance_delta(int delta) noexcept {
+        state_.resistance=std::clamp(state_.resistance+static_cast<float>(delta),
+                                     0.0f,100.0f);
+    }
 
     SourceRegenerationConditions regeneration_conditions(
         const PlayerState& p,bool sleeping=false) const noexcept {

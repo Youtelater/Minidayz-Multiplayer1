@@ -69,6 +69,7 @@
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 #include "minidayz/satchel_source.hpp"
 #include "minidayz/item_use.hpp"
+#include "minidayz/unity_302_consumables.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
 #include "minidayz/source_christmas_presents.hpp"
@@ -3861,6 +3862,24 @@ public:
             // after the Wait. If storage changed, retain the pending
             // action rather than silently destroy the collected filter.
             return scene->inventory_.add(760,1,0,100);
+        }
+        if(const auto* food=minidayz::items::unity_302_consumable(id);
+           food && !secondary){
+            auto& random=scene->world_.source_random();
+            const auto hunger_draw=food->random_hunger_max?random():0u;
+            const auto thirst_draw=food->random_thirst_max?random():0u;
+            const auto resistance_draw=food->random_resistance_max?random():0u;
+            minidayz::items::ItemUseEffect effect{};
+            if(!minidayz::items::source_item_use_effect_rolled(id,secondary,
+                   scene->perks_.item_use_flags(),hunger_draw,thirst_draw,
+                   resistance_draw,effect))return false;
+            if(effect.resistance!=0.0f)
+                scene->source_survival_.apply_resistance_delta(
+                    static_cast<int>(effect.resistance));
+            if(!minidayz::items::apply_source_item_use_effect_values(effect,
+                   scene->player_,scene->preview_rules_))return false;
+            scene->source_survival_.complete_item(id,secondary);
+            return true;
         }
         if(!minidayz::items::apply_source_item_use_effect(id,secondary,
                scene->player_,scene->preview_rules_,scene->perks_.item_use_flags()))

@@ -17,11 +17,15 @@ struct Unity302ItemAddition {
     std::uint16_t sprite_object;
     std::uint16_t sprite_frame;
 };
-inline constexpr std::size_t kUnity302ItemAdditionCount = 9;
+inline constexpr std::size_t kUnity302ItemAdditionCount = 13;
 inline constexpr Unity302ItemAddition kUnity302ItemAdditions[] = {
     {1398, "Wool Gloves", "Ignores the penalty for looting corpses\nHeat +3", 1898, 0},
     {1400, "Combat Boots", "Heat +2\nMovement speed +15%", 1900, 0},
     {1401, "Rain Boots", "Ignores swamp slowdown\nHeat +2\nMovement speed +5%", 1901, 0},
+    {1402, "Canned Yellow Peaches", "Food +15\nWater +20\n", 1902, 0},
+    {1403, "Canned Spaghetti", "Food +25\nWater +10\n", 1903, 0},
+    {1404, "Unknown Can", "Food +0 to 40\nWater +0 to 20\nHealth -0 to 20\n", 1904, 0},
+    {1405, "Canned Crab Meat", "Food +15\nWater +10\n", 1905, 0},
     {1411, "Surgical Gloves", "Ignores the penalty for looting corpses\n", 1092, 1},
     {1412, "Hiking Boots", "Heat +1\nMovement speed +5%\n", 1108, 1},
     {1413, "Work Boots", "Heat +2\nMelee block chance +5%\n", 1109, 1},

@@ -65,6 +65,10 @@ inline constexpr SourceConsumeRule kSourceConsumeRules[]{
     {781,false,SourceConsumeSound::soft,3.0f,619477226779511ULL},
     {782,true,SourceConsumeSound::soft,3.0f,853483478000684ULL},
     {783,false,SourceConsumeSound::soft,3.0f,178173509683316ULL},
+    {1402,false,SourceConsumeSound::soft,2.0f,950551353699945ULL},
+    {1403,false,SourceConsumeSound::soft,2.0f,468535675962086ULL},
+    {1404,false,SourceConsumeSound::soft,2.0f,649484275334448ULL},
+    {1405,false,SourceConsumeSound::soft,2.0f,479563244425284ULL},
 };
 constexpr const SourceConsumeRule* source_consume_rule(std::uint16_t id) noexcept {
     for(const auto& row:kSourceConsumeRules)if(row.item_id==id)return &row;

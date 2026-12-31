@@ -3,6 +3,7 @@
 #include "minidayz/generated/item_medical_catalog.hpp"
 #include "minidayz/generated/item_secondary_crafting_catalog.hpp"
 #include "minidayz/source_ammo_box_items.hpp"
+#include "minidayz/unity_302_consumables.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -83,12 +84,36 @@ bool source_item_use_effect(std::uint16_t item_id, bool secondary,
     return source_item_use_effect(item_id, secondary, ItemUsePerks{}, effect);
 }
 
+bool source_item_use_effect_rolled(std::uint16_t item_id, bool secondary,
+                                   const ItemUsePerks& perks,
+                                   std::uint32_t hunger_draw,
+                                   std::uint32_t thirst_draw,
+                                   std::uint32_t resistance_draw,
+                                   ItemUseEffect& effect) noexcept {
+    effect = {};
+    if (const auto* row = unity_302_consumable(item_id)) {
+        if (secondary != row->secondary) return false;
+        effect.hunger = row->hunger + static_cast<float>(
+            unity_302_random_floor(hunger_draw, row->random_hunger_max));
+        effect.thirst = row->thirst + static_cast<float>(
+            unity_302_random_floor(thirst_draw, row->random_thirst_max));
+        effect.resistance = -static_cast<float>(
+            unity_302_random_floor(resistance_draw, row->random_resistance_max));
+        if (perks.hamster_active) effect.hunger += row->hamster_hunger_bonus;
+        return true;
+    }
+    return source_item_use_effect(item_id, secondary, perks, effect);
+}
+
 bool source_item_use_effect(std::uint16_t item_id, bool secondary,
                             const ItemUsePerks& perks,
                             ItemUseEffect& effect) noexcept {
     // A failed lookup must never leak the previous item's effect through an
     // output parameter. Callers can safely reuse one effect object per frame.
     effect = {};
+    if (unity_302_consumable(item_id))
+        return source_item_use_effect_rolled(item_id, secondary, perks,
+                                              0u, 0u, 0u, effect);
     // Vitamins have no direct hunger/thirst/health/temp delta; their
     // source variable50 and regeneration Wait are dispatched separately.
     if(item_id==29 && !secondary)return true;
@@ -268,17 +293,9 @@ bool use_item_from_inventory(InventorySystem& inventory,
     return apply_source_item_use_effect(item_id,secondary,player,rules,perks);
 }
 
-bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
-                                  PlayerSystem& player,const PlayerRules& rules,
-                                  const ItemUsePerks& perks) noexcept {
-    ItemUseEffect effect{};
-    if (!source_item_use_effect(item_id,secondary,perks,effect)) {
-        const auto factor = source_water_charge_per_unit(item_id);
-        if (!factor || secondary) return false;
-        effect.thirst = static_cast<float>(kWaterSipCharge) / factor;
-    }
-    // Original item708 event clears bleeding after its two-second wait.
-    if(item_id==708 && !secondary)player.set_bleeding(0.0f,rules.max_bleeding);
+bool apply_source_item_use_effect_values(const ItemUseEffect& effect,
+                                         PlayerSystem& player,
+                                         const PlayerRules& rules) noexcept {
     if (effect.hunger != 0.0f && rules.max_hunger > 0.0f)
         player.adjust_hunger(effect.hunger, rules.max_hunger);
     if (effect.thirst != 0.0f && rules.max_thirst > 0.0f)
@@ -292,5 +309,19 @@ bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
         player.adjust_temperature(effect.temperature, rules.min_temperature,
                                   rules.max_temperature);
     return true;
+}
+
+bool apply_source_item_use_effect(std::uint16_t item_id,bool secondary,
+                                  PlayerSystem& player,const PlayerRules& rules,
+                                  const ItemUsePerks& perks) noexcept {
+    ItemUseEffect effect{};
+    if (!source_item_use_effect(item_id,secondary,perks,effect)) {
+        const auto factor = source_water_charge_per_unit(item_id);
+        if (!factor || secondary) return false;
+        effect.thirst = static_cast<float>(kWaterSipCharge) / factor;
+    }
+    // Original item708 event clears bleeding after its two-second wait.
+    if(item_id==708 && !secondary)player.set_bleeding(0.0f,rules.max_bleeding);
+    return apply_source_item_use_effect_values(effect, player, rules);
 }
 } // namespace minidayz::items

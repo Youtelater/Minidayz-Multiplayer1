@@ -130,6 +130,19 @@ int main() {
     assert(source_sprite_object(1414) == 1128);
     assert(source_sprite_object(1415) == 1129);
     assert(source_sprite_object(1416) == 1364);
+    assert(source_item_exists(1402));
+    assert(source_item_exists(1403));
+    assert(source_item_exists(1404));
+    assert(source_item_exists(1405));
+    assert(std::strcmp(source_item_name(1402), "Canned Yellow Peaches") == 0);
+    assert(std::strcmp(source_item_name(1403), "Canned Spaghetti") == 0);
+    assert(std::strcmp(source_item_name(1404), "Unknown Can") == 0);
+    assert(std::strcmp(source_item_name(1405), "Canned Crab Meat") == 0);
+    assert(source_sprite_object(1402) == 1902);
+    assert(source_construct_object(1402) == 1902);
+    assert(source_sprite_object(1403) == 1903);
+    assert(source_sprite_object(1404) == 1904);
+    assert(source_sprite_object(1405) == 1905);
     assert(source_sprite_object(1399) == 65535);
     assert(minidayz::items::unity_302_item(1398)->sprite_frame == 0);
     assert(minidayz::items::unity_302_item(1400)->sprite_frame == 0);
@@ -140,6 +153,10 @@ int main() {
     assert(minidayz::items::unity_302_item(1414)->sprite_frame == 1);
     assert(minidayz::items::unity_302_item(1415)->sprite_frame == 1);
     assert(minidayz::items::unity_302_item(1416)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1402)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1403)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1404)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1405)->sprite_frame == 0);
 
     InventorySystem inventory;
     assert(inventory.occupied_slots() == 0);

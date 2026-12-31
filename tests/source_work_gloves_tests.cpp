@@ -143,7 +143,15 @@ int main() {
         assert(!unity_302_start_kit_grants_new_item(*kit0, id));
         assert(!unity_302_start_kit_grants_new_item(*kit1, id));
     }
-    static_assert(kUnity302ItemAdditionCount == 9);
+    static_assert(kUnity302ItemAdditionCount == 13);
+    assert(std::strcmp(unity_302_item(1402)->name, "Canned Yellow Peaches") == 0);
+    assert(std::strcmp(unity_302_item(1403)->name, "Canned Spaghetti") == 0);
+    assert(std::strcmp(unity_302_item(1404)->name, "Unknown Can") == 0);
+    assert(std::strcmp(unity_302_item(1405)->name, "Canned Crab Meat") == 0);
+    assert(unity_302_item(1402)->sprite_object == 1902);
+    assert(unity_302_item(1403)->sprite_object == 1903);
+    assert(unity_302_item(1404)->sprite_object == 1904);
+    assert(unity_302_item(1405)->sprite_object == 1905);
     assert(std::strcmp(unity_302_item(1398)->name, "Wool Gloves") == 0);
     assert(unity_302_item(1398)->sprite_object == 1898);
     assert(unity_302_item(1400)->sprite_object == 1900);

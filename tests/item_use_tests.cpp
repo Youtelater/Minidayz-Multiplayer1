@@ -1,4 +1,6 @@
 #include "minidayz/item_use.hpp"
+#include "minidayz/source_survival_state.hpp"
+#include "minidayz/unity_302_consumables.hpp"
 #include "minidayz/source_spawn_item.hpp"
 #include "minidayz/source_combat_aim.hpp"
 #include <cmath>
@@ -694,6 +696,70 @@ int main() {
         assert(source_consume_rule(8,false)->sound==SourceConsumeSound::drink);
         assert(source_consume_rule(725,false)->seconds==4.0f);
         assert(source_consume_rule(60,true) && !source_consume_rule(60,false));
+    }
+    // Unity 3.0.2 canned foods 1402-1405.
+    {
+        ItemUseEffect e{};
+        ItemUsePerks none{};
+        ItemUsePerks hamster{};
+        hamster.hamster_active = true;
+        assert(source_item_use_effect(1402,false,none,e));
+        assert(e.hunger==15.0f && e.thirst==20.0f && e.health==0.0f &&
+               e.resistance==0.0f);
+        assert(source_item_use_effect(1402,false,hamster,e));
+        assert(e.hunger==25.0f && e.thirst==20.0f);
+        assert(!source_item_use_effect(1402,true,hamster,e));
+        assert(source_item_use_effect(1403,false,none,e));
+        assert(e.hunger==25.0f && e.thirst==10.0f);
+        assert(source_item_use_effect(1405,false,none,e));
+        assert(e.hunger==15.0f && e.thirst==10.0f);
+        // Unknown Can 1404 actions: floor(random(0,40)) hunger,
+        // floor(random(0,20)) thirst, resistance -floor(random(0,20)),
+        // plus perk_hamster +10 hunger.
+        assert(source_item_use_effect_rolled(1404,false,hamster,
+            0x80000000u,0x40000000u,0xffffffffu,e));
+        assert(e.hunger==30.0f && e.thirst==5.0f && e.resistance==-19.0f);
+        assert(source_item_use_effect_rolled(1404,false,none,
+            0u,0xffffffffu,0x80000000u,e));
+        assert(e.hunger==0.0f && e.thirst==19.0f && e.resistance==-10.0f);
+        assert(unity_302_random_floor(0u,40)==0);
+        assert(unity_302_random_floor(0xffffffffu,40)==39);
+        assert(unity_302_random_floor(0x80000000u,40)==20);
+        static_assert(kUnity302ConsumableCount == 4);
+        for (std::uint16_t id=1402; id<=1405; ++id) {
+            const auto* rule=source_consume_rule(id,false);
+            assert(rule && rule->sound==SourceConsumeSound::soft &&
+                   rule->seconds==2.0f);
+            assert(!source_consume_rule(id,true));
+        }
+        // Delayed eating consumes first, then applies hunger and thirst after 2 s.
+        InventorySystem canned;
+        PlayerSystem eater2(initial);
+        ItemUseRuntime eating2;
+        assert(canned.add_to_slot(0,1402,1));
+        assert(use_item_from_inventory(canned,0,eater2,rules,false,hamster,&eating2));
+        assert(canned.count(1402)==0 && eating2.consuming() &&
+               eating2.remaining()==2.0f);
+        assert(eater2.state().hunger==10.0f && eater2.state().thirst==20.0f);
+        struct CannedContext {PlayerSystem* player; const PlayerRules* rules;};
+        CannedContext canned_ctx{&eater2,&rules};
+        auto complete_canned=[](void* ptr,std::uint16_t id,bool secondary) noexcept {
+            auto& c=*static_cast<CannedContext*>(ptr);
+            return apply_source_item_use_effect(id,secondary,*c.player,*c.rules,
+                ItemUsePerks{true,false});
+        };
+        eating2.update(1.0f,eater2,nullptr,nullptr,complete_canned,&canned_ctx);
+        assert(eating2.busy() && eater2.state().hunger==10.0f &&
+               eater2.state().thirst==20.0f);
+        eating2.update(1.0f,eater2,nullptr,nullptr,complete_canned,&canned_ctx);
+        assert(!eating2.busy() && eater2.state().hunger==35.0f &&
+               eater2.state().thirst==40.0f);
+        // Unknown Can resistance reduction clamps in SourceSurvivalState.
+        SourceSurvivalState survival;
+        survival.apply_resistance_delta(-10);
+        assert(survival.resistance()==90.0f);
+        survival.apply_resistance_delta(-500);
+        assert(survival.resistance()==0.0f);
     }
     return 0;
 }

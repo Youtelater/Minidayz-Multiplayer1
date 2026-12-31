@@ -4,6 +4,10 @@
     1398,
     1400,
     1401,
+    1402,
+    1403,
+    1404,
+    1405,
     1411,
     1412,
     1413,
@@ -11,7 +15,7 @@
     1415,
     1416
   ],
-  "note": "Each Unity Spawn_drop pool containing a ported glove/boot item. IDs not present in the old item catalog and not in added_item_ids are filtered out until their own port batch; duplicate choices preserve source weights.",
+  "note": "Each Unity Spawn_drop pool containing a ported glove, boot or canned food item. IDs not present in the old item catalog and not in added_item_ids are filtered out until their own port batch; duplicate choices preserve source weights.",
   "pools": [
     {
       "action_uid": 108358348676584,
@@ -361,6 +365,10 @@
       "items": [
         25,
         3,
+        1402,
+        1403,
+        1404,
+        1405,
         1,
         256,
         254,
@@ -372,6 +380,10 @@
         17,
         25,
         3,
+        1402,
+        1403,
+        1404,
+        1405,
         1,
         256,
         254,
@@ -406,11 +418,7 @@
         1398
       ],
       "excluded_unported_ids": [
-        821,
-        1402,
-        1403,
-        1404,
-        1405
+        821
       ],
       "old_items": [
         25,
@@ -527,6 +535,10 @@
         170,
         70,
         3,
+        1402,
+        1403,
+        1404,
+        1405,
         41,
         40,
         39,
@@ -545,10 +557,6 @@
       ],
       "excluded_unported_ids": [
         291,
-        1402,
-        1403,
-        1404,
-        1405,
         1407
       ],
       "old_items": [
@@ -1314,6 +1322,10 @@
         40,
         39,
         138,
+        1402,
+        1403,
+        1404,
+        1405,
         1400,
         1414,
         137
@@ -1322,11 +1334,7 @@
         149,
         247,
         816,
-        861,
-        1402,
-        1403,
-        1404,
-        1405
+        861
       ],
       "old_items": [
         100,
@@ -1648,9 +1656,17 @@
         1,
         2,
         3,
+        1402,
+        1403,
+        1404,
+        1405,
         1,
         2,
         3,
+        1402,
+        1403,
+        1404,
+        1405,
         4,
         5,
         6,
@@ -1671,11 +1687,7 @@
       ],
       "excluded_unported_ids": [
         821,
-        822,
-        1402,
-        1403,
-        1404,
-        1405
+        822
       ],
       "old_items": [
         1,
