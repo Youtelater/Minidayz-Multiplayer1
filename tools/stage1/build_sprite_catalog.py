@@ -18,6 +18,30 @@ OUT = ROOT / "romfs/gfx"
 HEADER = ROOT / "include/minidayz/generated/sprite_catalog.hpp"
 # Small batches avoid Tex3DS atlas solver failures on crowded source sheets.
 MAX_FRAMES_PER_ATLAS = 16
+SPRITE_OVERRIDES = ROOT / "data/stage1/unity_302_sprite_objects.json"
+
+def load_sprite_overrides():
+    """Unity 3.0.2 changed/new item sprite objects from decoded project data."""
+    if not SPRITE_OVERRIDES.is_file():
+        raise SystemExit("Missing Unity 3.0.2 sprite object overrides: " + str(SPRITE_OVERRIDES))
+    data = json.loads(SPRITE_OVERRIDES.read_text(encoding="utf-8"))
+    overrides = {}
+    for entry in data.get("objects", []):
+        oi = int(entry["object"])
+        if oi in overrides:
+            raise SystemExit(f"Duplicate Unity sprite object override: {oi}")
+        animations = []
+        for anim in entry.get("animations", []):
+            frames = []
+            for f in anim.get("frames", []):
+                frames.append([str(f["sheet"]), 0, int(f["x"]), int(f["y"]),
+                               int(f["w"]), int(f["h"]), 1,
+                               float(f.get("origin_x", 0.5)),
+                               float(f.get("origin_y", 0.5)), [], [], 0])
+            animations.append([str(anim["name"]), float(anim.get("speed", 0.0)),
+                               bool(anim.get("loop", False)), None, None, None, None, frames])
+        overrides[oi] = {"name": str(entry.get("name", "")), "animations": animations}
+    return overrides
 
 def ident(path: str) -> str:
     # Tex3DS output stems must be ASCII, but different Unicode source names
@@ -85,8 +109,17 @@ def main() -> int:
     sheets: OrderedDict[str, OrderedDict[tuple, int]] = OrderedDict()
     records = []
     animations = []
-    for oi, obj in enumerate(objects):
-        for ai, anim in enumerate(obj[7] if len(obj) > 7 and isinstance(obj[7], list) else []):
+    overrides = load_sprite_overrides()
+    max_object = max([len(objects) - 1] + list(overrides))
+    for oi in range(max_object + 1):
+        if oi in overrides:
+            source_animations = overrides[oi]["animations"]
+        elif oi < len(objects):
+            obj = objects[oi]
+            source_animations = obj[7] if len(obj) > 7 and isinstance(obj[7], list) else []
+        else:
+            continue
+        for ai, anim in enumerate(source_animations):
             if not isinstance(anim, list) or not anim:
                 continue
             frames = anim[7] if len(anim) > 7 and isinstance(anim[7], list) else []
@@ -259,7 +292,8 @@ def main() -> int:
                 destination = OUT / f"{page_stem}.t3x"
                 stamp = OUT / f"{page_stem}.sha256"
                 fingerprint = hashlib.sha256(
-                    (script_digest + hashlib.sha256(source.read_bytes()).hexdigest()
+                    (script_digest + hashlib.sha256(SPRITE_OVERRIDES.read_bytes()).hexdigest()
+                     + hashlib.sha256(source.read_bytes()).hexdigest()
                      + json.dumps(page_items, separators=(",", ":"))).encode("utf-8")
                 ).hexdigest()
                 # The derived effect atlas mirrors the exact original page

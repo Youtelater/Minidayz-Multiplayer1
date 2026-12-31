@@ -2,6 +2,7 @@
 #include "minidayz/generated/item_catalog.hpp"
 #include "minidayz/generated/item_source_catalog.hpp"
 #include "minidayz/generated/item_sprite_catalog.hpp"
+#include "minidayz/unity_302_items.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -130,6 +131,15 @@ int main() {
     assert(source_sprite_object(1415) == 1129);
     assert(source_sprite_object(1416) == 1364);
     assert(source_sprite_object(1399) == 65535);
+    assert(minidayz::items::unity_302_item(1398)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1400)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1401)->sprite_frame == 0);
+    assert(minidayz::items::unity_302_item(1411)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1412)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1413)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1414)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1415)->sprite_frame == 1);
+    assert(minidayz::items::unity_302_item(1416)->sprite_frame == 1);
 
     InventorySystem inventory;
     assert(inventory.occupied_slots() == 0);

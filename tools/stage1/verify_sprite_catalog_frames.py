@@ -12,7 +12,7 @@ import re
 from collections import OrderedDict, Counter
 from pathlib import Path
 from PIL import Image
-from build_sprite_catalog import ident, MAX_FRAMES_PER_ATLAS, original_player_outline
+from build_sprite_catalog import ident, MAX_FRAMES_PER_ATLAS, load_sprite_overrides, original_player_outline
 
 ROOT=Path(__file__).resolve().parents[2]
 SOURCE=ROOT/"data/stage1/construct_project_parsed.json"
@@ -54,8 +54,16 @@ def main():
     assert original_player_outline(partial).getpixel((1,1))==(50,75,100,128)
     frames_by_sheet=OrderedDict()
     expected=[]
-    for oi,obj in enumerate(objects):
-        animations=obj[7] if len(obj)>7 and isinstance(obj[7],list) else []
+    overrides=load_sprite_overrides()
+    max_object=max([len(objects)-1]+list(overrides))
+    for oi in range(max_object+1):
+        if oi in overrides:
+            animations=overrides[oi]["animations"]
+        elif oi < len(objects):
+            key_obj=objects[oi]
+            animations=key_obj[7] if len(key_obj)>7 and isinstance(key_obj[7],list) else []
+        else:
+            continue
         for ai,anim in enumerate(animations):
             if not isinstance(anim,list) or len(anim)<=7 or not isinstance(anim[7],list):
                 continue

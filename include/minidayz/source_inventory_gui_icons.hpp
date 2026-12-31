@@ -1,4 +1,5 @@
 #pragma once
+#include "minidayz/unity_302_items.hpp"
 #include <cstdint>
 namespace minidayz::items::ui {
 // Original Pick_player_item UID 5927561196015282: equipment actor
@@ -177,6 +178,8 @@ inline constexpr GuiIcon kEquipmentGuiIcons[]{
 };
 constexpr GuiIcon original_gui_icon(std::uint16_t id) noexcept {
     for(auto row:kEquipmentGuiIcons)if(row.item==id)return row;
+    if(const auto* addition=unity_302_item(id))
+        return {id,addition->sprite_object,addition->sprite_frame};
     // Pickpile UID 6647014670398183 / 8473716958363582 sets t6 frame
     // to the item ID in these ranges. These exact frames are nonblank.
     if((id>=1 && id<=148)||(id>=701 && id<=788))return {id,6,id};

@@ -1,0 +1,279 @@
+{
+  "source": "Unity 3.0.2 decoded project object definitions for changed/new accessory item sprites",
+  "objects": [
+    {
+      "object": 1092,
+      "name": "t1092",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/mdz_r67/gear241.png",
+              "x": 66,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/gui_r62his_pack-sheet0.png",
+              "x": 130,
+              "y": 108,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1108,
+      "name": "t1108",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/lindixue-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 15,
+              "h": 15,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/xie-sheet1.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 11,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1109,
+      "name": "t1109",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/tujixue-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 15,
+              "h": 15,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/xie-sheet2.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 11,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1128,
+      "name": "t1128",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/fanghuaxie-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 13,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/xie-sheet3.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 14,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1129,
+      "name": "t1129",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/fanghuashoutao-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/gui_r62his_pack-sheet0.png",
+              "x": 141,
+              "y": 108,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1364,
+      "name": "t1364",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/shoutao-sheet1.png",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5833333134651184,
+              "origin_y": 0.5833333134651184
+            },
+            {
+              "sheet": "images/shoutao-sheet2.png",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5833333134651184,
+              "origin_y": 0.5833333134651184
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1898,
+      "name": "t1898",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/shoutao-sheet3.png",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1899,
+      "name": "t1899",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/shoutao-sheet4.png",
+              "x": 0,
+              "y": 0,
+              "w": 10,
+              "h": 10,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1900,
+      "name": "t1900",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/xie-sheet4.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 12,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1901,
+      "name": "t1901",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/xie-sheet5.png",
+              "x": 0,
+              "y": 0,
+              "w": 13,
+              "h": 14,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

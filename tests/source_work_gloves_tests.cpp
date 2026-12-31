@@ -75,8 +75,15 @@ int main() {
     static_assert(source_boot_item_for_perk(9) == 700);
     static_assert(kUnity302ItemAdditionCount == 9);
     assert(std::strcmp(unity_302_item(1398)->name, "Wool Gloves") == 0);
+    assert(unity_302_item(1398)->sprite_object == 1898);
     assert(unity_302_item(1400)->sprite_object == 1900);
+    assert(unity_302_item(1401)->sprite_object == 1901);
+    assert(unity_302_item(1411)->sprite_object == 1092);
     assert(unity_302_item(1412)->sprite_object == 1108);
+    assert(unity_302_item(1412)->sprite_frame == 1);
+    assert(unity_302_item(1411)->sprite_frame == 1);
+    assert(unity_302_item(1416)->sprite_frame == 1);
+    assert(unity_302_item(1398)->sprite_frame == 0);
     assert(unity_302_item(1399) == nullptr);
 
     // First glove equip: no old item, no return sound, selected item removed.

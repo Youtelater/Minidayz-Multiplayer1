@@ -18,6 +18,7 @@
 #include "minidayz/source_water_shore_effective_tile.hpp"
 #include "minidayz/world.hpp"
 #include "minidayz/generated/item_sprite_catalog.hpp"
+#include "minidayz/unity_302_items.hpp"
 #include "minidayz/generated/original_image_catalog.hpp"
 #include "minidayz/generated/source_night_light.hpp"
 #include "minidayz/source_night_mask.hpp"
@@ -892,15 +893,18 @@ bool Renderer::draw_item_icon(std::uint16_t item_id,float center_x,float center_
   if(items::kItemSpriteDefinitions[middle].item_id<item_id) first=middle+1;
   else last=middle;
  }
- const bool has_definition=first<items::kItemSpriteDefinitionCount &&
+ const bool old_definition=first<items::kItemSpriteDefinitionCount &&
     items::kItemSpriteDefinitions[first].item_id==item_id;
+ const auto* addition=items::unity_302_item(item_id);
+ const bool has_definition=old_definition || addition!=nullptr;
  const bool stash_icon=item_id==461;
  if(!has_definition && !stash_icon && !std::binary_search(std::begin(items::kInventorySlotIconIds),
        std::end(items::kInventorySlotIconIds),item_id)) return false;
- const std::uint16_t object=has_definition ? items::kItemSpriteDefinitions[first].object
-                                            : (stash_icon ? 4 : 6);
- const std::uint32_t wanted_frame=has_definition ? 0u
-                                                : (stash_icon ? items::kSuppliesStashIconFrame : item_id);
+ const std::uint16_t object=old_definition ? items::kItemSpriteDefinitions[first].object
+                                            : (addition ? addition->sprite_object : (stash_icon ? 4 : 6));
+ const std::uint32_t wanted_frame=old_definition ? 0u
+                                                : (addition ? addition->sprite_frame
+                                                : (stash_icon ? items::kSuppliesStashIconFrame : item_id));
  // Original Spawn_drop creates the item's own object on items_on_ground.
  // Wearable/weapon objects have a dedicated on_ground animation; animation
  // zero is the worn idle sprite and can be almost completely transparent.
@@ -914,7 +918,7 @@ bool Renderer::draw_item_icon(std::uint16_t item_id,float center_x,float center_
     return draw_source_sprite(object,anim->animation,0,center_x,center_y,
                               1.0f,1.0f,depth,rotation);
   // Ordinary consumables use their original Default animation and hotspot.
-  return draw_source_sprite(object,0,0,center_x,center_y,1.0f,1.0f,depth,rotation);
+  return draw_source_sprite(object,0,wanted_frame,center_x,center_y,1.0f,1.0f,depth,rotation);
  }
  const auto key=std::tuple<std::uint16_t,std::uint16_t,std::uint32_t>{object,0,wanted_frame};
  const auto* begin=stage1::kSpriteFrames;
