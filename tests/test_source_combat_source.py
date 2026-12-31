@@ -166,6 +166,7 @@ def main():
             "source_pants_category", "source_vest_category",
             "SourceBipodState", "821158120822186", "489033732785477",
             "105203357334643", "918617200427244", "811521373369041",
+            "code == 64 || code == 65",
             "SourceFatigueState", "853359980490513", "938478289326891",
             "944079452724415", "kEveningStart = 1140",
             "kMorningStart = 360", "kMorningEnd = 420",
@@ -192,6 +193,7 @@ def main():
             "422434553865245", "2114731591979627", "436554923290527",
             "source_byt_hp_for_level", "524026527516036", "666354997251866",
             "source_npc_radiation_buff", "368947078411327",
+            "source_npc_type_damage_factor", "npc_type == 31 ? 0.75f : 1.0f",
             "source_vehicle_engine_prefix", "174413933392514",
             "115496673766182", "228888708525498", "374779095558327",
             "source_perk_cn", "3763965325798157"):

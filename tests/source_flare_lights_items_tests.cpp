@@ -229,12 +229,6 @@ int main() {
             {30, 700.0f, 800.0f, true},
             {31, 900.0f, 1000.0f, false},
         };
-        input.bunkers785 = {
-            {40, 18000.0f, false, false},
-            {41, 18000.0f, true, true},
-            {42, 18000.0f, true, false},
-            {43, 1000.0f, true, true},
-        };
         const auto result = source_dianli(input);
         assert(result.resets_all_gas_light_frames);
         assert(result.resets_all_tent_light_frames);
@@ -268,14 +262,6 @@ int main() {
         assert(near(result.pump_glows[0].x, 700.0f) &&
                near(result.pump_glows[0].y, 800.0f));
 
-        assert(result.bunkers.size() == 4);
-        assert(result.bunkers[0].touched && result.bunkers[0].var2 == 1 &&
-               result.bunkers[0].frame == 2);
-        assert(result.bunkers[1].touched && result.bunkers[1].var2 == 0 &&
-               result.bunkers[1].frame == 0);
-        assert(result.bunkers[2].touched && result.bunkers[2].var2 == 0 &&
-               result.bunkers[2].frame == 1);
-        assert(!result.bunkers[3].touched);
     }
     return 0;
 }

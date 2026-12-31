@@ -123,5 +123,18 @@ int main() {
     assert(!clock.restore({361,std::numeric_limits<float>::quiet_NaN(),true}));
     clock.reset();
     assert(clock.hour()==6 && clock.minute()==1 && clock.day_mode());
+    // Unity 3.0.2 bunker/FinalStand placement: classic defaults keep the
+    // old coordinates; map_b/map_c select the new map slots and map_dy
+    // shifts both Y values.
+    assert(source_bunker_generate_x(false,false)==2306.0f);
+    assert(source_bunker_generate_x(true,false)==19206.0f);
+    assert(source_bunker_generate_x(true,true)==36106.0f);
+    assert(source_bunker_generate_y(0)==17464.0f);
+    assert(source_bunker_generate_y(16320)==33784.0f);
+    assert(source_bunker_player_x(false,false)==8425.0f);
+    assert(source_bunker_player_x(true,false)==25325.0f);
+    assert(source_bunker_player_x(true,true)==42225.0f);
+    assert(source_bunker_player_y(0)==18450.0f);
+    assert(source_bunker_player_y(48960)==67410.0f);
     return 0;
 }

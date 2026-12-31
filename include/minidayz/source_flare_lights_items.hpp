@@ -384,7 +384,6 @@ inline constexpr std::uint64_t kNearFireGuardUid = 686291554227071ULL;
 inline constexpr std::uint64_t kInstallEventUid = 660259700079906ULL;
 inline constexpr std::uint64_t kNoTentElseUid = 143364583151780ULL;
 inline constexpr std::uint64_t kDianliFunctionUid = 584694209715570ULL;
-inline constexpr std::uint64_t kBunkerBranchUid = 489716579568778ULL;
 inline constexpr std::uint64_t kGasLightBranchUid = 381990676814169ULL;
 inline constexpr std::uint64_t kTentLightBranchUid = 715612297483444ULL;
 inline constexpr std::uint64_t kGasPumpBranchUid = 781917371104148ULL;
@@ -396,18 +395,15 @@ inline constexpr std::uint16_t kGasStationLightObject = 1239;
 inline constexpr std::uint16_t kGasStationPumpObject = 779;
 inline constexpr std::uint16_t kGasPumpGlowObject = 1181;
 inline constexpr std::uint16_t kNightHaloObject = 1240;
-inline constexpr std::uint16_t kBunkerEntranceObject = 785;
 inline constexpr std::int16_t kGeneratorPoweredVar5 = 888;
 inline constexpr std::int16_t kGeneratorUnpoweredVar5 = 404;
 inline constexpr std::uint8_t kLightsOffFrame = 0u;
 inline constexpr std::uint8_t kLightsOnFrame = 1u;
-inline constexpr std::uint8_t kPoweredBunkerVariantFrame = 2u;
 inline constexpr float kInstallWaitSeconds = 2.0f;
 inline constexpr float kWpnCooldownSeconds = 2.0f;
 inline constexpr float kChristmasHaloOffsetX = 5.0f;
 inline constexpr float kChristmasHaloScale = 4.0f;
 inline constexpr float kDefaultHaloScale = 1.0f;
-inline constexpr float kDianliBunkerYThreshold = 17350.0f;
 inline constexpr char kInstalledLightsLayer[] = "Buildings";
 inline constexpr char kNightLayer[] = "night";
 inline constexpr char kChristmasSound[] = "shengdan";
@@ -561,13 +557,6 @@ struct DianliTarget {
     bool overlaps_powered_generator{};
 };
 
-struct DianliBunker {
-    std::uint64_t uid{};
-    float y{};
-    bool overlaps_powered_generator{};
-    bool var1{};
-};
-
 struct DianliFrame {
     std::uint64_t uid{};
     std::uint16_t object{};
@@ -589,18 +578,10 @@ struct DianliGlow {
     float x{}, y{};
 };
 
-struct DianliBunkerResult {
-    std::uint64_t uid{};
-    bool touched{};
-    int var2{};
-    std::uint8_t frame{};
-};
-
 struct DianliInput {
     std::vector<DianliTarget> gas_station_lights1239;
     std::vector<DianliTarget> tent_lights1424;
     std::vector<DianliTarget> gas_pumps779;
-    std::vector<DianliBunker> bunkers785;
 };
 
 struct DianliResult {
@@ -611,16 +592,12 @@ struct DianliResult {
     std::vector<DianliFrame> frames;
     std::vector<DianliHalo> halos;
     std::vector<DianliGlow> pump_glows;
-    std::vector<DianliBunkerResult> bunkers;
 };
 
-inline bool source_dianli_bunker_guard(float object_y) noexcept {
-    return object_y > kDianliBunkerYThreshold;
-}
-
-// Original function dianli (UID 584694209715570). It first resets every 1239
-// and 1424 to frame 0 and destroys all 1181/1240. Then it powers each matching
-// target that overlaps generator 1179 with variable5 == 888.
+// Unity 3.0.2 function dianli (UID 584694209715570) resets every 1239 and 1424
+// to frame 0 and destroys all 1181/1240. Then it powers each matching target
+// that overlaps generator 1179 with variable5 == 888. The old object 785
+// bunker branch was removed from dianli and moved to map-dependent events.
 inline DianliResult source_dianli(const DianliInput& input) {
     DianliResult result{};
     result.resets_all_gas_light_frames = true;
@@ -652,19 +629,6 @@ inline DianliResult source_dianli(const DianliInput& input) {
             result.pump_glows.push_back({pump.uid, kGasPumpGlowObject,
                                          kNightLayer, pump.x, pump.y});
         }
-    }
-    for (const auto& bunker : input.bunkers785) {
-        DianliBunkerResult entry{bunker.uid, false, 0, 0u};
-        if (source_dianli_bunker_guard(bunker.y)) {
-            entry.touched = true;
-            entry.var2 = 1;
-            entry.frame = kPoweredBunkerVariantFrame;
-            if (bunker.overlaps_powered_generator) {
-                entry.var2 = 0;
-                entry.frame = bunker.var1 ? 0u : 1u;
-            }
-        }
-        result.bunkers.push_back(entry);
     }
     return result;
 }

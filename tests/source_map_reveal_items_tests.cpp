@@ -10,6 +10,7 @@ namespace {
 struct QueryState {
     bool near_344{};
     bool near_434{};
+    bool near_785{};
     int calls{};
     bool saw_344{};
     bool saw_434{};
@@ -32,6 +33,7 @@ bool query_callback(const void* context, std::uint16_t object_id,
     }
     if (object_id == kSourceBunker785Object) {
         state.saw_785 = true;
+        return state.near_785;
     }
     return false;
 }
@@ -109,8 +111,8 @@ int main() {
                state.new_game_minimap_tip == 1);
         assert(out.radio_noise_plays == 1);
         assert(out.smth_found == 0 && state.smth_found == 0);
-        assert(query.calls == 2 && query.saw_344 && query.saw_434 &&
-               !query.saw_785);
+        assert(query.calls == 3 && query.saw_344 && query.saw_434 &&
+               query.saw_785);
         assert(query.last_range == 5000.0f);
         assert(!state.pin_689_spawned);
     }
@@ -129,12 +131,11 @@ int main() {
                state.new_game_minimap_tip == 0);
         assert(out.radio_noise_plays == 2);
         assert(out.smth_found == 1 && state.smth_found == 1);
-        assert(query.calls == 2 && query.saw_344 && query.saw_434 &&
-               !query.saw_785);
+        assert(query.calls == 3 && query.saw_344 && query.saw_434 &&
+               query.saw_785);
     }
-    // Only object 434 near: source runs BOTH its 434 branch and its third
-    // branch (which repeats the 434 check and reveals 785). One pin, three
-    // noises (two branches+final), and marker 785 turns true.
+    // Unity 3.0.2: only object 434 near runs only the 434 branch. One pin,
+    // two noises (branch+final), and marker 785 stays false.
     {
         MapRevealState state{};
         QueryState query{};
@@ -142,20 +143,52 @@ int main() {
         const auto out = source_radio_scan(state, make_query(query));
         assert(out.found && out.log_85 && !out.log_84);
         assert(!out.marker_344_var2 && out.marker_434_var3 &&
-               out.marker_785_var0);
+               !out.marker_785_var0);
         assert(out.pins_spawned == 1 && out.pin_frame == 4);
         assert(out.new_game_minimap_tip_cleared &&
                state.new_game_minimap_tip == 0);
-        assert(out.radio_noise_plays == 3);
+        assert(out.radio_noise_plays == 2);
         assert(out.smth_found == 1);
-        assert(query.calls == 2 && !query.saw_785);
+        assert(query.calls == 3 && query.saw_785);
     }
-    // Both near: two pins, all three reveal flags, four noises.
+    // Unity 3.0.2: only object 785 near reveals 785 with no pin and two noises.
+    {
+        MapRevealState state{};
+        QueryState query{};
+        query.near_785 = true;
+        const auto out = source_radio_scan(state, make_query(query));
+        assert(out.found && out.log_85 && !out.log_84);
+        assert(!out.marker_344_var2 && !out.marker_434_var3 &&
+               out.marker_785_var0);
+        assert(out.pins_spawned == 0 && out.pin_frame == 0);
+        assert(out.new_game_minimap_tip_cleared &&
+               state.new_game_minimap_tip == 0);
+        assert(out.radio_noise_plays == 2);
+        assert(out.smth_found == 1 && state.marker_785_var0);
+        assert(query.calls == 3 && query.saw_785);
+    }
+    // 344 and 434 near, 785 far: two pins, two reveal flags, three noises.
     {
         MapRevealState state{};
         QueryState query{};
         query.near_344 = true;
         query.near_434 = true;
+        const auto out = source_radio_scan(state, make_query(query));
+        assert(out.found && out.log_85 && !out.log_84);
+        assert(out.marker_344_var2 && out.marker_434_var3 &&
+               !out.marker_785_var0);
+        assert(out.pins_spawned == 2 && out.pin_frame == 4);
+        assert(out.radio_noise_plays == 3);
+        assert(state.marker_344_var2 && state.marker_434_var3 &&
+               !state.marker_785_var0);
+    }
+    // All three near: two pins, all reveal flags, four noises.
+    {
+        MapRevealState state{};
+        QueryState query{};
+        query.near_344 = true;
+        query.near_434 = true;
+        query.near_785 = true;
         const auto out = source_radio_scan(state, make_query(query));
         assert(out.found && out.log_85 && !out.log_84);
         assert(out.marker_344_var2 && out.marker_434_var3 &&

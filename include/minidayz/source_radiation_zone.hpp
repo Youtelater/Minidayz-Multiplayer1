@@ -27,6 +27,8 @@ inline constexpr std::uint64_t kOriginalRadioactivePickedSpawnAction=
 // Root Game_events 737222181568007: CurrentLevel >= 4 spawns Sprite1113
 // "fushequ" on items_on_ground at t621.x + 50 and random(1000,16500).
 // t621 is the source b_exit placed at x=17241 on the Map layout.
+// Unity 3.0.2 changes the guard to isle_split == 1 && map_three == 0
+// and the upper Y bound to 16500 + map_dy (classic map_dy is 0).
 inline constexpr std::uint64_t kOriginalRadiationTerminalSpawnAction=
     737222181568007ULL;
 inline constexpr std::uint16_t kOriginalRadiationTerminalSprite=1113;
@@ -36,6 +38,13 @@ inline constexpr float kOriginalRadiationTerminalHeight=82.0f;
 inline constexpr float kOriginalRadiationTerminalX=17291.0f;
 inline constexpr int kOriginalRadiationTerminalMinY=1000;
 inline constexpr int kOriginalRadiationTerminalMaxY=16500;
+inline constexpr bool source_radiation_terminal_spawn_allowed(
+    std::int32_t isle_split,std::int32_t map_three) noexcept {
+    return isle_split==1 && map_three==0;
+}
+inline constexpr int source_radiation_terminal_max_y(std::int32_t map_dy) noexcept {
+    return kOriginalRadiationTerminalMaxY+static_cast<int>(map_dy);
+}
 
 // Sprite1126 has the full 2000px default rectangle. The source
 // centre-distance filter (<=800px) lies fully within that rectangle.
@@ -49,6 +58,7 @@ inline bool source_contamination_contact(float dx,float dy) noexcept {
 // A separate source parent 708791611740826 and child 683836144144955
 // also clear exposure when overlapping but distance is >800. Together
 // with 1027235222418626, these cover every position outside the radius.
+// Unity 3.0.2 adds pox_in == 0 to both clear branches.
 constexpr bool source_contamination_overlap(float dx,float dy) noexcept {
     constexpr float reach=kOriginalRadioactiveWidth*0.5f+15.0f;
     return dx>=-reach && dx<=reach && dy>=-reach && dy<=reach;
@@ -61,6 +71,15 @@ constexpr bool source_contamination_overlap(float dx,float dy) noexcept {
 constexpr bool source_contamination_mask(std::uint16_t item,
                                          int condition_hundredths) noexcept {
     return (item==133 || item==135) && condition_hundredths>=10;
+}
+// Unity 3.0.2 item_activate branches 6611161850005466 /
+// 8215025199251442 add player var7 != 63 to these mask equip branches.
+constexpr bool source_contamination_mask_equip_allowed(
+    int player_var7) noexcept {
+    return player_var7!=63;
+}
+constexpr bool source_contamination_clear_allowed(bool pox_in) noexcept {
+    return !pox_in;
 }
 
 constexpr bool original_radioactive_site_type(std::uint16_t type) noexcept {

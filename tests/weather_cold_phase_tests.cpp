@@ -57,12 +57,18 @@ int main() {
     assert(temperature == 3.0f);
     static_assert(source_accessory_temperature_bonus(0,0,0)==0.0f);
     // Unity 3.0.2 accessory perk and warmth remap.
-    static_assert(source_accessory_temperature_bonus(134,757,140)==3.0f);
-    static_assert(source_accessory_temperature_bonus(135,701,700)==1.0f);
-    static_assert(source_accessory_temperature_bonus(133,137,139)==0.0f);
+    static_assert(source_accessory_temperature_bonus(134,757,140)==6.0f);
+    static_assert(source_accessory_temperature_bonus(135,701,700)==3.0f);
+    static_assert(source_accessory_temperature_bonus(133,137,139)==2.0f);
     static_assert(source_accessory_temperature_bonus(136,0,141)==2.0f);
     static_assert(source_accessory_temperature_bonus(134,1398,1400)==7.0f);
     static_assert(source_accessory_temperature_bonus(135,1415,1412)==3.0f);
+    static_assert(source_accessory_temperature_bonus(0,137,0)==2.0f);
+    static_assert(source_accessory_temperature_bonus(0,701,0)==1.0f);
+    static_assert(source_accessory_temperature_bonus(0,757,0)==3.0f);
+    static_assert(source_accessory_temperature_bonus(0,0,700)==1.0f);
+    static_assert(source_accessory_temperature_bonus(0,1416,0)==2.0f);
+    static_assert(source_accessory_temperature_bonus(0,0,1414)==3.0f);
     static_assert(source_live_cold_phase(true,true,false)==SourceColdPhase::rain);
     static_assert(source_live_cold_phase(true,true,true)==SourceColdPhase::day);
     static_assert(source_live_cold_phase(false,true,true)==SourceColdPhase::night);

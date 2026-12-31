@@ -24,13 +24,13 @@ namespace minidayz::items {
 //   "zero" without scanning. Negative charge also attempts to add a 9V
 //   Battery, logs code 83 and returns "zero".
 // - Radio_scan resets local smth_found=0. It checks distance from player to
-//   object 344 <= 5000, then object 434 <= 5000, then checks object 434 again
-//   for the object-785 reveal (original source copy error: it never queries
-//   object 785). Object-344/434 hits spawn marker 689 on object 629's layer at
-//   imagepoint 1 with frame 4, set New_game_minimap_tip=0, play radio_noise
-//   and set smth_found=1. The 785 reveal branch does the same except it does
-//   not spawn a marker. A final smth_found==1 branch logs code 85 and plays
-//   radio_noise; its Else branch logs code 84 and plays radio_noise.
+//   object 344 <= 5000, then object 434 <= 5000, then object 785 <= 5000
+//   (Unity 3.0.2 fixed the old copy error that repeated object 434).
+//   Object-344/434 hits spawn marker 689 on object 629's layer at imagepoint
+//   1 with frame 4, set New_game_minimap_tip=0, play radio_noise and set
+//   smth_found=1. The 785 reveal branch does the same except it does not spawn
+//   a marker. A final smth_found==1 branch logs code 85 and plays radio_noise;
+//   its Else branch logs code 84 and plays radio_noise.
 // - Map generation event UID 136733379912713 runs when global map_dao != 0,
 //   restores the same reveal flags, secret_location_revealed=1 and 519.var0=1,
 //   sets 1113.var0=1, then clears map_dao=0. It does not spawn a pin or write
@@ -181,9 +181,10 @@ inline RadioScanOutcome source_radio_scan(
         outcome.marker_434_var3 = true;
     }
 
-    // Original source third branch repeats the object 434 distance check and
-    // writes marker 785.var0, but never checks object 785 itself.
-    if (near_434) {
+    // Unity 3.0.2 fixes the old third branch to check object 785 itself.
+    const bool near_785 = query.has(
+        kSourceBunker785Object, kSourceRadioScanRange);
+    if (near_785) {
         state.marker_785_var0 = true;
         outcome.marker_785_var0 = true;
         state.new_game_minimap_tip = 0;

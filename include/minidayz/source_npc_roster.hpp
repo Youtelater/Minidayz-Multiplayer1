@@ -67,7 +67,8 @@ inline constexpr SourceNpcSpawnDef kSourceNpcRoster[] = {
     {28, 400, {1413, 0, 0, 0, 0, 0},          1,   0.0f, false, false, SourceNpcKind::zombie},
     {29, 829, {829, 0, 0, 0, 0, 0},           1,   0.0f, false, false, SourceNpcKind::survivor},
     {30, 400, {1882, 0, 0, 0, 0, 0},          1,   0.0f, false, false, SourceNpcKind::zombie},
-    {31, 279, {1886, 0, 0, 0, 0, 0},          1,   0.0f, false, false, SourceNpcKind::zombie},
+    // Unity 3.0.2 type 31 branch sets body 1886 var0 (health) to 100.
+    {31, 279, {1886, 0, 0, 0, 0, 0},          1, 100.0f, false, false, SourceNpcKind::zombie},
 };
 
 inline constexpr std::size_t kSourceNpcRosterCount =

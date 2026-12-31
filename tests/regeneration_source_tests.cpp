@@ -102,6 +102,17 @@ int main() {
         assert(!radiation.bunker_irradiated());
         radiation.five_second_tick(actor,rules,SurvivalDifficulty::regular,plain,low);
         assert(radiation.resistance()==51);
+        // Unity 3.0.2 radiation zone uses PlayerBase.x >= map_cx, reset
+        // requires x < map_cx and pox_in == 0, and Bleed expiry clears
+        // only while bleed_stage < 2.
+        assert(SourceSurvivalState::source_bunker_radiation_zone_x(51320.0f,51320));
+        assert(!SourceSurvivalState::source_bunker_radiation_zone_x(51319.5f,51320));
+        assert(SourceSurvivalState::source_bunker_radiation_reset_allowed(51319.0f,51320,false));
+        assert(!SourceSurvivalState::source_bunker_radiation_reset_allowed(51319.0f,51320,true));
+        assert(!SourceSurvivalState::source_bunker_radiation_reset_allowed(51320.0f,51320,false));
+        assert(SourceSurvivalState::source_bleed_expiry_clears(0));
+        assert(SourceSurvivalState::source_bleed_expiry_clears(1));
+        assert(!SourceSurvivalState::source_bleed_expiry_clears(2));
     }
     {
         SourceSurvivalState isolation;
@@ -307,6 +318,19 @@ int main() {
         assert(!source_contamination_mask(271,10000));
         assert(!source_contamination_mask(250,9));
         assert(!source_contamination_mask(251,10000));
+        // Unity 3.0.2 mask equip rejects player var7 value 63; the exposure
+        // clear branches require pox_in == 0.
+        assert(source_contamination_mask_equip_allowed(0));
+        assert(source_contamination_mask_equip_allowed(62));
+        assert(!source_contamination_mask_equip_allowed(63));
+        assert(source_contamination_clear_allowed(false));
+        assert(!source_contamination_clear_allowed(true));
+        // Unity 3.0.2 terminal spawn guard and map_dy upper Y bound.
+        assert(!source_radiation_terminal_spawn_allowed(0,0));
+        assert(source_radiation_terminal_spawn_allowed(1,0));
+        assert(!source_radiation_terminal_spawn_allowed(1,1));
+        assert(source_radiation_terminal_max_y(0)==16500);
+        assert(source_radiation_terminal_max_y(16320)==32820);
         SourceSurvivalState exposure;
         PlayerState initial{};
         initial.health=100;initial.hunger=25;initial.thirst=25;initial.temperature=75;

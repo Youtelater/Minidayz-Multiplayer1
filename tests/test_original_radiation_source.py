@@ -70,7 +70,11 @@ vis=(ROOT/"include/minidayz/terrain_visible_index.hpp").read_text()
 for s in ("kOriginalRadioactiveSprite=1126",
           "kOriginalRadioactiveWidth=2000.0f",
           "kOriginalRadioactiveOffsetX=500.0f",
-          "kOriginalRadioactivePickedSpawnAction"):
+          "kOriginalRadioactivePickedSpawnAction",
+          "source_radiation_terminal_spawn_allowed",
+          "source_radiation_terminal_max_y",
+          "source_contamination_clear_allowed",
+          "source_contamination_mask_equip_allowed"):
     assert s in h,s
 assert "generate_source_radiation_sites()" in src
 # Original Sprite1126 is visible on source Rain44; the renderer now

@@ -815,7 +815,8 @@ void NpcSystem::damage(std::size_t index, float amount, float byt_hp) noexcept {
     auto& actor = actors_[index];
     if (!actor.alive) return;
     const float scaled = amount * minidayz::items::source_npc_damage_multiplier(
-        actor.source_object, actor.fs_buff, byt_hp).multiplier;
+        actor.source_object, actor.fs_buff, byt_hp,
+        actor.spawn_type).multiplier;
     actor.health = std::max(0.0f, actor.health - scaled);
     if (actor.health <= 0.0f) {
         // Death event 5981886151615424 disables Turret and removes the

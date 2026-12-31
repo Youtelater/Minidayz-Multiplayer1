@@ -99,17 +99,32 @@ public:
     // separate Every(1) event 9150695052054836 increments it even when
     // protective equipment or LP medication is active. UID3972034425184914
     // sets player variable22 (bleeding), not the ordinary infection flag.
+    // Unity 3.0.2 replaces the map_fs boolean with PlayerBase.x >= map_cx
+    // (915069 child 9889143913431482) and requires pox_in == 0 for the
+    // reset branch 6134271940340673. Classic map_cx is 999999.
     void clear_bunker_radiation() noexcept {bunker_radiation_seconds_=0;}
     bool bunker_irradiated() const noexcept {return bunker_radiation_seconds_>0;}
     unsigned bunker_radiation_seconds() const noexcept {return bunker_radiation_seconds_;}
     void bunker_radiation_tick(PlayerSystem& player,const PlayerRules& rules,
-                               bool map_fs,bool radiation_protected) noexcept {
-        if(!map_fs){clear_bunker_radiation();return;}
+                               bool in_radiation_zone,bool radiation_protected) noexcept {
+        if(!in_radiation_zone){clear_bunker_radiation();return;}
         if(!player.state().alive)return;
         // 11 is the final threshold used by the source hazard rules.
         if(bunker_radiation_seconds_<11)++bunker_radiation_seconds_;
         if(bunker_radiation_seconds_>=11 && !radiation_protected && !radiation_medication_active())
             player.set_bleeding(1.0f,rules.max_bleeding);
+    }
+    static constexpr bool source_bunker_radiation_zone_x(
+        float player_x,std::int32_t map_cx) noexcept {
+        return player_x>=static_cast<float>(map_cx);
+    }
+    static constexpr bool source_bunker_radiation_reset_allowed(
+        float player_x,std::int32_t map_cx,bool pox_in) noexcept {
+        return player_x<static_cast<float>(map_cx) && !pox_in;
+    }
+    static constexpr bool source_bleed_expiry_clears(
+        std::uint8_t bleed_stage) noexcept {
+        return bleed_stage<2u;
     }
     const SourceAccessory& accessory(unsigned slot) const noexcept {return state_.accessories[slot];}
     void set_accessory(unsigned slot,SourceAccessory value) noexcept {state_.accessories[slot]=value;}
@@ -172,6 +187,8 @@ public:
     }
     // UID 577333753615269 clears var22 on Bleed expiry. Medical cure
     // stops the timer. Legacy wounds without a timer retain prior state.
+    // Unity 3.0.2 adds bleed_stage < 2 to this clear branch. Old saves
+    // have no bleed_stage field, so their default stage 0 still clears.
     void update_wound(float dt,PlayerSystem& player) noexcept {
         if(player.state().bleeding!=1.0f){state_.wound_seconds=0;return;}
         if(!std::isfinite(dt)||dt<=0||state_.wound_seconds<=0)return;

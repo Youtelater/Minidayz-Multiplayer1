@@ -134,6 +134,9 @@ int main() {
     assert(source_npc_death_ws_extra_corpse(400, 24, false) == 0);
     assert(source_npc_death_ws_extra_corpse(400, 25, true) == 0);
     assert(source_npc_death_ws_extra_corpse(279, 24, true) == 0);
+    // Unity 3.0.2 controller 400 type 16 extra ground object 772 scale.
+    static_assert(kSourceNpcDeath400Type16ExtraObject == 772);
+    static_assert(kSourceNpcDeath400Type16ExtraScale == 0.75f);
 
     // Kill credit and progression.
     assert(source_npc_death_xp(21) == 150);

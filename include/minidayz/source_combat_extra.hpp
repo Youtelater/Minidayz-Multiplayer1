@@ -401,11 +401,13 @@ inline bool source_player_hit_lands(int def_percent, float random_0_100) noexcep
 // 489033732785477 (time>=4 and perk_cn==0: timer=0, perk_gunjiaojia=1),
 // 105203357334643 (moving and active: active=0) and 918617200427244 (active
 // and weapon aim code not one of 22/39/30/44/49/50/53: timer=0, active=0).
+// Unity 3.0.2 adds aim codes 64 and 65 to the allowed list (event 918617200427244).
 // set_wpn_dispersion_f 413031251531079 multiplies dispersion_pershot by 0.2
 // while perk_gunjiaojia==1 (event 811521373369041).
 constexpr bool source_bipod_aim_code(std::uint8_t code) noexcept {
     return code == 22 || code == 39 || code == 30 || code == 44 ||
-           code == 49 || code == 50 || code == 53;
+           code == 49 || code == 50 || code == 53 ||
+           code == 64 || code == 65;
 }
 class SourceBipodState {
 public:
@@ -524,6 +526,8 @@ inline std::uint32_t source_shot_particle_frame(std::uint16_t object,
 // walker bodies belong to damage family 1062; the switch branches are:
 // 491742047374310 (fs_buff NOT active): damage * byt_hp;
 // 392876742857508 (fs_buff active): damage * 0.5 * byt_hp.
+// Unity 3.0.2 also multiplies both branches by 0.75 when the 1062 actor
+// instance variable 3 equals 31 (condition 1062.var3 == 31).
 // Only 1062 (param0 3), 716 (4), 849 (5) and 934 (12) scale damage.
 constexpr std::uint16_t source_npc_damage_family(
         std::uint16_t npc_object) noexcept {
@@ -534,15 +538,22 @@ constexpr std::uint16_t source_npc_damage_family(
         return npc_object;
     }
 }
+constexpr float source_npc_type_damage_factor(std::uint16_t npc_type) noexcept {
+    return npc_type == 31 ? 0.75f : 1.0f;
+}
 struct SourceNpcDamageMul { std::uint16_t object; float multiplier; };
 constexpr SourceNpcDamageMul source_npc_damage_multiplier(
-        std::uint16_t npc_object,bool fs_buff,float byt_hp) noexcept {
-    switch(source_npc_damage_family(npc_object)) {
-    case 1062: case 716: case 849: case 934:
-        return {source_npc_damage_family(npc_object),
-                byt_hp*(fs_buff?0.5f:1.0f)};
+        std::uint16_t npc_object,bool fs_buff,float byt_hp,
+        std::uint16_t npc_type = 0) noexcept {
+    const auto family = source_npc_damage_family(npc_object);
+    switch(family) {
+    case 1062:
+        return {family, byt_hp*(fs_buff?0.5f:1.0f)*
+                       source_npc_type_damage_factor(npc_type)};
+    case 716: case 849: case 934:
+        return {family, byt_hp*(fs_buff?0.5f:1.0f)};
     default:
-        return {source_npc_damage_family(npc_object), 1.0f};
+        return {family, 1.0f};
     }
 }
 

@@ -136,19 +136,28 @@ constexpr float source_shelter_temperature_bonus(float warmth,unsigned sweethome
     return warmth + (sweethome>0 ? warmth/2.0f : 0.0f);
 }
 // Root Update_Stats UIDs 2733185322651209/748502656904477,
-// 880531393558396/230362215199103 and 416162527171141/104659260240281.
-// Unity 3.0.2 remaps the accessory perks and their temperature guards:
-//   gloves perk 2 (item 1415) -> +1, perk 4 (item 1398) -> +3;
-//   boots perk 2 (items 140/1412) -> +1, perks 3/5/6 (141/1413/1400/1401) -> +2.
-// Old gloves 137/701/757 are now perks 5/6/7 and add 0 warmth.
-// Old boots 139/700 are now perks 1/9 and add 0 warmth; 140 adds 1; 141 adds 2.
-// New item IDs are listed for completeness; the old base does not define them.
+// 880531393558396/230362215199103 and 416162527171141/104659260240281,
+// plus Unity 3.0.2 events 570782459473900, 655310989972850,
+// 1160354893365305, 906325381332236, 5006414741276442,
+// 8863043706050649 and 1568124111989009.
+// Unity 3.0.2 temperature branches:
+//   gloves perk 2 (1415) -> +1, perk 3 (1416) and perk 5 (137) -> +2,
+//   perk 4 (1398) and perk 7 (757) -> +3, perk 6 (701) -> +1;
+//   boots perk 2 (140/1412) and perk 9 (700) -> +1,
+//   perks 3 (141/1413), 5 (1400), 6 (1401), 7 and 8 -> +2,
+//   perk 4 (1414) -> +3; perk 1 (139) -> 0.
+// Old gloves 137/701/757 add +2/+1/+3. Old boots 139/140/141/700
+// add 0/+1/+2/+1. New item IDs are listed for completeness; the old
+// base does not define them.
 constexpr float source_accessory_temperature_bonus(std::uint16_t inner,
     std::uint16_t gloves,std::uint16_t boots) noexcept {
     return (inner==134?2.0f:inner==135?1.0f:0.0f)
-        + (gloves==1398?3.0f:gloves==1415?1.0f:0.0f)
-        + ((boots==140 || boots==1412)?1.0f:
-           (boots==141 || boots==1413 || boots==1400 || boots==1401)?2.0f:0.0f);
+        + ((gloves==137 || gloves==1416)?2.0f:
+           (gloves==701 || gloves==1415)?1.0f:
+           (gloves==757 || gloves==1398)?3.0f:0.0f)
+        + (boots==140 || boots==1412 || boots==700?1.0f:
+           (boots==141 || boots==1413 || boots==1400 || boots==1401)?2.0f:
+           boots==1414?3.0f:0.0f);
 }
 
 } // namespace minidayz::items

@@ -356,6 +356,7 @@ int main() {
     // perk_gunjiaojia bipod: stand four 1 s ticks on supported aim codes.
     SourceBipodState bipod;
     assert(source_bipod_aim_code(22) && source_bipod_aim_code(53));
+    assert(source_bipod_aim_code(64) && source_bipod_aim_code(65));
     assert(!source_bipod_aim_code(2) && !source_bipod_aim_code(0));
     bipod.update(1.0f, true, false, false, 22);
     assert(bipod.timer() == 1 && !bipod.active());
@@ -419,6 +420,13 @@ int main() {
     assert(source_npc_damage_multiplier(849, false, 1.5f).multiplier == 1.5f);
     assert(source_npc_damage_multiplier(934, true, 3.0f).multiplier == 1.5f);
     assert(source_npc_damage_multiplier(9999, false, 3.0f).multiplier == 1.0f);
+    // Unity 3.0.2: 1062.var3 == 31 adds a 0.75x damage factor.
+    assert(source_npc_type_damage_factor(31) == 0.75f);
+    assert(source_npc_type_damage_factor(30) == 1.0f);
+    assert(source_npc_damage_multiplier(1062, false, 2.0f, 31).multiplier == 1.5f);
+    assert(source_npc_damage_multiplier(1062, true, 2.0f, 31).multiplier == 0.75f);
+    assert(source_npc_damage_multiplier(716, false, 2.0f, 31).multiplier == 2.0f);
+    assert(source_npc_damage_multiplier(1062, false, 2.0f, 30).multiplier == 2.0f);
 
     // Every generated firearm has a firing-event sound except the three
     // special launchers/flamethrower with dedicated paths; aliases resolve.

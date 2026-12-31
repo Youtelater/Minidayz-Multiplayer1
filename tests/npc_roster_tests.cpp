@@ -79,7 +79,7 @@ void test_roster_table() {
     check_def(28, 400, {1413}, 0.0f, SourceNpcKind::zombie);
     check_def(29, 829, {829}, 0.0f, SourceNpcKind::survivor);
     check_def(30, 400, {1882}, 0.0f, SourceNpcKind::zombie);
-    check_def(31, 279, {1886}, 0.0f, SourceNpcKind::zombie);
+    check_def(31, 279, {1886}, 100.0f, SourceNpcKind::zombie);
 }
 
 void test_animation_name_lookup() {

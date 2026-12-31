@@ -307,7 +307,7 @@ def main():
             "kFlareThrowSound[] = \"flare_throw\"",
             "kInstallWaitSeconds = 2.0f", "kWpnCooldownSeconds = 2.0f",
             "kChristmasHaloOffsetX = 5.0f", "kChristmasHaloScale = 4.0f",
-            "kGeneratorPoweredVar5 = 888", "kDianliBunkerYThreshold = 17350.0f",
+            "kGeneratorPoweredVar5 = 888",
             "kChristmasSound[] = \"shengdan\"",
             "kFlareGunBranchUid = 470285977186907ULL",
             "kChristmasLightsBranchUid = 971316749482923ULL",
@@ -315,7 +315,8 @@ def main():
         assert token in header, token
 
     print("flare gun 103 and christmas lights 788 source: PASS "
-          "(15 tiers, 25 drops, 15 s/2 s timers, dianli 888 power)")
+          "(15 tiers, 25 drops, 15 s/2 s timers, dianli 888 power; "
+          "Unity 3.0.2 removed old bunker branch)")
 
 
 if __name__ == "__main__":

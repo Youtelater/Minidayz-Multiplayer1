@@ -56,6 +56,10 @@ inline constexpr std::int8_t kSourceNpcDeathMarkerCounterDelta = -1;
 inline constexpr std::uint16_t kSourceNpcDeathHpBarObject = 608;
 inline constexpr std::uint16_t kSourceNpcDeathLinkedCleanupObject = 1414;
 inline constexpr std::uint16_t kSourceNpcDeathWsExtraCorpseObject = 1421;
+// Unity 3.0.2 controller 400 type 16 cleanup child 343069269298407
+// spawns object 772 from corpse 782 and sets its scale to 0.75.
+inline constexpr std::uint16_t kSourceNpcDeath400Type16ExtraObject = 772;
+inline constexpr float kSourceNpcDeath400Type16ExtraScale = 0.75f;
 inline constexpr float kSourceNpcDeathNearPlayerDistance = 500.0f;
 inline constexpr float kSourceNpcDeathDropYOffset = 15.0f;
 inline constexpr float kSourceNpcDeathType31Scale = 1.1f;

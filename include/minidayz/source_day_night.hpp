@@ -44,6 +44,21 @@ inline float source_outdoor_night_opacity(unsigned hour,unsigned minute,
 // and disable night_force_texture. Do not use the outdoor hour
 // to make the bunker dark. This helper takes the actual scene state,
 // not the island index or proximity to an entrance.
+// Unity 3.0.2 replaces the old map_fs position branch with map_b/map_c
+// and adds map_dy to the Y coordinates. Defaults map_b=0, map_c=0 and
+// map_dy=0 reproduce the classic map values 2306/8425 and 17464/18450.
+inline constexpr float source_bunker_generate_x(bool map_b, bool map_c) noexcept {
+    return !map_b ? 2306.0f : (!map_c ? 19206.0f : 36106.0f);
+}
+inline constexpr float source_bunker_generate_y(int map_dy) noexcept {
+    return 17464.0f + static_cast<float>(map_dy);
+}
+inline constexpr float source_bunker_player_x(bool map_b, bool map_c) noexcept {
+    return !map_b ? 8425.0f : (!map_c ? 25325.0f : 42225.0f);
+}
+inline constexpr float source_bunker_player_y(int map_dy) noexcept {
+    return 18450.0f + static_cast<float>(map_dy);
+}
 inline bool source_night_layer_visible(unsigned hour,bool in_bunker) noexcept {
     return !in_bunker && (hour<=5 || (hour>=19 && hour<=24));
 }
