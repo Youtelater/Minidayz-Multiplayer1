@@ -22,6 +22,10 @@ struct Unity302ConsumableRow {
 };
 
 inline constexpr Unity302ConsumableRow kUnity302Consumables[] = {
+    {821, false, 20.0f, 0.0f, 0, 0, 0, 0.0f, 1139218753767709ULL},
+    {822, false, 20.0f, 5.0f, 0, 0, 0, 10.0f, 5595532917100483ULL},
+    {880, false, 15.0f, 5.0f, 0, 0, 0, 0.0f, 5453559302393981ULL},
+    {881, false, 15.0f, 5.0f, 0, 0, 0, 0.0f, 4953349434146964ULL},
     {1402, false, 15.0f, 20.0f, 0, 0, 0, 10.0f, 950551353699945ULL},
     {1403, false, 25.0f, 10.0f, 0, 0, 0, 10.0f, 468535675962086ULL},
     {1404, false, 0.0f, 0.0f, 40, 20, 20, 10.0f, 649484275334448ULL},

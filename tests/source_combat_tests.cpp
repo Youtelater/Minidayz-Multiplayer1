@@ -347,6 +347,35 @@ int main() {
     assert(source_outerwear_category(355) == 10);
     assert(source_pants_category(306) == 7);
     assert(source_vest_category(402) == 2);
+    assert(source_helmet_category(278) == 36);
+    assert(source_helmet_category(297) == 51);
+    assert(source_helmet_category(875) == 62);
+    assert(source_helmet_category(876) == 63);
+    assert(source_vest_category(416) == 17);
+    {
+        SourcePlayerHitInput armor_in{};
+        armor_in.helmet_category = 31;
+        assert(source_player_def_percent(armor_in) == 5);
+        armor_in.helmet_category = 38;
+        assert(source_player_def_percent(armor_in) == 5);
+        armor_in.helmet_category = 58;
+        assert(source_player_def_percent(armor_in) == 5);
+        armor_in.helmet_category = 61;
+        assert(source_player_def_percent(armor_in) == 8);
+        armor_in.helmet_category = 62;
+        assert(source_player_def_percent(armor_in) == 9);
+        armor_in.helmet_category = 48;
+        assert(source_player_def_percent(armor_in) == 10);
+        armor_in.helmet_category = 63;
+        assert(source_player_def_percent(armor_in) == 10);
+        armor_in.helmet_category = 59;
+        assert(source_player_def_percent(armor_in) == 12);
+        armor_in.helmet_category = 60;
+        assert(source_player_def_percent(armor_in) == 12);
+        armor_in.helmet_category = 0;
+        armor_in.vest_category = 17;
+        assert(source_player_def_percent(armor_in) == 10);
+    }
     minidayz::PlayerArmorProtection armor{};
     armor.helmet = 2; armor.outerwear = 3; armor.vest = 4; armor.pants = 1;
     assert(source_player_hit_damage(10.0f, armor) == 2.0f);

@@ -6,6 +6,7 @@
 #include <random>
 #include <memory>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 #include "minidayz/generated/location_template_source.hpp"
 #include "minidayz/source_unity_map_rules.hpp"
@@ -327,6 +328,10 @@ public:
     const SourceMapOptions& source_map_options() const noexcept {
         return source_map_options_;
     }
+    // Static chernarus64 keeps only active-location placements resident.
+    bool source_static_map_locations_lazy() const noexcept {
+        return source_static_lazy_;
+    }
     const SourceUnityMapRules& source_map_rules() const noexcept {
         return source_map_rules_;
     }
@@ -340,7 +345,7 @@ public:
     // Source Doors_auto creates/destroys companion Sprite 348 for each
     // door 349. Reserve stable source-compatible linked placements when
     // world generation completes, before snapshot/save indices are fixed.
-    bool create_source_door_companions();
+    bool create_source_door_companions(std::size_t first_index = 0);
     void reset() noexcept;
 
     bool add_feature(const WorldFeature& feature);
@@ -524,6 +529,13 @@ private:
     SourceMapOptions source_map_options_{};
     SourceUnityMapRules source_map_rules_{};
     bool generation_is_map_{};
+    bool source_static_lazy_{};
+    // Changed visual states of unloaded static-map locations. Reloading the
+    // marker restores them; saves include them with active changes.
+    std::unordered_map<std::uint64_t, WorldSpriteState> source_static_pending_states_{};
+    std::uint64_t source_static_next_dynamic_uid_{1};
+    // Parallel to features_: 0 for persistent features, otherwise marker+1.
+    std::vector<std::uint16_t> feature_reload_markers_{};
     // Source generate_mapgen_toelements stores proposals before crash,
     // bunker, radiation and road-vehicle functions consume randomness.
     // Reload_locations_start creates the actual location elements later.
@@ -537,6 +549,15 @@ private:
     bool generate_source_location_proposals(std::uint8_t level);
     bool generate_static_map_proposals(std::uint8_t level);
     bool materialize_source_locations();
+    bool initialize_static_map_locations();
+    bool load_static_map_marker(std::size_t marker_index, bool record_baseline);
+    bool refresh_static_map_locations();
+    void rebuild_static_ground_patches();
+    std::size_t placement_index_by_runtime_uid(std::uint64_t uid) const noexcept;
+    std::size_t append_source_build_placement(
+        float x, float y, std::uint8_t bear_pi, std::uint64_t uid);
+    void apply_sprite_state(
+        WorldPlacement& placement, const WorldSpriteState& state) noexcept;
     bool add_source_secret_cache_placements(std::size_t marker_index);
     bool build_source_location_terrain(std::size_t marker_index);
     bool generate_source_crash_sites();

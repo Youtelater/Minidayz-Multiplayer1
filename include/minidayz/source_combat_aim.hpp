@@ -93,6 +93,11 @@ constexpr bool source_aim_parameters(bool quick, std::uint8_t code,
             source_apply_aim_modifiers(true,m,out);
             return true;
         }
+        if(const auto* row=unity_302_aim_row(code)) {
+            out={row->maximum,row->resting,row->recovery,row->per_shot,row->moving};
+            source_apply_aim_modifiers(true,m,out);
+            return true;
+        }
         return false;
     }
     for(const auto& r:kPrimaryAim) if(r.code==code) {

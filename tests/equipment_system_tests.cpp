@@ -1,5 +1,8 @@
 #include "minidayz/equipment.hpp"
 #include "minidayz/weather_source.hpp"
+#include "minidayz/unity_302_equipment.hpp"
+#include "minidayz/unity_302_melee.hpp"
+#include "minidayz/source_battery_items.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -8,6 +11,50 @@ using namespace minidayz;
 using namespace minidayz::items;
 
 int main() {
+    {
+        SourceItemProtection p{};
+        assert(source_item_protection(278, p));
+        assert(p.warmth == 2.0f && p.helmet == 4.0f);
+        assert(source_item_protection(279, p));
+        assert(p.warmth == 1.0f && p.helmet == 0.0f);
+        assert(source_item_protection(282, p));
+        assert(p.warmth == 3.0f && p.helmet == 7.0f);
+        assert(source_item_protection(416, p));
+        assert(p.warmth == 0.0f && p.vest == 4.0f);
+        assert(source_item_protection(875, p));
+        assert(p.warmth == 2.0f && p.helmet == 5.0f);
+        assert(source_item_protection(876, p));
+        assert(p.warmth == 3.0f && p.helmet == 3.0f);
+        EquipmentSlot slot{};
+        assert(EquipmentSystem::source_slot_for_item(279, slot) &&
+               slot == EquipmentSlot::head);
+        assert(EquipmentSystem::source_slot_for_item(416, slot) &&
+               slot == EquipmentSlot::vest);
+        assert(EquipmentSystem::source_slot_for_item(219, slot) &&
+               slot == EquipmentSlot::hands);
+        assert(unity_302_equipment_category(280) == 38);
+        assert(unity_302_equipment_category(416) == 17);
+        assert(unity_302_item_accepts_9v_battery(789));
+        assert(unity_302_item_accepts_9v_battery(279));
+        assert(unity_302_item_accepts_9v_battery(297));
+        assert(unity_302_item_accepts_9v_battery(1425));
+        assert(!unity_302_item_accepts_9v_battery(278));
+        assert(!unity_302_item_accepts_9v_battery(282));
+        assert(!unity_302_item_accepts_9v_battery(290));
+        assert(!unity_302_item_accepts_9v_battery(295));
+        assert(!unity_302_item_accepts_9v_battery(299));
+        assert(source_headgear_accepts_9v_battery(30));
+        assert(source_headgear_accepts_9v_battery(42));
+        assert(!source_headgear_accepts_9v_battery(40));
+        assert(!source_headgear_accepts_9v_battery(48));
+        assert(!source_headgear_accepts_9v_battery(59));
+        assert(!source_headgear_accepts_9v_battery(61));
+        assert(unity_302_is_ground_place_item(790));
+        assert(unity_302_ground_place_target(790) == 789);
+        assert(unity_302_is_ground_place_item(823));
+        assert(unity_302_ground_place_target(823) == 279);
+        assert(!unity_302_is_ground_place_item(789));
+    }
     {
         EquipmentSystem mask;
         assert(mask.source_mask_filter_charge()==-1);

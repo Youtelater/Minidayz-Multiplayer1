@@ -70,6 +70,7 @@
 #include "minidayz/satchel_source.hpp"
 #include "minidayz/item_use.hpp"
 #include "minidayz/unity_302_consumables.hpp"
+#include "minidayz/unity_302_equipment.hpp"
 #include "minidayz/source_campfire.hpp"
 #include "minidayz/source_protective_case.hpp"
 #include "minidayz/source_christmas_presents.hpp"
@@ -937,9 +938,9 @@ public:
         const std::uint16_t quick_item=equipment_.quick_pistol();
         std::uint16_t melee_item=hands;
         if(melee_item==0 && active_quick_pistol_ && quick_item &&
-           source_romero_alt_weapon(quick_item) && source_melee_stats(quick_item))
+           source_romero_alt_weapon(quick_item) && source_melee_stats_302(quick_item))
             melee_item=quick_item;
-        const auto* stats=source_melee_stats(melee_item);
+        const auto* stats=source_melee_stats_302(melee_item);
         if(melee_item!=0 && !stats){
             source_combat_set_feedback("NO MELEE WEAPON",0.8f);
             return;
@@ -1584,9 +1585,25 @@ public:
     bool use_source_ground_place_item(std::size_t slot) noexcept {
         using namespace minidayz::items;
         const auto* item=inventory_.slot(slot);
-        if(!item || item->empty() || !source_ground_place_item(item->item_id) ||
+        const bool unity_place=item && !item->empty() &&
+            unity_302_is_ground_place_item(item->item_id);
+        if(!item || item->empty() || item->count!=1 ||
+           (!source_ground_place_item(item->item_id) && !unity_place) ||
            !player_.state().alive || item_use_runtime_.busy())return false;
         const auto& actor=player_.state();
+        if(unity_place){
+            const auto source_id=item->item_id;
+            const auto ground_id=unity_302_ground_place_target(source_id);
+            const GroundItem ground{ground_id,1,item->condition,0};
+            if(!ground_loot_.can_add(ground,actor.x,actor.y))return false;
+            auto next=inventory_;
+            if(!next.remove(slot,1))return false;
+            const GroundItem next_ground{ground_id,1,item->condition,0};
+            if(!ground_loot_.add(next_ground,actor.x,actor.y))return false;
+            inventory_=next;
+            play_original_drop_audio(source_id);
+            return true;
+        }
         GroundItem ground{item->item_id,1,item->condition,0};
         if(!ground_loot_.can_add(ground,actor.x,actor.y))return false;
         auto next=inventory_;
@@ -1879,6 +1896,9 @@ public:
         for(const auto& row:kSourceHeadgearMappings)
             if(row.source_item==item_id || row.legacy_item==item_id)
                 return row.player_var7;
+        int unity_var7=0;
+        if(unity_302_headgear_var7_for_item(item_id,unity_var7))
+            return unity_var7;
         return 0;
     }
 
@@ -2996,38 +3016,90 @@ public:
         // Capture animals that remain live are stationary sidecar actors.
     }
 
+    void step4b_add_world_entity(
+        const minidayz::WorldPlacement& p) noexcept {
+        using namespace minidayz::items;
+        if(p.object==kSourceFishingPondLocationObject &&
+           p.source_variable_0==kSourceFishingPondLocationCode){
+            for(std::size_t i=0;i<kStep4bMaxFish;++i)
+                if(step4b_.fish[i].x==p.x && step4b_.fish[i].y==p.y)return;
+            const auto spawn=source_spawn_pond_fish(p.x,p.y,
+                static_cast<std::uint16_t>(p.runtime_uid),
+                world_.source_random()(),world_.source_random()());
+            if(spawn.spawned)
+                (void)add_step4b_fish(step4b_,spawn.x,spawn.y,1u,
+                    spawn.source_location_id);
+        }else if(p.object==kSourceBerryBushObject){
+            SourceBerryColor color=SourceBerryColor::red;
+            if(!source_berry_color_for_category(
+                   static_cast<std::uint8_t>(p.source_variable_2),color))return;
+            for(std::size_t i=0;i<kStep4bMaxBerries;++i)
+                if(step4b_.berries[i].x==p.x && step4b_.berries[i].y==p.y)return;
+            (void)add_step4b_berry(step4b_,p.x,p.y,color);
+        }else{
+            for(std::size_t r=0;r<sizeof(kSourceKnifeCorpseRules)/
+                sizeof(kSourceKnifeCorpseRules[0]);++r){
+                if(kSourceKnifeCorpseRules[r].corpse_object!=p.object)continue;
+                for(std::size_t i=0;i<kStep4bMaxCorpses;++i)
+                    if(step4b_.corpses[i].x==p.x &&
+                       step4b_.corpses[i].y==p.y &&
+                       step4b_.corpses[i].corpse_object==p.object)return;
+                (void)add_step4b_corpse(step4b_,p.x,p.y,
+                    p.object,static_cast<std::uint8_t>(r));
+                break;
+            }
+        }
+    }
+
+    void step4b_scan_lazy_static_entities() noexcept {
+        if(!world_.source_static_map_locations_lazy())return;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || !p->source_reload_marker)continue;
+            const auto marker=static_cast<std::size_t>(
+                p->source_reload_marker-1);
+            if(marker>=step4b_scanned_locations_.size() ||
+               step4b_scanned_locations_[marker])continue;
+            step4b_scanned_locations_[marker]=1;
+            for(std::size_t j=0;j<world_.placement_count();++j){
+                const auto* q=world_.placement(j);
+                if(!q || q->source_reload_marker!=marker+1 ||
+                   !world_.source_placement_active(*q))continue;
+                step4b_add_world_entity(*q);
+            }
+        }
+    }
+
+    void step4b_mark_lazy_static_locations_scanned() noexcept {
+        if(!world_.source_static_map_locations_lazy())return;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || !p->source_reload_marker)continue;
+            const auto marker=static_cast<std::size_t>(
+                p->source_reload_marker-1);
+            if(marker<step4b_scanned_locations_.size())
+                step4b_scanned_locations_[marker]=1;
+        }
+    }
+
     void step4b_initialize_world_entities() noexcept {
         using namespace minidayz::items;
-        if(step4b_.initialized)return;
+        if(step4b_.initialized){
+            // Restored snapshots already hold the saved location entities.
+            step4b_mark_lazy_static_locations_scanned();
+            return;
+        }
         step4b_.initialized=true;
+        step4b_scanned_locations_.fill(0);
         if(step4b_.next_runtime_uid==0)step4b_.next_runtime_uid=1;
+        const bool lazy_static=world_.source_static_map_locations_lazy();
         for(std::size_t i=0;i<world_.placement_count();++i){
             const auto* p=world_.placement(i);
             if(!p || !world_.source_placement_active(*p))continue;
-            if(p->object==kSourceFishingPondLocationObject &&
-               p->source_variable_0==kSourceFishingPondLocationCode){
-                const auto spawn=source_spawn_pond_fish(p->x,p->y,
-                    static_cast<std::uint16_t>(p->runtime_uid),
-                    world_.source_random()(),world_.source_random()());
-                if(spawn.spawned)
-                    (void)add_step4b_fish(step4b_,spawn.x,spawn.y,1u,
-                        spawn.source_location_id);
-            }else if(p->object==kSourceBerryBushObject){
-                SourceBerryColor color=SourceBerryColor::red;
-                if(source_berry_color_for_category(
-                       static_cast<std::uint8_t>(p->source_variable_2),color))
-                    (void)add_step4b_berry(step4b_,p->x,p->y,color);
-            }else{
-                for(std::size_t r=0;r<sizeof(kSourceKnifeCorpseRules)/
-                    sizeof(kSourceKnifeCorpseRules[0]);++r){
-                    if(kSourceKnifeCorpseRules[r].corpse_object==p->object){
-                        (void)add_step4b_corpse(step4b_,p->x,p->y,
-                            p->object,static_cast<std::uint8_t>(r));
-                        break;
-                    }
-                }
-            }
+            if(lazy_static && p->source_reload_marker)continue;
+            step4b_add_world_entity(*p);
         }
+        step4b_scan_lazy_static_entities();
     }
 
     void step4b_reset_world_for_travel() noexcept {
@@ -3127,7 +3199,8 @@ public:
             return use_source_christmas_lights(slot);
         if(!secondary && item_id==minidayz::items::kSourceRopeItemId)
             return use_source_rope_item(slot);
-        if(!secondary && (item_id==42 || item_id==43 || item_id==44))
+        if(!secondary && (item_id==42 || item_id==43 || item_id==44 ||
+                          item_id==1406 || item_id==1407))
             return use_source_knife(slot,item_id);
         if(item_id==minidayz::items::kSourceSpikedCollarItemId ||
            item_id==minidayz::items::kSourceSaddlebagItemId ||
@@ -5452,6 +5525,8 @@ public:
             source_location_creation_retry_=!world_.execute_source_location_creation(ground_loot_,perks_.level(minidayz::items::SourcePerk::farmer));
             source_location_creation_retry_count_=ground_loot_.count();
         }
+        if(locations_changed && world_.source_static_map_locations_lazy())
+            rebuild_source_world_after_location_change();
         // Re-evaluate after movement for source-frame-1 closing transitions
         // and newly reached door triggers. The frame guard prevents double
         // sounds when both checks observe the same state.
@@ -10154,6 +10229,25 @@ private:
         }
     }
 
+    void rebuild_source_world_after_location_change() noexcept {
+        rebuild_source_terminal();
+        collision_index_.rebuild(world_);
+        visibility_index_.rebuild(world_);
+        rebuild_source_automatic_doors();
+        rebuild_source_house_roofs();
+        rebuild_source_contamination_zones();
+        wire_placements_.clear();
+        wire_scanned_count_=0;
+        wire_slowdown_={};
+        source_bleeding_decals_.clear();
+        rebuild_source_furniture();
+        rebuild_source_interior_containers();
+        if(npc_ready_)
+            (void)npcs_.update_source_markers(
+                world_,player_.state().x,player_.state().y);
+        step4b_scan_lazy_static_entities();
+    }
+
     void rebuild_source_automatic_doors() {
         source_door_indices_.clear();
         for(std::size_t i=0;i<world_.placement_count();++i){
@@ -10822,6 +10916,7 @@ private:
     float footstep_elapsed_{};
     bool world_ready_{};
     bool npc_ready_{};
+    std::array<std::uint8_t,4096> step4b_scanned_locations_{};
     bool menu_active_{true};
     minidayz::menu::StartInputGate boot_input_gate_{};
     minidayz::menu::BootPage menu_page_{minidayz::menu::BootPage::main};

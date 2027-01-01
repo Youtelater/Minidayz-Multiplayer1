@@ -2,6 +2,7 @@
 
 #include "minidayz/source_combat.hpp"
 #include "minidayz/generated/item_equipment_catalog.hpp"
+#include "minidayz/unity_302_equipment.hpp"
 #include "minidayz/player.hpp"
 
 #include <algorithm>
@@ -317,8 +318,11 @@ constexpr std::uint8_t source_equip_category(
     return 0;
 }
 constexpr std::uint8_t source_helmet_category(std::uint16_t item) noexcept {
-    return source_equip_category(kSourceHelmetCategories,
+    const auto category = source_equip_category(kSourceHelmetCategories,
         sizeof(kSourceHelmetCategories)/sizeof(kSourceHelmetCategories[0]), item);
+    if (category) return category;
+    const auto* row = unity_302_equipment_row(item);
+    return row && row->slot == kUnity302EquipSlotHead ? row->player_var : 0;
 }
 constexpr std::uint8_t source_outerwear_category(std::uint16_t item) noexcept {
     return source_equip_category(kSourceOuterwearCategories,
@@ -329,8 +333,11 @@ constexpr std::uint8_t source_pants_category(std::uint16_t item) noexcept {
         sizeof(kSourcePantsCategories)/sizeof(kSourcePantsCategories[0]), item);
 }
 constexpr std::uint8_t source_vest_category(std::uint16_t item) noexcept {
-    return source_equip_category(kSourceVestCategories,
+    const auto category = source_equip_category(kSourceVestCategories,
         sizeof(kSourceVestCategories)/sizeof(kSourceVestCategories[0]), item);
+    if (category) return category;
+    const auto* row = unity_302_equipment_row(item);
+    return row && row->slot == kUnity302EquipSlotVest ? row->player_var : 0;
 }
 
 // Player_get_hit base def_percent from the active melee / quick 18 item.
@@ -372,8 +379,16 @@ inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
     if (in.quick_category_18) def += 20;
     switch (in.helmet_category) {
     case 3: case 20: case 2: case 25: case 26: case 27: case 28:
+    case 31: case 32: case 38: case 39: case 40: case 41: case 42:
+    case 43: case 44: case 45: case 46: case 47: case 49: case 50:
+    case 51: case 52: case 53: case 54: case 55: case 56: case 57:
+    case 58:
         def += 5; break;
-    case 1: case 15: case 21: case 22: case 29: def += 10; break;
+    case 61: def += 8; break;
+    case 62: def += 9; break;
+    case 1: case 15: case 21: case 22: case 29: case 48: case 63:
+        def += 10; break;
+    case 59: case 60: def += 12; break;
     case 19: def += 15; break;
     default: break;
     }
@@ -390,7 +405,7 @@ inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
     }
     switch (in.vest_category) {
     case 2: case 3: case 4: def += 5; break;
-    case 1: case 5: case 6: case 11: def += 10; break;
+    case 1: case 5: case 6: case 11: case 17: def += 10; break;
     case 9: case 12: def += 15; break;
     default: break;
     }

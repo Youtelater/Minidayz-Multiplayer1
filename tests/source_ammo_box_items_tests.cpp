@@ -1,4 +1,5 @@
 #include "minidayz/source_ammo_box_items.hpp"
+#include "minidayz/unity_302_ammo_boxes.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -143,6 +144,37 @@ int main() {
         assert(inventory.add_to_slot(0, 761, 1, 0, 0, 0));
         assert(!apply_source_ammo_box_use(inventory, 0));
         assert(inventory.count(761) == 1);
+    }
+    // Unity 3.0.2 ammo boxes 1433/1434 (ammo 854/855, max stack 50).
+    {
+        static_assert(kUnity302AmmoBoxRows[0].box_id == 1433 &&
+                      kUnity302AmmoBoxRows[0].ammo_id == 854 &&
+                      kUnity302AmmoBoxRows[0].ammo_max == 50);
+        static_assert(kUnity302AmmoBoxRows[1].box_id == 1434 &&
+                      kUnity302AmmoBoxRows[1].ammo_id == 855 &&
+                      kUnity302AmmoBoxRows[1].ammo_max == 50);
+        assert(unity_302_is_ammo_box(1433) && unity_302_is_ammo_box(1434));
+        assert(!unity_302_is_ammo_box(761) && !unity_302_is_ammo_box(1435));
+        const auto plan = unity_302_ammo_box_use_plan(1433, 50);
+        assert(plan.kind == SourceAmmoBoxUseKind::unpack_all &&
+               plan.ammo_id == 854 && plan.added_ammo_count == 50 &&
+               plan.added_empty_box_id == 761 && plan.removes_box &&
+               plan.plays_eject_sound);
+        const auto part = unity_302_ammo_box_use_plan(1434, 120);
+        assert(part.kind == SourceAmmoBoxUseKind::unpack_one_stack &&
+               part.ammo_id == 855 && part.returned_value == 70 &&
+               !part.removes_box);
+        InventorySystem inventory;
+        const auto encoded = encode_rounds(100);
+        assert(inventory.add_to_slot(0, 1433, 1, 0,
+            static_cast<std::uint8_t>(encoded >> 8u),
+            static_cast<std::uint8_t>(encoded & 0xffu)));
+        assert(apply_unity_302_ammo_box_use(inventory, 0));
+        assert(inventory.count(854) == 50 && inventory.count(1433) == 1 &&
+               ammo_box_rounds(*inventory.slot(0)) == 50);
+        assert(apply_unity_302_ammo_box_use(inventory, 0));
+        assert(inventory.count(854) == 100 && inventory.count(761) == 1 &&
+               inventory.count(1433) == 0);
     }
     return 0;
 }

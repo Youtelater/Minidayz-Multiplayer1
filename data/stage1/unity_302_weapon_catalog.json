@@ -1,7 +1,10 @@
 {
   "source": "Unity MiniDayZ+ Expansion Edition 3.0.2 decoded project",
-  "note": "Batch 11: weapons 850-879 firearms/ammo/rules only. Old items <=246 are included in ballistics/scopes/attachments where Unity changed rules; new items 247-249, 1410, keys 868-874, helmets 875-876 and new attachments 149/816/1397/797-819 stay outside this batch. Reload table omits SPAZ-12 861 (Unity g2 manual reload branch). Sound names are source strings; qbz95 and sv98 suppressed WAVs are absent from romfs/wav.",
+  "note": "Batch 11-12: weapons 850-879 plus new firearms 247 SCAR-17, 248 SIG MCX Spear, 249 KAC SR-25 and quick 1410 Skorpion vz. 61. New weapons have decoded stats, ballistics, scopes, aim rows, reload rules, long-range 249 and sounds; new attachments/keys/helmets and 248 D-50 var22 capacity stay outside this batch.",
   "weapon_ids": [
+    247,
+    248,
+    249,
     850,
     851,
     852,
@@ -18,9 +21,49 @@
     865,
     877,
     878,
-    879
+    879,
+    1410
   ],
   "firearms": [
+    {
+      "item": 247,
+      "name": "SCAR-17",
+      "damage_min": 54,
+      "damage_max": 90,
+      "spread_max": 16,
+      "spread_min": 3,
+      "aim_speed_x10": 20,
+      "recoil_x10": 40,
+      "run_penalty_x10": 15,
+      "wear_hundredths": 15,
+      "shot_delay_ms": 100
+    },
+    {
+      "item": 248,
+      "name": "SIG MCX Spear",
+      "damage_min": 54,
+      "damage_max": 90,
+      "spread_max": 16,
+      "spread_min": 3,
+      "aim_speed_x10": 20,
+      "recoil_x10": 40,
+      "run_penalty_x10": 15,
+      "wear_hundredths": 15,
+      "shot_delay_ms": 100
+    },
+    {
+      "item": 249,
+      "name": "KAC SR-25",
+      "damage_min": 54,
+      "damage_max": 90,
+      "spread_max": 16,
+      "spread_min": 3,
+      "aim_speed_x10": 20,
+      "recoil_x10": 40,
+      "run_penalty_x10": 15,
+      "wear_hundredths": 15,
+      "shot_delay_ms": 0
+    },
     {
       "item": 850,
       "name": "M14",
@@ -241,6 +284,19 @@
       "run_penalty_x10": 20,
       "wear_hundredths": 15,
       "shot_delay_ms": 100
+    },
+    {
+      "item": 1410,
+      "name": "Skorpion vz. 61",
+      "damage_min": 18,
+      "damage_max": 30,
+      "spread_max": 20,
+      "spread_min": 10,
+      "aim_speed_x10": 30,
+      "recoil_x10": 20,
+      "run_penalty_x10": 0,
+      "wear_hundredths": 20,
+      "shot_delay_ms": 60
     }
   ],
   "ammo": [
@@ -983,6 +1039,39 @@
       "var9_rest_neg1": false
     },
     {
+      "item": 247,
+      "ammo": 0,
+      "bullet": 771,
+      "damage": 72,
+      "speed": 800,
+      "pellets": 1,
+      "hs_class": 3,
+      "headshot_at_rest": true,
+      "var9_rest_neg1": false
+    },
+    {
+      "item": 248,
+      "ammo": 0,
+      "bullet": 771,
+      "damage": 72,
+      "speed": 800,
+      "pellets": 1,
+      "hs_class": 3,
+      "headshot_at_rest": true,
+      "var9_rest_neg1": false
+    },
+    {
+      "item": 249,
+      "ammo": 0,
+      "bullet": 771,
+      "damage": 72,
+      "speed": 800,
+      "pellets": 1,
+      "hs_class": 3,
+      "headshot_at_rest": true,
+      "var9_rest_neg1": false
+    },
+    {
       "item": 850,
       "ammo": 0,
       "bullet": 188,
@@ -1164,6 +1253,17 @@
       "bullet": 243,
       "damage": 35,
       "speed": 800,
+      "pellets": 1,
+      "hs_class": 3,
+      "headshot_at_rest": true,
+      "var9_rest_neg1": false
+    },
+    {
+      "item": 1410,
+      "ammo": 0,
+      "bullet": 259,
+      "damage": 24,
+      "speed": 700,
       "pellets": 1,
       "hs_class": 3,
       "headshot_at_rest": true,
@@ -2792,6 +2892,168 @@
       "bonus_percent": 25
     },
     {
+      "item": 247,
+      "variable": 17,
+      "value": 1,
+      "bonus_percent": 5
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 4,
+      "bonus_percent": 15
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 5,
+      "bonus_percent": 25
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 6,
+      "bonus_percent": 12
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 9,
+      "bonus_percent": 6
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 10,
+      "bonus_percent": 10
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 11,
+      "bonus_percent": 5
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 12,
+      "bonus_percent": 30
+    },
+    {
+      "item": 247,
+      "variable": 17,
+      "value": 13,
+      "bonus_percent": 30
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 1,
+      "bonus_percent": 5
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 4,
+      "bonus_percent": 15
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 5,
+      "bonus_percent": 25
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 6,
+      "bonus_percent": 12
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 9,
+      "bonus_percent": 6
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 10,
+      "bonus_percent": 10
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 11,
+      "bonus_percent": 5
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 12,
+      "bonus_percent": 30
+    },
+    {
+      "item": 248,
+      "variable": 17,
+      "value": 13,
+      "bonus_percent": 30
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 1,
+      "bonus_percent": 5
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 4,
+      "bonus_percent": 15
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 5,
+      "bonus_percent": 25
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 6,
+      "bonus_percent": 12
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 9,
+      "bonus_percent": 6
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 10,
+      "bonus_percent": 10
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 11,
+      "bonus_percent": 5
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 12,
+      "bonus_percent": 30
+    },
+    {
+      "item": 249,
+      "variable": 17,
+      "value": 13,
+      "bonus_percent": 30
+    },
+    {
       "item": 850,
       "variable": 17,
       "value": 1,
@@ -3612,9 +3874,56 @@
       "recovery": 1.5,
       "per_shot": 4,
       "moving": 2
+    },
+    {
+      "code": 77,
+      "maximum": 16,
+      "resting": 3,
+      "recovery": 2,
+      "per_shot": 4,
+      "moving": 1.5
+    },
+    {
+      "code": 78,
+      "maximum": 16,
+      "resting": 3,
+      "recovery": 2,
+      "per_shot": 4,
+      "moving": 1.5
+    },
+    {
+      "code": 79,
+      "maximum": 16,
+      "resting": 3,
+      "recovery": 2,
+      "per_shot": 4,
+      "moving": 1.5
+    },
+    {
+      "code": 80,
+      "maximum": 20,
+      "resting": 10,
+      "recovery": 3,
+      "per_shot": 2,
+      "moving": 0
     }
   ],
   "aim_bindings": [
+    {
+      "item": 247,
+      "code": 77,
+      "quick": false
+    },
+    {
+      "item": 248,
+      "code": 78,
+      "quick": false
+    },
+    {
+      "item": 249,
+      "code": 79,
+      "quick": false
+    },
     {
       "item": 850,
       "code": 60
@@ -3682,9 +3991,15 @@
     {
       "item": 879,
       "code": 76
+    },
+    {
+      "item": 1410,
+      "code": 80,
+      "quick": true
     }
   ],
   "long_range_weapons": [
+    249,
     850,
     856,
     857,
@@ -3693,6 +4008,33 @@
     860
   ],
   "reload_rules": [
+    {
+      "weapon": 247,
+      "ammo": 138,
+      "capacity": 25,
+      "family": 2,
+      "seconds": 2.2,
+      "fast_seconds": 1.5,
+      "fast_var19": 3
+    },
+    {
+      "weapon": 248,
+      "ammo": 138,
+      "capacity": 20,
+      "family": 2,
+      "seconds": 2.2,
+      "fast_seconds": 1.5,
+      "fast_var19": 3
+    },
+    {
+      "weapon": 249,
+      "ammo": 138,
+      "capacity": 20,
+      "family": 2,
+      "seconds": 2.2,
+      "fast_seconds": 1.5,
+      "fast_var19": 3
+    },
     {
       "weapon": 850,
       "ammo": 138,
@@ -3836,6 +4178,15 @@
       "seconds": 3.5,
       "fast_seconds": 1.75,
       "fast_var19": 2
+    },
+    {
+      "weapon": 1410,
+      "ammo": 100,
+      "capacity": 20,
+      "family": 0,
+      "seconds": 2.0,
+      "fast_seconds": 0.0,
+      "fast_var19": 0
     }
   ],
   "dynamic_capacities": [
@@ -4061,6 +4412,27 @@
     {
       "item": 76,
       "weapon": 241,
+      "variable": 17,
+      "value": 1,
+      "quick": false
+    },
+    {
+      "item": 76,
+      "weapon": 247,
+      "variable": 17,
+      "value": 1,
+      "quick": false
+    },
+    {
+      "item": 76,
+      "weapon": 248,
+      "variable": 17,
+      "value": 1,
+      "quick": false
+    },
+    {
+      "item": 76,
+      "weapon": 249,
       "variable": 17,
       "value": 1,
       "quick": false
@@ -4425,6 +4797,27 @@
     {
       "item": 79,
       "weapon": 241,
+      "variable": 17,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 79,
+      "weapon": 247,
+      "variable": 17,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 79,
+      "weapon": 248,
+      "variable": 17,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 79,
+      "weapon": 249,
       "variable": 17,
       "value": 4,
       "quick": false
@@ -4802,6 +5195,27 @@
     },
     {
       "item": 89,
+      "weapon": 247,
+      "variable": 19,
+      "value": 3,
+      "quick": false
+    },
+    {
+      "item": 89,
+      "weapon": 248,
+      "variable": 19,
+      "value": 3,
+      "quick": false
+    },
+    {
+      "item": 89,
+      "weapon": 249,
+      "variable": 19,
+      "value": 3,
+      "quick": false
+    },
+    {
+      "item": 89,
       "weapon": 852,
       "variable": 19,
       "value": 3,
@@ -4882,6 +5296,174 @@
       "weapon": 861,
       "variable": 18,
       "value": 3,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 158,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 162,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 164,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 175,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 186,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 191,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 193,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 198,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 233,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 240,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 247,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 248,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 249,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 850,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 852,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 853,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 858,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 859,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 860,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 862,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 863,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 864,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 865,
+      "variable": 17,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 98,
+      "weapon": 877,
+      "variable": 17,
+      "value": 5,
       "quick": false
     },
     {
@@ -5118,6 +5700,27 @@
     {
       "item": 112,
       "weapon": 193,
+      "variable": 20,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 112,
+      "weapon": 247,
+      "variable": 20,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 112,
+      "weapon": 248,
+      "variable": 20,
+      "value": 4,
+      "quick": false
+    },
+    {
+      "item": 112,
+      "weapon": 249,
       "variable": 20,
       "value": 4,
       "quick": false
@@ -5348,6 +5951,27 @@
     },
     {
       "item": 124,
+      "weapon": 247,
+      "variable": 20,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 124,
+      "weapon": 248,
+      "variable": 20,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 124,
+      "weapon": 249,
+      "variable": 20,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 124,
       "weapon": 850,
       "variable": 20,
       "value": 6,
@@ -5572,6 +6196,20 @@
     },
     {
       "item": 127,
+      "weapon": 247,
+      "variable": 18,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 127,
+      "weapon": 249,
+      "variable": 18,
+      "value": 5,
+      "quick": false
+    },
+    {
+      "item": 127,
       "weapon": 850,
       "variable": 18,
       "value": 5,
@@ -5734,6 +6372,27 @@
     {
       "item": 128,
       "weapon": 241,
+      "variable": 17,
+      "value": 6,
+      "quick": false
+    },
+    {
+      "item": 128,
+      "weapon": 247,
+      "variable": 17,
+      "value": 6,
+      "quick": false
+    },
+    {
+      "item": 128,
+      "weapon": 248,
+      "variable": 17,
+      "value": 6,
+      "quick": false
+    },
+    {
+      "item": 128,
+      "weapon": 249,
       "variable": 17,
       "value": 6,
       "quick": false
@@ -6139,6 +6798,27 @@
     },
     {
       "item": 146,
+      "weapon": 247,
+      "variable": 20,
+      "value": 8,
+      "quick": false
+    },
+    {
+      "item": 146,
+      "weapon": 248,
+      "variable": 20,
+      "value": 8,
+      "quick": false
+    },
+    {
+      "item": 146,
+      "weapon": 249,
+      "variable": 20,
+      "value": 8,
+      "quick": false
+    },
+    {
+      "item": 146,
       "weapon": 850,
       "variable": 20,
       "value": 7,
@@ -6342,6 +7022,27 @@
     },
     {
       "item": 148,
+      "weapon": 247,
+      "variable": 20,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 148,
+      "weapon": 248,
+      "variable": 20,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 148,
+      "weapon": 249,
+      "variable": 20,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 148,
       "weapon": 852,
       "variable": 20,
       "value": 10,
@@ -6387,6 +7088,27 @@
       "weapon": 877,
       "variable": 20,
       "value": 10,
+      "quick": false
+    },
+    {
+      "item": 149,
+      "weapon": 168,
+      "variable": 18,
+      "value": 7,
+      "quick": false
+    },
+    {
+      "item": 149,
+      "weapon": 186,
+      "variable": 18,
+      "value": 7,
+      "quick": false
+    },
+    {
+      "item": 149,
+      "weapon": 246,
+      "variable": 18,
+      "value": 7,
       "quick": false
     },
     {
@@ -6502,6 +7224,2722 @@
       "quick": true
     },
     {
+      "item": 797,
+      "weapon": 159,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 160,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 161,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 174,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 194,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 197,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 237,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 238,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 878,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 797,
+      "weapon": 879,
+      "variable": 20,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 158,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 162,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 173,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 192,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 193,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 247,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 248,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 249,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 852,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 853,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 862,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 863,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 864,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 865,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 798,
+      "weapon": 877,
+      "variable": 20,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 159,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 160,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 161,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 174,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 194,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 197,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 237,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 238,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 878,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 799,
+      "weapon": 879,
+      "variable": 20,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 158,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 162,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 173,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 192,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 193,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 247,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 248,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 249,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 852,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 853,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 862,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 863,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 864,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 865,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 800,
+      "weapon": 877,
+      "variable": 20,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 159,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 160,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 161,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 174,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 194,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 197,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 237,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 238,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 878,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 801,
+      "weapon": 879,
+      "variable": 20,
+      "value": 15,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 158,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 162,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 173,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 192,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 193,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 247,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 248,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 249,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 852,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 853,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 862,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 863,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 864,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 865,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 802,
+      "weapon": 877,
+      "variable": 20,
+      "value": 16,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 159,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 160,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 161,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 174,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 194,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 197,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 237,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 238,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 878,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 803,
+      "weapon": 879,
+      "variable": 20,
+      "value": 17,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 158,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 162,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 173,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 192,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 193,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 247,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 248,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 249,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 852,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 853,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 862,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 863,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 864,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 865,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 804,
+      "weapon": 877,
+      "variable": 20,
+      "value": 18,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 158,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 162,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 173,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 192,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 193,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 247,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 248,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 249,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 852,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 853,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 862,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 863,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 864,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 865,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 805,
+      "weapon": 877,
+      "variable": 20,
+      "value": 19,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 158,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 162,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 173,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 192,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 193,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 247,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 248,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 249,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 852,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 853,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 862,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 863,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 864,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 865,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 806,
+      "weapon": 877,
+      "variable": 20,
+      "value": 20,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 158,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 162,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 173,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 192,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 193,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 247,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 248,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 249,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 852,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 853,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 862,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 863,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 864,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 865,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 807,
+      "weapon": 877,
+      "variable": 20,
+      "value": 21,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 158,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 162,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 173,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 192,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 193,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 247,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 248,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 249,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 852,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 853,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 862,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 863,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 864,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 865,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 808,
+      "weapon": 877,
+      "variable": 20,
+      "value": 22,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 157,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 158,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 159,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 160,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 161,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 162,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 164,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 166,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 168,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 169,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 173,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 174,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 175,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 178,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 183,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 184,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 185,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 186,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 188,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 191,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 192,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 193,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 194,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 196,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 197,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 198,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 233,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 237,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 238,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 240,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 241,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 247,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 248,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 249,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 850,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 852,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 853,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 858,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 859,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 860,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 862,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 863,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 864,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 865,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 877,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 878,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 809,
+      "weapon": 879,
+      "variable": 17,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 157,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 158,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 159,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 160,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 161,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 162,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 164,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 166,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 168,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 169,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 173,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 174,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 175,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 178,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 183,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 184,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 185,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 186,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 188,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 191,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 192,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 193,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 194,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 196,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 197,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 198,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 233,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 237,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 238,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 240,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 241,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 247,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 248,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 249,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 850,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 852,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 853,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 858,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 859,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 860,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 862,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 863,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 864,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 865,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 877,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 878,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 810,
+      "weapon": 879,
+      "variable": 17,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 157,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 158,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 159,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 160,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 161,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 162,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 164,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 166,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 168,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 169,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 173,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 174,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 175,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 178,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 183,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 184,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 185,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 186,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 188,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 191,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 192,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 193,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 194,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 196,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 197,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 198,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 233,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 237,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 238,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 240,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 241,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 247,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 248,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 249,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 850,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 852,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 853,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 858,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 859,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 860,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 862,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 863,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 864,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 865,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 877,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 878,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 811,
+      "weapon": 879,
+      "variable": 17,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 159,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 160,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 161,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 174,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 194,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 197,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 237,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 238,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 878,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 812,
+      "weapon": 879,
+      "variable": 20,
+      "value": 23,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 159,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 160,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 161,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 174,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 194,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 197,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 237,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 238,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 878,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 813,
+      "weapon": 879,
+      "variable": 20,
+      "value": 24,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 159,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 160,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 161,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 174,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 194,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 197,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 237,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 238,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 878,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 814,
+      "weapon": 879,
+      "variable": 20,
+      "value": 25,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 159,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 160,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 161,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 174,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 194,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 197,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 237,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 238,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 878,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 815,
+      "weapon": 879,
+      "variable": 20,
+      "value": 26,
+      "quick": false
+    },
+    {
+      "item": 816,
+      "weapon": 248,
+      "variable": 18,
+      "value": 8,
+      "quick": false
+    },
+    {
+      "item": 817,
+      "weapon": 248,
+      "variable": 22,
+      "value": 1,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 156,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 157,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 164,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 166,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 168,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 175,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 186,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 195,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 231,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 233,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 240,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 242,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 247,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 248,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 249,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 850,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 856,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 857,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 858,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 859,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 860,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 818,
+      "weapon": 864,
+      "variable": 17,
+      "value": 12,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 156,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 157,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 164,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 166,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 168,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 175,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 186,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 195,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 231,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 233,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 240,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 242,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 247,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 248,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 249,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 850,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 856,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 857,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 858,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 859,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 860,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 819,
+      "weapon": 864,
+      "variable": 17,
+      "value": 13,
+      "quick": false
+    },
+    {
+      "item": 820,
+      "weapon": 249,
+      "variable": 23,
+      "value": 1,
+      "quick": false
+    },
+    {
       "item": 866,
       "weapon": 159,
       "variable": 18,
@@ -6549,6 +9987,279 @@
       "variable": 18,
       "value": 12,
       "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 159,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 160,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 168,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 184,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 185,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 188,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 194,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 237,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 242,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 856,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 857,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 878,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1395,
+      "weapon": 879,
+      "variable": 17,
+      "value": 14,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 175,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 195,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 247,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 248,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 249,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 850,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1397,
+      "weapon": 864,
+      "variable": 18,
+      "value": 11,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 159,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 160,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 161,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 188,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 194,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 237,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 238,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 878,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1406,
+      "weapon": 879,
+      "variable": 18,
+      "value": 9,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 158,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 162,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 177,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 191,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 193,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 198,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 199,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 241,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 862,
+      "variable": 18,
+      "value": 10,
+      "quick": false
+    },
+    {
+      "item": 1407,
+      "weapon": 877,
+      "variable": 18,
+      "value": 10,
+      "quick": false
     }
   ],
   "attachment_removals": [
@@ -6562,13 +10273,6 @@
     {
       "item": 98,
       "weapon": 157,
-      "variable": 17,
-      "value": 5,
-      "quick": false
-    },
-    {
-      "item": 98,
-      "weapon": 164,
       "variable": 17,
       "value": 5,
       "quick": false
@@ -6589,20 +10293,6 @@
     },
     {
       "item": 98,
-      "weapon": 175,
-      "variable": 17,
-      "value": 5,
-      "quick": false
-    },
-    {
-      "item": 98,
-      "weapon": 186,
-      "variable": 17,
-      "value": 5,
-      "quick": false
-    },
-    {
-      "item": 98,
       "weapon": 195,
       "variable": 17,
       "value": 5,
@@ -6611,20 +10301,6 @@
     {
       "item": 98,
       "weapon": 231,
-      "variable": 17,
-      "value": 5,
-      "quick": false
-    },
-    {
-      "item": 98,
-      "weapon": 233,
-      "variable": 17,
-      "value": 5,
-      "quick": false
-    },
-    {
-      "item": 98,
-      "weapon": 240,
       "variable": 17,
       "value": 5,
       "quick": false
@@ -6658,6 +10334,44 @@
     }
   ],
   "sounds": [
+    {
+      "item": 247,
+      "unsuppressed": [
+        "scar_shot_1",
+        "scar_shot_2",
+        "scar_shot_3",
+        "scar_shot_4"
+      ],
+      "suppressed": [
+        "scar_sup_1",
+        "scar_sup_2",
+        "scar_sup_3",
+        "scar_sup_4"
+      ],
+      "silencer_mode": 8
+    },
+    {
+      "item": 248,
+      "unsuppressed": [
+        "spear_shot_1"
+      ],
+      "suppressed": [
+        "spear_sup_1"
+      ],
+      "silencer_mode": 8
+    },
+    {
+      "item": 249,
+      "unsuppressed": [
+        "fn_fal_single_1",
+        "fn_fal_single_2"
+      ],
+      "suppressed": [
+        "m70_suppressed_shot0",
+        "m70_suppressed_shot1"
+      ],
+      "silencer_mode": 8
+    },
     {
       "item": 850,
       "unsuppressed": [
@@ -6828,6 +10542,17 @@
         "ak_silent_1"
       ],
       "silencer_mode": 7
+    },
+    {
+      "item": 1410,
+      "unsuppressed": [
+        "mac10_1",
+        "mac10_2"
+      ],
+      "suppressed": [
+        "m4_silent_2"
+      ],
+      "silencer_mode": 9
     }
   ]
 }

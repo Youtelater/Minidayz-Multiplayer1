@@ -106,10 +106,15 @@ assert "kSourceSpeedBonus=0.0f" in header, "Unity 3.0.2 removes Edrink speed"
 import re
 header=(ROOT/"include/minidayz/source_consume_rules.hpp").read_text()
 rows=re.findall(r"\{(\d+),(true|false),SourceConsumeSound::(\w+),(\d+)\.0f,(\d+)ULL\}",header)
-assert len(rows)==56
-# The last four rows are Unity 3.0.2 canned foods 1402-1405; their events
-# live in the decoded Unity project, not the old root data.deobfuscated.js.
+assert len(rows)==60
+# The last eight rows are Unity 3.0.2 bulk foods 821/822/880/881 and canned
+# foods 1402-1405; their events live in the decoded Unity project, not the
+# old root data.deobfuscated.js.
 assert rows[52:]==[
+    ("821","false","soft","2","1139218753767709"),
+    ("822","false","soft","2","5595532917100483"),
+    ("880","false","soft","2","5453559302393981"),
+    ("881","false","soft","2","4953349434146964"),
     ("1402","false","soft","2","950551353699945"),
     ("1403","false","soft","2","468535675962086"),
     ("1404","false","soft","2","649484275334448"),

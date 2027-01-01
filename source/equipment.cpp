@@ -6,6 +6,7 @@
 #include "minidayz/source_radiation_zone.hpp"
 #include "minidayz/generated/mp_quick_pistol_catalog.hpp"
 #include "minidayz/generated/unity_302_weapon_catalog.hpp"
+#include "minidayz/unity_302_equipment.hpp"
 
 #include <cmath>
 
@@ -23,6 +24,11 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
     // earlier native code incorrectly collapsed every gun into Hands.
     if (source_inner_headgear(id)) {
         slot=EquipmentSlot::underlayer;
+        return true;
+    }
+    if (const auto* row = unity_302_equipment_row(id)) {
+        slot = row->slot == kUnity302EquipSlotVest
+            ? EquipmentSlot::vest : EquipmentSlot::head;
         return true;
     }
     if ((id >= 250 && id <= 277) ||
@@ -55,8 +61,9 @@ bool EquipmentSystem::source_slot_for_item(std::uint16_t id,
         slot = EquipmentSlot::weapon;
         return true;
     }
-    // Original melee/tools 200..216 (Pipe Wrench ... Torch).
-    if (id >= 200 && id <= 216) {
+    // Original melee/tools 200..216 (Pipe Wrench ... Torch); Unity 3.0.2
+    // adds 219 Yamato Katana as a two-handed melee weapon.
+    if ((id >= 200 && id <= 216) || id == 219) {
         slot = EquipmentSlot::hands;
         return true;
     }
@@ -86,8 +93,14 @@ bool source_item_protection(std::uint16_t item_id,
             last = middle;
     }
     if (first >= kSourceItemProtectionCount ||
-        kSourceItemProtection[first].item_id != item_id)
+        kSourceItemProtection[first].item_id != item_id) {
+        if (const auto* unity_row = unity_302_equipment_row(item_id)) {
+            protection = {item_id, unity_row->warmth, unity_row->helmet,
+                          unity_row->outerwear, unity_row->vest, unity_row->pants};
+            return true;
+        }
         return false;
+    }
     protection = kSourceItemProtection[first];
     return true;
 }

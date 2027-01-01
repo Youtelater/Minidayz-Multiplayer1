@@ -45,6 +45,23 @@ int main() {
     const auto* s878 = source_firearm_stats_302(878);
     assert(s878 && s878->damage_min == 26 && s878->damage_max == 44);
     assert(near(s878->recoil_x10, 40) && s878->shot_delay_ms == 100);
+    const auto* s247 = source_firearm_stats_302(247);
+    assert(s247 && s247->damage_min == 54 && s247->damage_max == 90);
+    assert(s247->spread_max == 16 && s247->spread_min == 3);
+    assert(near(s247->aim_speed_x10, 20) && near(s247->recoil_x10, 40));
+    assert(near(s247->run_penalty_x10, 15) && s247->wear_hundredths == 15);
+    assert(s247->shot_delay_ms == 100);
+    const auto* s248 = source_firearm_stats_302(248);
+    assert(s248 && s248->damage_min == 54 && s248->shot_delay_ms == 100);
+    const auto* s249 = source_firearm_stats_302(249);
+    assert(s249 && s249->damage_max == 90 && s249->spread_max == 16);
+    assert(s249->shot_delay_ms == 0);
+    const auto* s1410 = source_firearm_stats_302(1410);
+    assert(s1410 && s1410->damage_min == 18 && s1410->damage_max == 30);
+    assert(s1410->spread_max == 20 && s1410->spread_min == 10);
+    assert(near(s1410->aim_speed_x10, 30) && near(s1410->recoil_x10, 20));
+    assert(s1410->run_penalty_x10 == 0 && s1410->wear_hundredths == 20);
+    assert(s1410->shot_delay_ms == 60);
     assert(source_firearm_stats_302(151) == source_firearm_stats(151));
     assert(!source_firearm_stats_302(868));
     assert(!source_firearm_stats_302(854));
@@ -74,6 +91,14 @@ int main() {
     assert(near(p.resting, 5) && near(p.per_shot, 4));
     assert(source_aim_parameters(false, 76, {}, p));
     assert(near(p.resting, 5) && near(p.per_shot, 4));
+    assert(source_aim_parameters(false, 77, {}, p));
+    assert(near(p.maximum, 16) && near(p.resting, 3) &&
+           near(p.recovery, 2) && near(p.per_shot, 4) && near(p.moving, 1.5f));
+    assert(source_aim_parameters(false, 79, {}, p));
+    assert(near(p.maximum, 16) && near(p.per_shot, 4));
+    assert(source_aim_parameters(true, 80, {}, p));
+    assert(near(p.maximum, 20) && near(p.resting, 10) &&
+           near(p.recovery, 3) && near(p.per_shot, 2) && near(p.moving, 0));
     assert(!source_aim_parameters(false, 59, {}, p));
 
     auto aim850 = source_combat_aim_for(850, false, {});
@@ -88,6 +113,11 @@ int main() {
     assert(aim862.source_table_row && near(aim862.parameters.resting, 4));
     auto aim861 = source_combat_aim_for(861, false, {});
     assert(aim861.source_table_row && near(aim861.parameters.maximum, 30));
+    auto aim247 = source_combat_aim_for(247, false, {});
+    assert(aim247.source_table_row && near(aim247.parameters.maximum, 16));
+    auto aim1410 = source_combat_aim_for(1410, true, {});
+    assert(aim1410.source_table_row && near(aim1410.parameters.maximum, 20) &&
+           near(aim1410.parameters.resting, 10));
     auto clamped = source_combat_aim_for(850, false, {12, 0, 0, false});
     assert(clamped.source_table_row && clamped.parameters.resting == 0.0f);
 
@@ -153,6 +183,16 @@ int main() {
     const auto* b878 = source_ballistics_302(878, 0);
     assert(b878 && b878->bullet == 243 && b878->damage == 35);
     assert(source_ballistics_302(879, 0)->damage == 35);
+    for (std::uint16_t item : {247, 248, 249}) {
+        const auto* row = source_ballistics_302(item, 0);
+        assert(row && row->bullet == 771 && row->damage == 72 &&
+               row->speed == 800 && row->pellets == 1 &&
+               row->headshot_at_rest && !row->var9_rest_neg1);
+    }
+    const auto* b1410 = source_ballistics_302(1410, 0);
+    assert(b1410 && b1410->bullet == 259 && b1410->damage == 24 &&
+           b1410->speed == 700 && b1410->pellets == 1 &&
+           b1410->headshot_at_rest);
     assert(source_ballistics_302(187, 0)->damage == 75);
     assert(source_ballistics_302(155, 0)->damage ==
            source_ballistics(155, 0)->damage);
@@ -173,6 +213,13 @@ int main() {
     assert(source_scope_headshot_bonus_302(185, 5, 0) == 0);
     assert(source_scope_headshot_bonus_302(240, 4, 0) == 15);
     assert(source_scope_headshot_bonus_302(240, 5, 0) == 0);
+    for (std::uint16_t item : {247, 248, 249}) {
+        assert(source_scope_headshot_bonus_302(item, 1, 0) == 5);
+        assert(source_scope_headshot_bonus_302(item, 5, 0) == 25);
+        assert(source_scope_headshot_bonus_302(item, 12, 0) == 30);
+        assert(source_scope_headshot_bonus_302(item, 13, 0) == 30);
+    }
+    assert(source_scope_headshot_bonus_302(1410, 1, 0) == 0);
 
     // Range rules: long-range 600 base for 850/856-860, new scope values.
     assert(near(source_bullet_range_px_302(850, false, 0), 640));
@@ -190,12 +237,17 @@ int main() {
     assert(near(source_bullet_range_px_302(858, false, 13), 1090));
     assert(near(source_bullet_range_px_302(862, false, 14), 640));
     assert(near(source_bullet_range_px_302(850, false, 6), 700));
+    assert(near(source_bullet_range_px_302(850, false, 10), 760));
     assert(near(source_bullet_range_px_302(177, false, 10), 520));
     assert(near(source_bullet_range_px_302(177, false, 4), 520));
     assert(near(source_bullet_range_px_302(199, false, 2), 520));
     assert(near(source_bullet_range_px_302(199, false, 3), 520));
     assert(near(source_bullet_range_px_302(177, false, 1), 440));
     assert(near(source_bullet_range_px_302(244, true, 0), 440));
+    assert(near(source_bullet_range_px_302(249, false, 0), 640));
+    assert(near(source_bullet_range_px_302(247, false, 0), 440));
+    assert(near(source_bullet_range_px_302(248, false, 0), 440));
+    assert(near(source_bullet_range_px_302(1410, true, 0), 440));
 
     // Reload rows, dynamic AA-12 capacity and loaded-ammo validation.
     const auto* r850 = source_reload_rule(850, 138);
@@ -226,6 +278,17 @@ int main() {
     assert(source_reload_rule(877, 11)->capacity == 100);
     assert(source_reload_rule(878, 15)->capacity == 30);
     assert(source_reload_rule(879, 15)->capacity == 95);
+    const auto* r247 = source_reload_rule(247, 138);
+    assert(r247 && r247->capacity == 25 && r247->family == 2);
+    assert(near(source_reload_seconds(*r247, 3), 1.5f));
+    assert(near(source_reload_seconds(*r247, 0), 2.2f));
+    const auto* r248 = source_reload_rule(248, 138);
+    assert(r248 && r248->capacity == 20 && near(r248->fast_seconds, 1.5f));
+    const auto* r249 = source_reload_rule(249, 138);
+    assert(r249 && r249->capacity == 20 && near(r249->seconds, 2.2f));
+    const auto* r1410 = source_reload_rule(1410, 100);
+    assert(r1410 && r1410->capacity == 20 && r1410->family == 0 &&
+           r1410->fast_var19 == 0 && near(r1410->seconds, 2.0f));
     assert(valid_loaded_ammo({17, 8}, 851));
     assert(valid_loaded_ammo({17, 20}, 851));
     assert(!valid_loaded_ammo({17, 21}, 851));
@@ -263,10 +326,31 @@ int main() {
     assert(!source_attachment_rule(98, 156, false));
     assert(!source_attachment_rule(98, 157, false));
     assert(!source_attachment_rule(98, 242, false));
-    assert(!source_attachment_rule(149, 850, false));
-    assert(!source_attachment_rule(816, 850, false));
-    assert(!source_attachment_rule(1397, 850, false));
-    assert(!source_attachment_rule(797, 850, false));
+    assert(source_attachment_rule(98, 158, false)->value == 5);
+    assert(source_attachment_rule(98, 247, false)->value == 5);
+    assert(source_attached_item(248, false, 17, 9) == 809);
+    assert(source_attached_item(247, false, 17, 10) == 810);
+    assert(source_attached_item(249, false, 17, 11) == 811);
+    assert(source_attached_item(857, false, 17, 12) == 818);
+    assert(source_attached_item(858, false, 17, 13) == 819);
+    assert(source_attached_item(878, false, 17, 14) == 1395);
+    assert(!source_attachment_rule(1395, 850, false));
+    assert(source_attached_item(159, false, 20, 11) == 797);
+    assert(!source_attached_item(158, false, 20, 11));
+    assert(source_attached_item(247, false, 20, 12) == 798);
+    assert(source_attached_item(864, false, 20, 12) == 798);
+    assert(source_attached_item(159, false, 20, 26) == 815);
+    assert(source_attached_item(159, false, 20, 23) == 812);
+    assert(source_attached_item(248, false, 18, 8) == 816);
+    assert(source_attached_item(248, false, 22, 1) == 817);
+    assert(!source_attached_item(247, false, 22, 1));
+    assert(source_attached_item(249, false, 23, 1) == 820);
+    assert(!source_attached_item(248, false, 23, 1));
+    assert(source_attached_item(247, false, 18, 11) == 1397);
+    assert(source_attached_item(864, false, 18, 11) == 1397);
+    assert(source_attached_item(159, false, 18, 9) == 1406);
+    assert(source_attached_item(158, false, 18, 10) == 1407);
+    assert(!source_attachment_rule(1395, 850, false));
 
     // Firing sound names and silencer conditions for the new weapons.
     assert(same(source_firearm_sound_name(850, false, 0), "svd_single_0"));
@@ -300,7 +384,37 @@ int main() {
     assert(same(source_firearm_sound_name(878, false, 0), "ak74_1"));
     assert(same(source_firearm_sound_name(878, false, 0, 1), "ak_silent_1"));
     assert(same(source_firearm_sound_name(879, false, 0, 5), "ak_silent_1"));
+    assert(same(source_firearm_sound_name(247, false, 0, 0), "scar_shot_1"));
+    assert(same(source_firearm_sound_name(247, false, 3, 0), "scar_shot_4"));
+    assert(same(source_firearm_sound_name(247, false, 0, 5), "scar_sup_1"));
+    assert(same(source_firearm_sound_name(247, false, 0, 7), "scar_sup_1"));
+    assert(same(source_firearm_sound_name(247, false, 0, 8), "scar_sup_1"));
+    assert(same(source_firearm_sound_name(247, false, 0, 9), "scar_shot_1"));
+    assert(same(source_firearm_sound_name(247, false, 0, 10), "scar_shot_1"));
+    assert(!source_firearm_sound_name(247, false, 0, 6));
+    assert(same(source_firearm_sound_name(248, false, 0, 0), "spear_shot_1"));
+    assert(same(source_firearm_sound_name(248, false, 0, 5), "spear_sup_1"));
+    assert(same(source_firearm_sound_name(249, false, 0, 0), "fn_fal_single_1"));
+    assert(same(source_firearm_sound_name(249, false, 0, 5),
+                "m70_suppressed_shot0"));
+    assert(same(source_firearm_sound_name(1410, true, 0, 0), "mac10_1"));
+    assert(same(source_firearm_sound_name(1410, true, 1, 0), "mac10_2"));
+    assert(same(source_firearm_sound_name(1410, true, 0, 1), "m4_silent_2"));
     assert(same(source_firearm_sound_name(151, false, 1), "fnx_2"));
+
+    const auto* melee219 = source_melee_stats_302(219);
+    assert(melee219 && melee219->damage_min == 63 &&
+           melee219->damage_max == 106 && melee219->crit_percent == 35 &&
+           melee219->block_percent == 25 &&
+           melee219->attack_speed_ms == 1000);
+    const auto* bayonet1406 = source_melee_stats_302(1406);
+    assert(bayonet1406 && bayonet1406->damage_min == 30 &&
+           bayonet1406->damage_max == 50 &&
+           bayonet1406->crit_percent == 25 &&
+           bayonet1406->block_percent == 10 &&
+           bayonet1406->attack_speed_ms == 800);
+    assert(source_melee_stats_302(1407));
+    assert(source_melee_stats_302(42) == source_melee_stats(42));
 
     return 0;
 }

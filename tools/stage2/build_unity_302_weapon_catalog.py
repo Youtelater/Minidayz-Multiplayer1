@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Unity 3.0.2 Batch 11 weapon catalog from committed JSON.
+"""Generate the Unity 3.0.2 Batch 11-12 weapon catalog from committed JSON.
 
 The JSON rows are decoded from the Unity 3.0.2 Construct project and its
 verified item descriptions. This generator never invents values and fails
@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data/stage1/unity_302_weapon_catalog.json"
 OUTPUT = ROOT / "include/minidayz/generated/unity_302_weapon_catalog.hpp"
 
-WEAPON_IDS = [850, 851, 852, 853, 856, 857, 858, 859, 860, 861,
-              862, 863, 864, 865, 877, 878, 879]
+WEAPON_IDS = [247, 248, 249, 850, 851, 852, 853, 856, 857, 858, 859, 860,
+              861, 862, 863, 864, 865, 877, 878, 879, 1410]
 NEW_ATTACHMENT_IDS = {149, 816, 1397} | set(range(797, 820))
 
 
@@ -30,13 +30,13 @@ def main() -> None:
     if weapon_ids != WEAPON_IDS:
         raise SystemExit("Unexpected Unity 3.0.2 Batch 11 weapon IDs")
     firearms = data["firearms"]
-    if len(firearms) != 17 or [row["item"] for row in firearms] != weapon_ids:
+    if len(firearms) != 21 or [row["item"] for row in firearms] != weapon_ids:
         raise SystemExit("Unexpected Unity 3.0.2 firearm rows")
     ammo = data["ammo"]
     if [(row["item"], row["max_stack"]) for row in ammo] != [(854, 50), (855, 50)]:
         raise SystemExit("Unexpected Unity 3.0.2 ammo rows")
     ballistics = data["ballistics"]
-    if len(ballistics) != 83:
+    if len(ballistics) != 87:
         raise SystemExit(f"Unexpected Unity 3.0.2 ballistics count: {len(ballistics)}")
     if not any(row["item"] == 187 and row["damage"] == 75 for row in ballistics):
         raise SystemExit("Unity 3.0.2 item 187 damage 75 row is missing")
@@ -44,7 +44,7 @@ def main() -> None:
         if not any(row["item"] == item and row["ammo"] == 0 for row in ballistics):
             raise SystemExit(f"Missing Unity 3.0.2 ballistics row for {item}")
     scopes = data["scope_bonus"]
-    if len(scopes) != 384:
+    if len(scopes) != 411:
         raise SystemExit(f"Unexpected Unity 3.0.2 scope bonus count: {len(scopes)}")
     if (185, 17, 5, 25) in {(r["item"], r["variable"], r["value"], r["bonus_percent"]) for r in scopes}:
         raise SystemExit("Removed Unity 3.0.2 scope row 185/17=5 still present")
@@ -55,14 +55,18 @@ def main() -> None:
         raise SystemExit("Unity 3.0.2 scope row 176/18=1 is missing")
 
     aim_rows = data["aim_rows"]
-    if [r["code"] for r in aim_rows] != list(range(60, 77)):
+    if [r["code"] for r in aim_rows] != list(range(60, 81)):
         raise SystemExit("Unexpected Unity 3.0.2 aim row codes")
     aim_bindings = data["aim_bindings"]
-    if [(r["item"], r["code"]) for r in aim_bindings] != [
-            (850, 60), (851, 61), (852, 62), (853, 63), (856, 64),
-            (857, 65), (858, 66), (859, 67), (860, 68), (861, 69),
-            (862, 70), (863, 71), (864, 72), (865, 73), (877, 74),
-            (878, 75), (879, 76)]:
+    if [(r["item"], r["code"], bool(r.get("quick", False)))
+            for r in aim_bindings] != [
+            (247, 77, False), (248, 78, False), (249, 79, False),
+            (850, 60, False), (851, 61, False), (852, 62, False),
+            (853, 63, False), (856, 64, False), (857, 65, False),
+            (858, 66, False), (859, 67, False), (860, 68, False),
+            (861, 69, False), (862, 70, False), (863, 71, False),
+            (864, 72, False), (865, 73, False), (877, 74, False),
+            (878, 75, False), (879, 76, False), (1410, 80, True)]:
         raise SystemExit("Unexpected Unity 3.0.2 aim bindings")
     by_code = {r["code"]: r for r in aim_rows}
     by_item = {r["item"]: r for r in firearms}
@@ -87,7 +91,7 @@ def main() -> None:
             raise SystemExit(f"Aim row {row['code']} does not match stats of {row['item']}")
 
     reload_rules = data["reload_rules"]
-    if len(reload_rules) != 16 or any(r["weapon"] == 861 for r in reload_rules):
+    if len(reload_rules) != 20 or any(r["weapon"] == 861 for r in reload_rules):
         raise SystemExit("Unexpected Unity 3.0.2 reload rows")
     if {r["weapon"] for r in reload_rules} != set(weapon_ids) - {861}:
         raise SystemExit("Unity 3.0.2 reload rows must cover all new firearms except 861")
@@ -96,21 +100,29 @@ def main() -> None:
             raise SystemExit("QBZ reload ammo mismatch")
         if row["weapon"] in (858, 859, 860) and row["ammo"] != 855:
             raise SystemExit(".338 reload ammo mismatch")
+        if row["weapon"] in (247, 248, 249) and row["ammo"] != 138:
+            raise SystemExit(".308 reload ammo mismatch")
+        if row["weapon"] == 1410 and row["ammo"] != 100:
+            raise SystemExit("edge quick reload ammo mismatch")
     dynamic = data["dynamic_capacities"]
     if dynamic != [{"weapon": 851, "ammo": 17, "belt_variable": 19,
                     "belt_value": 4, "capacity": 20}]:
         raise SystemExit("Unexpected Unity 3.0.2 dynamic capacity rows")
 
     attachments = data["attachment_rules"]
-    if len(attachments) != 386:
+    if len(attachments) != 866:
         raise SystemExit(f"Unexpected Unity 3.0.2 attachment count: {len(attachments)}")
+    allowed_items = ({76, 77, 78, 79, 80, 81, 83, 89, 90, 98, 107,
+                      108, 111, 112, 124, 127, 128, 129, 146, 147, 148,
+                      149, 704, 721, 722, 723, 820, 866, 867, 1395, 1397,
+                      1406, 1407} | set(range(797, 820)))
     keys = set()
     for row in attachments:
         key = (row["item"], row["weapon"], row["variable"], row["value"], row["quick"])
         if key in keys:
             raise SystemExit(f"Duplicate Unity 3.0.2 attachment row: {key}")
         keys.add(key)
-        if row["item"] in NEW_ATTACHMENT_IDS or (row["item"] >= 820 and row["item"] not in (866, 867)):
+        if row["item"] not in allowed_items:
             raise SystemExit(f"Out-of-scope attachment item leaked into table: {row['item']}")
         if row["weapon"] not in set(range(151, 247)) | set(weapon_ids):
             raise SystemExit(f"Out-of-scope attachment weapon leaked into table: {row['weapon']}")
@@ -128,8 +140,60 @@ def main() -> None:
         if (867, cat_weapon, 18, 12, False) not in keys:
             raise SystemExit("Missing Unity 3.0.2 AI .338 suppressor row")
 
+    expected_groups = {
+        (149, 18, 7): [168, 186, 246],
+        (797, 20, 11): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (798, 20, 12): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (799, 20, 13): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (800, 20, 14): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (801, 20, 15): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (802, 20, 16): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (803, 20, 17): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (804, 20, 18): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (805, 20, 19): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (806, 20, 20): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (807, 20, 21): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (808, 20, 22): [158, 162, 173, 192, 193, 247, 248, 249, 852, 853, 862, 863, 864, 865, 877],
+        (812, 20, 23): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (813, 20, 24): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (814, 20, 25): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (815, 20, 26): [159, 160, 161, 174, 194, 197, 237, 238, 878, 879],
+        (816, 18, 8): [248],
+        (817, 22, 1): [248],
+        (820, 23, 1): [249],
+        (1397, 18, 11): [175, 195, 247, 248, 249, 850, 864],
+        (1406, 18, 9): [159, 160, 161, 188, 194, 237, 238, 878, 879],
+        (1407, 18, 10): [158, 162, 177, 191, 193, 198, 199, 241, 862, 877],
+        (1395, 17, 14): [159, 160, 168, 184, 185, 188, 194, 237, 242, 856, 857, 878, 879],
+    }
+    for (item, var, val), weapons in expected_groups.items():
+        actual = [r["weapon"] for r in attachments
+                  if r["item"] == item and r["variable"] == var and
+                  r["value"] == val and not r["quick"]]
+        if actual != weapons:
+            raise SystemExit(f"Unexpected Unity 3.0.2 attachment group {item}/{var}={val}: {actual}")
+    scope47 = [157, 158, 159, 160, 161, 162, 164, 166, 168, 169, 173,
+               174, 175, 178, 183, 184, 185, 186, 188, 191, 192, 193,
+               194, 196, 197, 198, 233, 237, 238, 240, 241, 247, 248,
+               249, 850, 852, 853, 858, 859, 860, 862, 863, 864, 865,
+               877, 878, 879]
+    for item, val in ((809, 9), (810, 10), (811, 11)):
+        actual = [r["weapon"] for r in attachments
+                  if r["item"] == item and r["variable"] == 17 and
+                  r["value"] == val and not r["quick"]]
+        if actual != scope47:
+            raise SystemExit(f"Unexpected Unity 3.0.2 scope group {item}/{val}")
+    scope22 = [156, 157, 164, 166, 168, 175, 186, 195, 231, 233, 240,
+               242, 247, 248, 249, 850, 856, 857, 858, 859, 860, 864]
+    for item, val in ((818, 12), (819, 13)):
+        actual = [r["weapon"] for r in attachments
+                  if r["item"] == item and r["variable"] == 17 and
+                  r["value"] == val and not r["quick"]]
+        if actual != scope22:
+            raise SystemExit(f"Unexpected Unity 3.0.2 scope group {item}/{val}")
+
     long_range = data["long_range_weapons"]
-    if long_range != [850, 856, 857, 858, 859, 860]:
+    if long_range != [249, 850, 856, 857, 858, 859, 860]:
         raise SystemExit("Unexpected Unity 3.0.2 long range weapon IDs")
 
     sounds = data["sounds"]
@@ -152,7 +216,7 @@ def main() -> None:
         "namespace minidayz::items {",
         "// Generated by tools/stage2/build_unity_302_weapon_catalog.py from",
         "// data/stage1/unity_302_weapon_catalog.json. Do not edit.",
-        "// Unity 3.0.2 Batch 11: weapons 850-879, ammo 854/855 and changed rules.",
+        "// Unity 3.0.2 Batch 11-12: weapons 850-879 plus 247-249/1410.",
         f"inline constexpr std::size_t kUnity302FirearmStatsCount = {len(firearms)};",
         "inline constexpr SourceFirearmStats kUnity302FirearmStats[] = {",
     ]
@@ -196,11 +260,12 @@ def main() -> None:
                 row["per_shot"], row["moving"]))
     lines += [
         "};",
-        "struct Unity302AimBinding { std::uint16_t item; std::uint8_t code; };",
+        "struct Unity302AimBinding { std::uint16_t item; std::uint8_t code; bool quick; };",
         "inline constexpr Unity302AimBinding kUnity302AimBindings[] = {",
     ]
     for row in aim_bindings:
-        lines.append("    {%d,%d}," % (row["item"], row["code"]))
+        lines.append("    {%d,%d,%s}," % (
+            row["item"], row["code"], c_bool(row.get("quick", False))))
     lines += [
         "};",
         "inline constexpr std::uint16_t kUnity302LongRangeWeapons[] = {"
@@ -238,9 +303,9 @@ def main() -> None:
         "};",
         "struct Unity302SoundRow {",
         "    std::uint16_t item;",
-        "    const char* unsuppressed[2];",
+        "    const char* unsuppressed[4];",
         "    std::uint8_t unsuppressed_count;",
-        "    const char* suppressed[2];",
+        "    const char* suppressed[4];",
         "    std::uint8_t suppressed_count;",
         "    std::uint8_t silencer_mode;",
         "};",
@@ -249,8 +314,10 @@ def main() -> None:
     for row in sounds:
         unsup = row["unsuppressed"]
         supp = row["suppressed"]
-        unsup_c = [f'"{n}"' for n in unsup] + ["nullptr"] * (2 - len(unsup))
-        supp_c = [f'"{n}"' for n in supp] + ["nullptr"] * (2 - len(supp))
+        if len(unsup) > 4 or len(supp) > 4:
+            raise SystemExit(f"Too many sound names for item {row['item']}")
+        unsup_c = [f'"{n}"' for n in unsup] + ["nullptr"] * (4 - len(unsup))
+        supp_c = [f'"{n}"' for n in supp] + ["nullptr"] * (4 - len(supp))
         lines.append("    {%d, {%s}, %d, {%s}, %d, %d}," % (
             row["item"], ", ".join(unsup_c), len(unsup),
             ", ".join(supp_c), len(supp), row["silencer_mode"]))
@@ -371,6 +438,11 @@ def main() -> None:
         "                break;",
         "        case 7: suppressed = silencer == 1 || silencer == 5;",
         "                unsuppressed = silencer == 0 || silencer == 9 || silencer == 10;",
+        "                break;",
+        "        case 8: suppressed = silencer == 5 || (silencer >= 7 && silencer != 9 && silencer != 10);",
+        "                unsuppressed = silencer == 0 || silencer == 9 || silencer == 10;",
+        "                break;",
+        "        case 9: suppressed = silencer == 1; unsuppressed = silencer == 0;",
         "                break;",
         "        default: break;",
         "        }",

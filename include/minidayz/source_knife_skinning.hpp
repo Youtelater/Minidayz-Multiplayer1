@@ -20,7 +20,7 @@ namespace minidayz::items {
 // carry UID 559040119760527 in the original project data.
 inline constexpr std::uint64_t kSourceKnifeItemBranchUid = 559040119760527ULL;
 inline constexpr std::uint64_t kSourceBaopiFunctionUid = 559040119760527ULL;
-inline constexpr std::uint16_t kSourceKnifeItemIds[] = {42, 43, 44};
+inline constexpr std::uint16_t kSourceKnifeItemIds[] = {42, 43, 44, 1406, 1407};
 inline constexpr const char* kSourceKnifeReturnValue = "lol";
 
 // baopi guard and result log codes.
@@ -47,7 +47,8 @@ struct SourceKnifeActivation {
 
 inline constexpr SourceKnifeActivation source_knife_activate(
     std::uint16_t item_id) noexcept {
-    const bool knife = item_id == 42 || item_id == 43 || item_id == 44;
+    const bool knife = item_id == 42 || item_id == 43 || item_id == 44 ||
+                       item_id == 1406 || item_id == 1407;
     return {knife, knife, knife ? kSourceKnifeReturnValue : nullptr, false};
 }
 

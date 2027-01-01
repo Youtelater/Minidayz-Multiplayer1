@@ -656,6 +656,38 @@ int main() {
     assert(loaded_box.count(761) == 1);
     assert(loaded_box.count(769) == 0);
 
+    // Unity 3.0.2 ammo boxes 1433/1434 use the new 854/855 ammo types.
+    {
+        InventorySystem new_box;
+        assert(new_box.add_to_slot(0, 761, 1));
+        assert(new_box.add_to_slot(1, 854, 50));
+        assert(is_ammo_box(1433) && is_ammo_box(1434));
+        assert(pack_ammo_into_box(new_box, 1, 0));
+        assert(new_box.slot(0)->item_id == 1433 &&
+               ammo_box_rounds(*new_box.slot(0)) == 50 &&
+               new_box.slot(1)->empty());
+        assert(new_box.add_to_slot(1, 854, 50));
+        assert(pack_ammo_into_box(new_box, 1, 0));
+        assert(ammo_box_rounds(*new_box.slot(0)) == 100 &&
+               new_box.slot(1)->empty());
+        assert(new_box.add_to_slot(3, 855, 1));
+        assert(!pack_ammo_into_box(new_box, 3, 0));
+        assert(!use_item_from_inventory(new_box, 0, healthy, rules, true));
+        assert(use_item_from_inventory(new_box, 0, healthy, rules));
+        assert(new_box.count(854) == 50 && new_box.count(855) == 1);
+        assert(new_box.count(1433) == 1 &&
+               ammo_box_rounds(*new_box.slot(0)) == 50);
+        assert(use_item_from_inventory(new_box, 0, healthy, rules));
+        assert(new_box.count(854) == 100 && new_box.count(761) == 1 &&
+               new_box.count(1433) == 0);
+        InventorySystem new_box2;
+        assert(new_box2.add_to_slot(0, 1434, 1, 0, 1, 0));
+        assert(ammo_box_rounds(*new_box2.slot(0)) == 100);
+        assert(use_item_from_inventory(new_box2, 0, healthy, rules));
+        assert(new_box2.count(855) == 50 &&
+               ammo_box_rounds(*new_box2.slot(0)) == 50);
+    }
+
     InventorySystem full_box_inventory;
     assert(full_box_inventory.add_to_slot(0, 761, 1));
     assert(full_box_inventory.add_to_slot(1, 11, 50));
@@ -697,12 +729,29 @@ int main() {
         assert(source_consume_rule(725,false)->seconds==4.0f);
         assert(source_consume_rule(60,true) && !source_consume_rule(60,false));
     }
-    // Unity 3.0.2 canned foods 1402-1405.
+    // Unity 3.0.2 bulk foods 821/822/880/881 and canned foods 1402-1405.
     {
         ItemUseEffect e{};
         ItemUsePerks none{};
         ItemUsePerks hamster{};
         hamster.hamster_active = true;
+        assert(source_item_use_effect(821,false,none,e));
+        assert(e.hunger==20.0f && e.thirst==0.0f && e.resistance==0.0f);
+        assert(source_item_use_effect(821,false,hamster,e));
+        assert(e.hunger==20.0f && e.thirst==0.0f);
+        assert(source_item_use_effect(822,false,none,e));
+        assert(e.hunger==20.0f && e.thirst==5.0f);
+        assert(source_item_use_effect(822,false,hamster,e));
+        assert(e.hunger==30.0f && e.thirst==5.0f);
+        assert(source_item_use_effect(880,false,none,e));
+        assert(e.hunger==15.0f && e.thirst==5.0f);
+        assert(source_item_use_effect(880,false,hamster,e));
+        assert(e.hunger==15.0f && e.thirst==5.0f);
+        assert(source_item_use_effect(881,false,none,e));
+        assert(e.hunger==15.0f && e.thirst==5.0f);
+        assert(source_item_use_effect(881,false,hamster,e));
+        assert(e.hunger==15.0f && e.thirst==5.0f);
+        assert(!source_item_use_effect(821,true,none,e));
         assert(source_item_use_effect(1402,false,none,e));
         assert(e.hunger==15.0f && e.thirst==20.0f && e.health==0.0f &&
                e.resistance==0.0f);
@@ -725,13 +774,15 @@ int main() {
         assert(unity_302_random_floor(0u,40)==0);
         assert(unity_302_random_floor(0xffffffffu,40)==39);
         assert(unity_302_random_floor(0x80000000u,40)==20);
-        static_assert(kUnity302ConsumableCount == 4);
-        for (std::uint16_t id=1402; id<=1405; ++id) {
+        static_assert(kUnity302ConsumableCount == 8);
+        for (std::uint16_t id : {821, 822, 880, 881, 1402, 1403, 1404, 1405}) {
             const auto* rule=source_consume_rule(id,false);
             assert(rule && rule->sound==SourceConsumeSound::soft &&
                    rule->seconds==2.0f);
             assert(!source_consume_rule(id,true));
         }
+        assert(!source_consume_rule(823,false));
+        assert(!source_consume_rule(880,true));
         // Delayed eating consumes first, then applies hunger and thirst after 2 s.
         InventorySystem canned;
         PlayerSystem eater2(initial);

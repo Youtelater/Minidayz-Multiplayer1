@@ -5,6 +5,7 @@
 #include "minidayz/generated/unity_302_weapon_catalog.hpp"
 #include "minidayz/source_combat_aim.hpp"
 #include "minidayz/source_weapon_attachment.hpp"
+#include "minidayz/unity_302_melee.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +36,11 @@ constexpr const SourceFirearmStats* source_firearm_stats_302(
     if (const auto* old = source_firearm_stats(item)) return old;
     return unity_302_firearm_stats(item);
 }
+constexpr const SourceMeleeStats* source_melee_stats_302(
+        std::uint16_t item) noexcept {
+    if (const auto* old = source_melee_stats(item)) return old;
+    return unity_302_melee_stats(item);
+}
 constexpr const SourceBallisticsRow* source_ballistics_302(
         std::uint16_t item, std::uint16_t ammo = 0) noexcept {
     return unity_302_ballistics(item, ammo);
@@ -51,8 +57,8 @@ inline float source_bullet_range_px_302(std::uint16_t item, bool quick,
     if (!quick) {
         if (scope_var == 5 || scope_var == 14) weapon_r *= 1.5f;
         else if (scope_var == 12 || scope_var == 13) weapon_r *= 1.75f;
-        else if ((scope_var == 2 || scope_var == 3 ||
-                  scope_var == 4 || scope_var == 10) &&
+        else if (scope_var == 10) weapon_r *= 1.2f;
+        else if ((scope_var == 2 || scope_var == 3 || scope_var == 4) &&
                  (item == 177 || item == 199)) weapon_r *= 1.2f;
         else if (scope_var == 6 || scope_var == 7) weapon_r *= 1.1f;
     }
@@ -79,16 +85,12 @@ inline SourceCombatAim source_combat_aim_for(std::uint16_t item, bool quick,
     if (binding && binding->code && binding->quick == quick &&
         source_aim_parameters(quick, binding->code, modifiers, result.parameters)) {
         result.source_table_row = true;
-    } else if (!quick) {
-        const auto* unity_binding = unity_302_aim_binding(item);
-        if (unity_binding && unity_binding->code &&
-            source_aim_parameters(false, unity_binding->code, modifiers,
-                                  result.parameters)) {
-            result.source_table_row = true;
-        } else {
-            result.parameters = aim;
-            source_apply_aim_modifiers(false, modifiers, result.parameters);
-        }
+    } else if (const auto* unity_binding = unity_302_aim_binding(item);
+               unity_binding && unity_binding->code &&
+               unity_binding->quick == quick &&
+               source_aim_parameters(quick, unity_binding->code, modifiers,
+                                     result.parameters)) {
+        result.source_table_row = true;
     } else {
         // The description fields are the same five numbers held by the
         // original aim tables. Apply the same decoded modifier order when no

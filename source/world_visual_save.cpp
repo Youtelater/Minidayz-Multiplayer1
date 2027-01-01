@@ -119,7 +119,9 @@ bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
         return false;
     const auto changes=world.capture_sprite_states();
     const auto beds=world.capture_source_constructed_beds();
-    if(changes.size()>kMaxChanges || changes.size()>world.placement_count() ||
+    if(changes.size()>kMaxChanges ||
+       (!world.source_static_map_locations_lazy() &&
+        changes.size()>world.placement_count()) ||
        beds.size()>kMaxConstructedBeds)return false;
     auto* file=std::fopen(temporary,"wb");
     if(!file)return false;
@@ -162,7 +164,9 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
        (version!=kVersion && version!=kLootVersion && version!=kBedVersion && version!=kPreviousVersion &&
         version!=kLayerVersion && version!=kLegacyVersion) ||
        seed!=world.seed() || saved_level!=level ||
-       count>kMaxChanges || count>world.placement_count() ||
+       count>kMaxChanges ||
+       (!world.source_static_map_locations_lazy() &&
+        count>world.placement_count()) ||
        bed_count>kMaxConstructedBeds) {
         std::fclose(file);
         return false;

@@ -2094,12 +2094,18 @@ void test_source_unity_map_rules(){
     assert(static_world.grid().width() == 64 &&
            static_world.grid().height() == 64);
     assert(static_world.map_marker_count() == 64u * 64u);
-    assert(static_world.placement_count() > 50000);
+    // Static chernarus64 keeps only active-location placements resident.
+    assert(static_world.source_static_map_locations_lazy());
+    assert(static_world.placement_count() > 1000);
+    assert(static_world.placement_count() < 10000);
+    assert(static_world.source_ground_patches().size() < 380);
     minidayz::WorldPoint static_start{};
     assert(static_world.source_start_position(static_start));
     assert(static_start.x == 56280.0f && static_start.y == 29380.0f);
     assert(static_world.bounds().contains(static_start));
     assert(static_world.start_source_location_reload(static_start));
+    assert(static_world.placement_count() > 1000);
+    assert(static_world.placement_count() < 10000);
     const auto airfield_hotspot =
         minidayz::world_source::mapgen_hotspot(49, 11);
     assert(static_world.start_source_location_reload(
@@ -2107,6 +2113,75 @@ void test_source_unity_map_rules(){
     assert(static_world.source_ground_frame_at(
         airfield_hotspot.x + 930.0f,
         airfield_hotspot.y + 390.0f) == 15);
+
+    // Changed static state survives unloading, reloading and visual save.
+    std::uint64_t changed_uid = 0;
+    for(std::size_t i = 0; i < static_world.placement_count(); ++i) {
+        const auto* p = static_world.placement(i);
+        if(!p || p->source_reload_marker == 0 || p->source_constructed_bed)
+            continue;
+        if(static_world.set_placement_sprite_state(
+               i, p->source_animation, p->source_frame, 0.5f)) {
+            changed_uid = p->runtime_uid;
+            break;
+        }
+    }
+    assert(changed_uid != 0);
+    assert(static_world.add_source_constructed_bed(
+        static_start.x + 10.0f, static_start.y + 10.0f, 0));
+    const auto bed_uid = static_world.capture_source_constructed_beds()[0].runtime_uid;
+    assert(bed_uid != 0);
+    assert(static_world.start_source_location_reload(static_start));
+    bool changed_loaded = false;
+    for(std::size_t i = 0; i < static_world.placement_count(); ++i)
+        if(static_world.placement(i)->runtime_uid == changed_uid)
+            changed_loaded = true;
+    assert(!changed_loaded);
+    bool pending_changed = false;
+    for(const auto& state : static_world.capture_sprite_states())
+        if(state.runtime_uid == changed_uid) pending_changed = true;
+    assert(pending_changed);
+    assert(static_world.capture_source_constructed_beds().size() == 1);
+    assert(static_world.start_source_location_reload(
+        {airfield_hotspot.x + 500.0f, airfield_hotspot.y + 500.0f}));
+    changed_loaded = false;
+    for(std::size_t i = 0; i < static_world.placement_count(); ++i) {
+        const auto* p = static_world.placement(i);
+        if(p->runtime_uid == changed_uid) {
+            assert(p->opacity == 0.5f);
+            changed_loaded = true;
+        }
+    }
+    assert(changed_loaded);
+
+    constexpr const char* lazy_path = "minidayz_lazy_static_visual.bin";
+    constexpr const char* lazy_temp = "minidayz_lazy_static_visual.tmp";
+    assert(minidayz::persistence::write_world_visual_state(
+        static_world, 0, lazy_path, lazy_temp));
+    WorldSystem restored;
+    restored.set_source_map_options(extract);
+    assert(restored.generate_from_source(123u, "Map", 0));
+    assert(minidayz::persistence::read_world_visual_state(
+        restored, 0, lazy_path));
+    assert(restored.capture_source_constructed_beds().size() == 1);
+    assert(restored.capture_source_constructed_beds()[0].runtime_uid == bed_uid);
+    bool deferred_changed = false;
+    for(const auto& state : restored.capture_sprite_states())
+        if(state.runtime_uid == changed_uid) deferred_changed = true;
+    assert(deferred_changed);
+    assert(restored.start_source_location_reload(
+        {airfield_hotspot.x + 500.0f, airfield_hotspot.y + 500.0f}));
+    changed_loaded = false;
+    for(std::size_t i = 0; i < restored.placement_count(); ++i) {
+        const auto* p = restored.placement(i);
+        if(p->runtime_uid == changed_uid) {
+            assert(p->opacity == 0.5f);
+            changed_loaded = true;
+        }
+    }
+    assert(changed_loaded);
+    std::remove(lazy_path);
+    std::remove(lazy_temp);
 }
 
 void test_original_map_layout_and_descriptors() {

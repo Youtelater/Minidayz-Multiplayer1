@@ -35,6 +35,13 @@
 namespace minidayz {
 namespace {
 
+constexpr std::uint64_t kRuntimeUidGenerated = std::uint64_t{1} << 63;
+constexpr std::uint64_t kRuntimeUidStaticMap = std::uint64_t{1} << 62;
+constexpr std::uint64_t kRuntimeUidDynamic = std::uint64_t{1} << 61;
+constexpr unsigned kStaticLocationUidLocalBits = 20;
+constexpr std::uint64_t kStaticLocationUidLocalMask =
+    (std::uint64_t{1} << kStaticLocationUidLocalBits) - 1u;
+
 bool equals(const char* value, const char* expected) noexcept {
     return value && std::strcmp(value, expected) == 0;
 }
@@ -110,6 +117,22 @@ bool compare_source_value(std::uint8_t op, double actual,
 // width *= new.width/old.width; height *= new.height/old.height;
 // update hotspot and collision data. Preserve authored SetSize scaling
 // instead of stretching the opened door into its closed frame dimensions.
+WorldSpriteState sprite_state_from_placement(const WorldPlacement& p) noexcept {
+    return {p.runtime_uid,p.object,p.source_animation,p.source_frame,p.opacity,
+            p.layer,p.source_variable_0,p.source_initial_loot_consumed,
+            p.source_pump_fraction};
+}
+
+bool sprite_state_matches_baseline(const WorldPlacement& p,
+                                   const WorldSpriteState& base) noexcept {
+    return p.source_animation==base.animation &&
+        p.source_frame==base.frame && p.opacity==base.opacity &&
+        p.layer==base.layer &&
+        p.source_variable_0==base.source_variable_0 &&
+        p.source_initial_loot_consumed==base.source_initial_loot_consumed &&
+        p.source_pump_fraction==base.source_pump_fraction;
+}
+
 void apply_source_building_frame_geometry(WorldPlacement& p,
     std::uint16_t animation,std::uint32_t frame) noexcept {
     if(p.source_animation==animation && p.source_frame==frame)return;
@@ -609,8 +632,12 @@ bool WorldSystem::initialize(std::uint32_t seed, WorldBounds bounds) noexcept {
     source_location_proposals_.clear();
     source_pond_patches_.clear();
     features_.clear();
+    feature_reload_markers_.clear();
     placements_.clear();
     original_sprite_states_.clear();
+    source_static_pending_states_.clear();
+    source_static_next_dynamic_uid_ = 1;
+    source_static_lazy_ = false;
     authored_placement_count_=0;
     source_location_spawn_count_ = 0;
     generation_phase_ = 0;
@@ -675,6 +702,8 @@ bool WorldSystem::begin_source_generation(std::uint32_t seed,
     generation_level_ = level;
     generation_perk_dao_ = perk_dao;
     generation_is_map_ = name == "Map";
+    source_static_lazy_ = generation_is_map_ &&
+        source_map_options_.map_static == kSourceMapStaticChernarus64;
     generation_phase_ = 1;
     return true;
 }
@@ -1221,9 +1250,16 @@ int WorldSystem::source_ground_frame_at(float x,float y) const noexcept {
     const int row=static_cast<int>(std::floor((x-world_source::kMapgenStartX)/world_source::kMapgenStride));
     if(col<0||row<0||col>=grid_.width()||row>=grid_.height())return -1;
     const auto index=static_cast<std::size_t>(row)*grid_.width()+col;
-    if(index>=source_ground_patches_.size()||!source_location_active(index))return -1;
-    const auto& patch=source_ground_patches_[index];
-    if(!patch.source_object||patch.marker_index!=index)return -1;
+    if(!source_location_active(index))return -1;
+    const WorldGroundPatch* found=nullptr;
+    if(source_static_lazy_){
+        for(const auto& candidate:source_ground_patches_)
+            if(candidate.marker_index==index){found=&candidate;break;}
+    }else if(index<source_ground_patches_.size()){
+        found=&source_ground_patches_[index];
+    }
+    if(!found||!found->source_object||found->marker_index!=index)return -1;
+    const auto& patch=*found;
     const auto center=world_source::mapgen_hotspot(col,row);
     const int tx=static_cast<int>(std::floor((x-center.x-patch.offset_x)/60.0f));
     const int ty=static_cast<int>(std::floor((y-center.y-patch.offset_y)/60.0f));
@@ -1440,71 +1476,22 @@ bool WorldSystem::generate_source_location_proposals(std::uint8_t level) {
 // Unity 3.0.2 StaticMap: the baked chernarus64 map replaces procedural
 // location proposals and ground tiles. Places are keyed "col,row" and each
 // element position is relative to its cell centre (hotspot + 500,500).
+// Unity 3.0.2 static chernarus64 is loaded per active location instead of
+// expanding all 48,826 in-bounds baked elements at startup. This phase only
+// validates the decoded grid and baked map; materialize_source_locations
+// loads the locations around the static start cell.
 bool WorldSystem::generate_static_map_proposals(std::uint8_t level) {
     (void)level;
     if (!initialized_ || grid_.width() != 64 || grid_.height() != 64 ||
         map_markers_.size() != 64u * 64u) return false;
     const auto* world = unity_302_map_chernarus64();
-    if (!world) return false;
-    source_scatter_patches_.clear();
-    source_ground_patches_.clear();
-    source_location_proposals_.clear();
-    source_pond_patches_.clear();
-    source_ground_patches_.resize(map_markers_.size());
-    source_scatter_patches_.reserve(map_markers_.size());
-    for (int row = 0; row < 64; ++row) {
-        for (int col = 0; col < 64; ++col) {
-            const std::size_t marker_index =
-                static_cast<std::size_t>(row) * 64u +
-                static_cast<std::size_t>(col);
-            const auto hotspot = world_source::mapgen_hotspot(col, row);
-            const auto* place = unity_302_map_find_place(*world, col, row);
-            if (!place) continue;
-            const auto* tiles = unity_302_map_place_tiles(*world, *place);
-            if (tiles && place->tile_count != 0) {
-                WorldGroundPatch ground{};
-                ground.marker_index = marker_index;
-                ground.source_object = 1066;
-                ground.offset_x = 0;
-                ground.offset_y = 0;
-                ground.cells.fill(-1);
-                for (std::uint32_t i = 0; i < place->tile_count; ++i) {
-                    const auto& tile = tiles[i];
-                    if (tile.family != 1066) continue;
-                    const int tx = (static_cast<int>(tile.x) + 470) / 60;
-                    const int ty = (static_cast<int>(tile.y) + 470) / 60;
-                    if ((static_cast<int>(tile.x) + 470) % 60 != 0 ||
-                        (static_cast<int>(tile.y) + 470) % 60 != 0 ||
-                        tx < 0 || ty < 0 || tx >= 17 || ty >= 17) continue;
-                    ground.cells[static_cast<std::size_t>(ty) * 17u +
-                                 static_cast<std::size_t>(tx)] =
-                        static_cast<std::int16_t>(tile.value);
-                }
-                source_ground_patches_[marker_index] = ground;
-            }
-            const auto* elements = unity_302_map_place_elements(*world, *place);
-            if (!elements) continue;
-            for (std::uint32_t i = 0; i < place->element_count; ++i) {
-                const auto& element = elements[i];
-                // Elements with var1=0/var2=0 are static map metadata markers
-                // with out-of-range coordinates, not world objects.
-                if (element.var1 == 0) continue;
-                const WorldPoint position{
-                    hotspot.x + 500.0f + static_cast<float>(element.x),
-                    hotspot.y + 500.0f + static_cast<float>(element.y)};
-                if (!bounds_.contains(position)) continue;
-                source_location_proposals_.push_back({
-                    marker_index, element.var1, element.var2, element.var6,
-                    position, static_cast<double>(element.var3)});
-            }
-        }
-    }
-    return !source_location_proposals_.empty();
+    return world && world->size == 64 && world->place_count != 0;
 }
 
 bool WorldSystem::materialize_source_locations() {
     if(!initialized_ || !generation_is_map_ || map_markers_.empty())
         return false;
+    if(source_static_lazy_) return initialize_static_map_locations();
     // The native world is currently resident, rather than browser
     // distance-streamed. Preserve the source startup function order
     // nevertheless: all proposal and site-selection RNG has run before
@@ -1529,6 +1516,272 @@ bool WorldSystem::materialize_source_locations() {
     if(next!=source_location_proposals_.size())return false;
     source_location_proposals_.clear();
     return true;
+}
+
+std::size_t WorldSystem::placement_index_by_runtime_uid(
+    std::uint64_t uid) const noexcept {
+    if(uid==0) return placements_.size();
+    if((uid&(kRuntimeUidGenerated|kRuntimeUidStaticMap|kRuntimeUidDynamic))==
+       kRuntimeUidGenerated){
+        const auto slot=uid&~kRuntimeUidGenerated;
+        if(slot>0 && slot<=placements_.size() &&
+           placements_[static_cast<std::size_t>(slot-1)].runtime_uid==uid)
+            return static_cast<std::size_t>(slot-1);
+    }
+    for(std::size_t i=0;i<placements_.size();++i)
+        if(placements_[i].runtime_uid==uid) return i;
+    return placements_.size();
+}
+
+void WorldSystem::apply_sprite_state(
+    WorldPlacement& placement, const WorldSpriteState& state) noexcept {
+    apply_source_building_frame_geometry(
+        placement,state.animation,state.frame);
+    placement.source_animation=state.animation;
+    placement.source_frame=state.frame;
+    placement.opacity=state.opacity;
+    placement.source_initial_loot_consumed=state.source_initial_loot_consumed;
+    placement.source_pump_fraction=state.source_pump_fraction;
+    if(state.layer!=0xffff) placement.layer=state.layer;
+    if(state.source_variable_0!=~std::uint64_t{0})
+        placement.source_variable_0=state.source_variable_0;
+    if(placement.object==world_source::kSourceBunkerLootbox){
+        placement.source_variable_1=
+            placement.source_frame==world_source::kSourceBunkerLootboxOpenedFrame?1u:0u;
+        placement.source_bunker_fade_initial_opacity=1.0f;
+        placement.source_bunker_fade_elapsed=
+            placement.source_variable_1 && placement.opacity<1.0f
+                ?world_source::kSourceBunkerBoxFadeWait+
+                    (1.0f-placement.opacity)*world_source::kSourceBunkerBoxFadeOut
+                :0.0f;
+    }
+}
+
+bool WorldSystem::initialize_static_map_locations() {
+    if(!initialized_ || !source_static_lazy_ ||
+       grid_.width()!=64 || grid_.height()!=64 ||
+       map_markers_.size()!=64u*64u || !source_start_ready_) return false;
+    source_static_pending_states_.clear();
+    source_static_next_dynamic_uid_=1;
+    source_scatter_patches_.clear();
+    source_ground_patches_.clear();
+    source_pond_patches_.clear();
+    feature_reload_markers_.assign(features_.size(),0);
+    select_source_active_locations(source_start_position_,2800.0f);
+    for(std::size_t marker=0;marker<map_markers_.size();++marker){
+        if(!source_active_locations_[marker]) continue;
+        if(!load_static_map_marker(marker,false)) return false;
+    }
+    rebuild_static_ground_patches();
+    return true;
+}
+
+bool WorldSystem::load_static_map_marker(std::size_t marker_index,
+                                         bool record_baseline) {
+    if(!initialized_ || !source_static_lazy_ ||
+       marker_index>=map_markers_.size()) return false;
+    const auto* world=unity_302_map_chernarus64();
+    if(!world) return false;
+    const auto& marker=map_markers_[marker_index];
+    const auto* place=unity_302_map_find_place(*world,marker.cell_x,marker.cell_y);
+    if(!place) return true;
+    const auto hotspot=world_source::mapgen_hotspot(marker.cell_x,marker.cell_y);
+    const WorldPoint base{hotspot.x+500.0f,hotspot.y+500.0f};
+    const std::size_t first_placement=placements_.size();
+    const std::size_t first_feature=features_.size();
+    const auto* elements=unity_302_map_place_elements(*world,*place);
+    if(elements){
+        for(std::uint32_t i=0;i<place->element_count;++i){
+            const auto& element=elements[i];
+            if(element.var1==0) continue;
+            const WorldPoint position{
+                base.x+static_cast<float>(element.x),
+                base.y+static_cast<float>(element.y)};
+            if(!bounds_.contains(position)) continue;
+            (void)expand_map_element(element.var1,element.var2,
+                element.var6,position,static_cast<double>(element.var3));
+        }
+    }
+    if(!create_source_door_companions(first_placement)) return false;
+    if(feature_reload_markers_.size()==first_feature){
+        while(feature_reload_markers_.size()<features_.size())
+            feature_reload_markers_.push_back(
+                static_cast<std::uint16_t>(marker_index+1));
+    }
+    const std::size_t added=placements_.size()-first_placement;
+    if(added==0) return true;
+    if(static_cast<std::uint64_t>(added)>kStaticLocationUidLocalMask)
+        return false;
+    std::unordered_map<std::uint64_t,std::uint64_t> remap;
+    remap.reserve(added*2);
+    for(std::size_t j=0;j<added;++j){
+        const std::uint64_t old=placements_[first_placement+j].runtime_uid;
+        if(old==0) continue;
+        const std::uint64_t fresh=kRuntimeUidGenerated|kRuntimeUidStaticMap|
+            (static_cast<std::uint64_t>(marker_index+1)<<kStaticLocationUidLocalBits)|
+            (static_cast<std::uint64_t>(j)+1);
+        remap.emplace(old,fresh);
+    }
+    const auto mapped=[&](std::uint64_t value)->std::uint64_t{
+        const auto it=remap.find(value);
+        return it==remap.end()?value:it->second;
+    };
+    for(std::size_t j=0;j<added;++j){
+        const std::size_t index=first_placement+j;
+        auto& p=placements_[index];
+        p.runtime_uid=kRuntimeUidGenerated|kRuntimeUidStaticMap|
+            (static_cast<std::uint64_t>(marker_index+1)<<kStaticLocationUidLocalBits)|
+            (static_cast<std::uint64_t>(j)+1);
+        p.instance_id=static_cast<std::uint64_t>(index+1);
+        p.linked_runtime_uid=mapped(p.linked_runtime_uid);
+        p.parent_runtime_uid=mapped(p.parent_runtime_uid);
+        p.house_base_runtime_uid=mapped(p.house_base_runtime_uid);
+        p.source_variable_0=mapped(p.source_variable_0);
+        p.source_variable_1=mapped(p.source_variable_1);
+        p.source_variable_2=mapped(p.source_variable_2);
+        p.source_variable_3=mapped(p.source_variable_3);
+        p.source_variable_5=mapped(p.source_variable_5);
+        p.source_reload_marker=marker_index+1;
+        if(record_baseline)
+            original_sprite_states_.push_back(sprite_state_from_placement(p));
+    }
+    for(std::size_t j=0;j<added;++j){
+        auto& p=placements_[first_placement+j];
+        const auto it=source_static_pending_states_.find(p.runtime_uid);
+        if(it==source_static_pending_states_.end()) continue;
+        if(it->second.object==p.object){
+            apply_sprite_state(p,it->second);
+            if(p.source_initial_loot_consumed &&
+               !p.source_initial_loot_trigger && !p.source_secret_house_drop)
+                p.source_initial_loot_consumed=false;
+        }
+        source_static_pending_states_.erase(it);
+    }
+    return true;
+}
+
+void WorldSystem::rebuild_static_ground_patches() {
+    source_ground_patches_.clear();
+    const auto* world=unity_302_map_chernarus64();
+    if(!world) return;
+    for(std::size_t marker_index=0;marker_index<map_markers_.size();++marker_index){
+        if(marker_index>=source_active_locations_.size() ||
+           !source_active_locations_[marker_index]) continue;
+        const auto& marker=map_markers_[marker_index];
+        const auto* place=unity_302_map_find_place(*world,marker.cell_x,marker.cell_y);
+        if(!place) continue;
+        const auto* tiles=unity_302_map_place_tiles(*world,*place);
+        if(!tiles || place->tile_count==0) continue;
+        WorldGroundPatch ground{};
+        ground.marker_index=marker_index;
+        ground.source_object=1066;
+        ground.offset_x=0;
+        ground.offset_y=0;
+        ground.cells.fill(-1);
+        for(std::uint32_t i=0;i<place->tile_count;++i){
+            const auto& tile=tiles[i];
+            if(tile.family!=1066) continue;
+            const int tx=(static_cast<int>(tile.x)+470)/60;
+            const int ty=(static_cast<int>(tile.y)+470)/60;
+            if((static_cast<int>(tile.x)+470)%60!=0 ||
+               (static_cast<int>(tile.y)+470)%60!=0 ||
+               tx<0 || ty<0 || tx>=17 || ty>=17) continue;
+            ground.cells[static_cast<std::size_t>(ty)*17u+
+                         static_cast<std::size_t>(tx)]=
+                static_cast<std::int16_t>(tile.value);
+        }
+        source_ground_patches_.push_back(ground);
+    }
+}
+
+bool WorldSystem::refresh_static_map_locations() {
+    if(!source_static_lazy_ || !generation_complete() ||
+       original_sprite_states_.size()!=placements_.size()) return false;
+    std::vector<WorldPlacement> kept_placements;
+    std::vector<WorldSpriteState> kept_states;
+    kept_placements.reserve(placements_.size());
+    kept_states.reserve(placements_.size());
+    for(std::size_t i=0;i<placements_.size();++i){
+        const auto& p=placements_[i];
+        const std::size_t marker=p.source_reload_marker;
+        const bool keep=marker==0 ||
+            (marker<=source_active_locations_.size() &&
+             source_active_locations_[marker-1]!=0);
+        if(keep){
+            kept_placements.push_back(p);
+            kept_states.push_back(original_sprite_states_[i]);
+            continue;
+        }
+        const auto& base=original_sprite_states_[i];
+        if(!sprite_state_matches_baseline(p,base))
+            source_static_pending_states_[p.runtime_uid]=
+                sprite_state_from_placement(p);
+    }
+    std::vector<WorldFeature> kept_features;
+    std::vector<std::uint16_t> kept_tags;
+    if(feature_reload_markers_.size()==features_.size()){
+        kept_features.reserve(features_.size());
+        kept_tags.reserve(features_.size());
+        for(std::size_t i=0;i<features_.size();++i){
+            const std::size_t marker=feature_reload_markers_[i];
+            if(marker!=0 &&
+               (marker>source_active_locations_.size() ||
+                !source_active_locations_[marker-1])) continue;
+            kept_features.push_back(features_[i]);
+            kept_tags.push_back(feature_reload_markers_[i]);
+        }
+    }else{
+        kept_features=features_;
+        kept_tags=feature_reload_markers_;
+    }
+    placements_.swap(kept_placements);
+    original_sprite_states_.swap(kept_states);
+    features_.swap(kept_features);
+    feature_reload_markers_.swap(kept_tags);
+    std::vector<std::uint8_t> loaded(map_markers_.size(),0);
+    for(const auto& p:placements_){
+        if(p.source_reload_marker>0 &&
+           p.source_reload_marker<=loaded.size())
+            loaded[p.source_reload_marker-1]=1;
+    }
+    for(std::size_t marker=0;marker<map_markers_.size();++marker){
+        if(!source_active_locations_[marker] || loaded[marker]) continue;
+        if(!load_static_map_marker(marker,true)) return false;
+    }
+    rebuild_static_ground_patches();
+    return true;
+}
+
+std::size_t WorldSystem::append_source_build_placement(
+    float x,float y,std::uint8_t bear_pi,std::uint64_t uid) {
+    if(!generation_complete() || !generation_is_map_ ||
+       !bounds_.contains({x,y}) || bear_pi>3 ||
+       original_sprite_states_.size()!=placements_.size() ||
+       placements_.size()>=100000 || uid==0) return placements_.size();
+    const auto* map=stage1::find_layout("Map");
+    if(!map) return placements_.size();
+    const auto layout_index=static_cast<std::uint16_t>(map-stage1::kLayoutTable);
+    const auto layer=find_layer_index_by_name(layout_index,"items_on_ground");
+    if(layer==0xffff) return placements_.size();
+    const bool wire=bear_pi>=2, vertical=bear_pi==3;
+    const std::uint16_t object=wire?572:world_source::kFurnitureBed;
+    const auto frames=stage1::animations_for_object(object);
+    if(!frames.data || frames.size==0 || frames.data[0].frames<2)
+        return placements_.size();
+    placements_.push_back({layer,object,0,
+        x,y,0.0f,wire?(vertical?14.0f:65.0f):37.0f,
+        wire?(vertical?57.0f:11.0f):21.0f,0.0f,1.0f,1.0f,
+        wire&&!vertical?33.f/65.f:0.5f,
+        wire?(vertical?31.f/57.f:6.f/11.f):0.5f,0,vertical?1u:0u});
+    const std::size_t index=placements_.size()-1;
+    auto& p=placements_[index];
+    p.runtime_uid=uid;
+    p.instance_id=placements_.size();
+    p.source_variable_0=bear_pi;
+    p.source_constructed_bed=true;
+    original_sprite_states_.push_back(
+        {uid,p.object,0,p.source_frame,1.0f,p.layer,bear_pi});
+    return index;
 }
 
 // Original create_map_location branches for secret-location marker types:
@@ -2124,8 +2377,8 @@ bool WorldSystem::generate_source_road_vehicles(){
     return true;
 }
 
-bool WorldSystem::create_source_door_companions() {
-    if (!initialized_) return false;
+bool WorldSystem::create_source_door_companions(std::size_t first_index) {
+    if (!initialized_ || first_index>placements_.size()) return false;
     const auto* layout=stage1::find_layout("Map");
     if(!layout)return false;
     const auto layout_id=static_cast<std::uint16_t>(
@@ -2133,7 +2386,7 @@ bool WorldSystem::create_source_door_companions() {
     const auto buildings=find_layer_index_by_name(layout_id,"Buildings");
     if(buildings==0xffff)return false;
     const std::size_t original_count=placements_.size();
-    for(std::size_t i=0;i<original_count;++i) {
+    for(std::size_t i=first_index;i<original_count;++i) {
         // Indexed relookup is required: push_back may reallocate.
         const auto door=placements_[i];
         if(door.object!=349 || door.runtime_uid==0 ||
@@ -2234,8 +2487,12 @@ void WorldSystem::reset() noexcept {
     source_location_proposals_.clear();
     source_pond_patches_.clear();
     features_.clear();
+    feature_reload_markers_.clear();
     placements_.clear();
     original_sprite_states_.clear();
+    source_static_pending_states_.clear();
+    source_static_next_dynamic_uid_ = 1;
+    source_static_lazy_ = false;
     source_location_spawn_count_ = 0;
     generation_phase_ = 0;
     generation_level_ = 0;
@@ -2264,7 +2521,10 @@ void WorldSystem::reset() noexcept {
 
 bool WorldSystem::add_feature(const WorldFeature& f) {
     if (!initialized_ || !bounds_.contains(f.position)) return false;
+    const bool track_reload = source_static_lazy_ &&
+        feature_reload_markers_.size() == features_.size();
     features_.push_back(f);
+    if (track_reload) feature_reload_markers_.push_back(0);
     return true;
 }
 
@@ -3057,28 +3317,18 @@ bool WorldSystem::add_source_build_placement(float x,float y,std::uint8_t bear_p
        !bounds_.contains({x,y}) || bear_pi>3 ||
        original_sprite_states_.size()!=placements_.size() ||
        placements_.size()>=100000)return false;
-    const auto* map=stage1::find_layout("Map");
-    if(!map)return false;
-    const auto layout_index=static_cast<std::uint16_t>(map-stage1::kLayoutTable);
-    const auto layer=find_layer_index_by_name(layout_index,"items_on_ground");
-    if(layer==0xffff)return false;
-    const bool wire=bear_pi>=2, vertical=bear_pi==3;
-    const std::uint16_t object=wire?572:world_source::kFurnitureBed;
-    const auto frames=stage1::animations_for_object(object);
-    if(!frames.data || frames.size==0 || frames.data[0].frames<2)return false;
-    // Original object951 frame0: 37x21 with (0.5,0.5) hotspot.
-    const std::uint64_t uid=(std::uint64_t{1}<<63) |
-        static_cast<std::uint64_t>(placements_.size()+1);
-    placements_.push_back({layer,object,0,
-        x,y,0.0f,wire?(vertical?14.0f:65.0f):37.0f,
-        wire?(vertical?57.0f:11.0f):21.0f,0.0f,1.0f,1.0f,
-        wire&&!vertical?33.f/65.f:0.5f,wire?(vertical?31.f/57.f:6.f/11.f):0.5f,0,vertical?1u:0u});
-    auto& p=placements_.back();
-    p.runtime_uid=uid;
-    p.instance_id=placements_.size();
-    p.source_variable_0=bear_pi;
-    p.source_constructed_bed=true;
-    original_sprite_states_.push_back({uid,p.object,0,p.source_frame,1.0f,p.layer,bear_pi});
+    std::uint64_t uid{};
+    if(source_static_lazy_){
+        uid=kRuntimeUidGenerated|kRuntimeUidDynamic|
+            source_static_next_dynamic_uid_;
+    }else{
+        // Original object951 frame0: 37x21 with (0.5,0.5) hotspot.
+        uid=(std::uint64_t{1}<<63) |
+            static_cast<std::uint64_t>(placements_.size()+1);
+    }
+    const std::size_t index=append_source_build_placement(x,y,bear_pi,uid);
+    if(index==placements_.size()) return false;
+    if(source_static_lazy_) ++source_static_next_dynamic_uid_;
     return true;
 }
 
@@ -3106,8 +3356,40 @@ bool WorldSystem::restore_source_constructed_beds(
     const std::vector<SourceConstructedBed>& beds) noexcept {
     if(!generation_complete() || !generation_is_map_ ||
        beds.size()>256 ||
-       original_sprite_states_.size()!=placements_.size() ||
-       placements_.size()!=authored_placement_count_)return false;
+       original_sprite_states_.size()!=placements_.size())return false;
+    if(source_static_lazy_){
+        for(const auto& p:placements_)
+            if(p.source_constructed_bed) return false;
+        std::uint64_t next=1;
+        for(std::size_t i=0;i<beds.size();++i){
+            const auto& b=beds[i];
+            const std::uint64_t id=b.runtime_uid;
+            if((id&(kRuntimeUidGenerated|kRuntimeUidStaticMap|
+                    kRuntimeUidDynamic))!=
+                   (kRuntimeUidGenerated|kRuntimeUidDynamic) ||
+               b.material_variant>3 ||
+               (b.material_variant>=2 && !b.active) ||
+               !bounds_.contains({b.x,b.y})) return false;
+            for(std::size_t k=0;k<i;++k)
+                if(beds[k].runtime_uid==id) return false;
+            for(const auto& p:placements_)
+                if(p.runtime_uid==id) return false;
+            const std::uint64_t ordinal=
+                id&~(kRuntimeUidGenerated|kRuntimeUidStaticMap|
+                     kRuntimeUidDynamic);
+            if(ordinal==0) return false;
+            if(ordinal+1>next) next=ordinal+1;
+        }
+        for(const auto& b:beds){
+            const std::size_t index=append_source_build_placement(
+                b.x,b.y,b.material_variant,b.runtime_uid);
+            if(index==placements_.size()) return false;
+            if(!b.active && !dismantle_source_bed(index)) return false;
+        }
+        source_static_next_dynamic_uid_=next;
+        return true;
+    }
+    if(placements_.size()!=authored_placement_count_)return false;
     // Validate all source-created bed records before changing active world.
     for(std::size_t i=0;i<beds.size();++i){
         const auto& b=beds[i];
@@ -3130,9 +3412,9 @@ bool WorldSystem::set_linked_door_solid_present(
     if(door.object!=349 || door.linked_runtime_uid==0)return false;
     const std::uint64_t uid=door.linked_runtime_uid;
     if((uid&(std::uint64_t{1}<<63))==0)return false;
-    const std::uint64_t slot=uid&~(std::uint64_t{1}<<63);
-    if(slot==0 || slot>placements_.size())return false;
-    auto& solid=placements_[static_cast<std::size_t>(slot-1)];
+    const std::size_t solid_index=placement_index_by_runtime_uid(uid);
+    if(solid_index>=placements_.size())return false;
+    auto& solid=placements_[solid_index];
     if(solid.object!=world_source::door_solid348::kObject ||
        solid.runtime_uid!=uid ||
        solid.linked_runtime_uid!=door.runtime_uid)return false;
@@ -3204,10 +3486,8 @@ bool WorldSystem::set_placement_sprite_state(
         // parked native placement preserves source UID/save identity;
         // transparent 348 has no collision and cannot be rendered.
         const std::uint64_t linked=placement.linked_runtime_uid;
-        const auto companion_index=static_cast<std::size_t>(
-            (linked&~(std::uint64_t{1}<<63))-1);
-        if((linked&(std::uint64_t{1}<<63))!=0 &&
-           companion_index<placements_.size()){
+        const auto companion_index=placement_index_by_runtime_uid(linked);
+        if(companion_index<placements_.size()){
             auto& candidate=placements_[companion_index];
             if(candidate.runtime_uid==linked &&
                candidate.object==world_source::door_solid348::kObject &&
@@ -3234,14 +3514,24 @@ std::vector<WorldSpriteState> WorldSystem::capture_sprite_states() const {
         const auto& p=placements_[i];
         if(p.source_constructed_bed)continue; // full dynamic records in save
         const auto& base=original_sprite_states_[i];
-        if (p.source_animation==base.animation &&
-            p.source_frame==base.frame && p.opacity==base.opacity &&
-            p.layer==base.layer &&
-            p.source_variable_0==base.source_variable_0 &&
-            p.source_initial_loot_consumed==base.source_initial_loot_consumed &&
-            p.source_pump_fraction==base.source_pump_fraction) continue;
-        result.push_back({p.runtime_uid,p.object,p.source_animation,
-                          p.source_frame,p.opacity,p.layer,p.source_variable_0,p.source_initial_loot_consumed,p.source_pump_fraction});
+        if (sprite_state_matches_baseline(p,base)) continue;
+        result.push_back(sprite_state_from_placement(p));
+    }
+    if(source_static_lazy_){
+        std::vector<WorldSpriteState> pending;
+        pending.reserve(source_static_pending_states_.size());
+        for(const auto& entry:source_static_pending_states_)
+            pending.push_back(entry.second);
+        std::sort(pending.begin(),pending.end(),
+            [](const WorldSpriteState& a,const WorldSpriteState& b){
+                return a.runtime_uid<b.runtime_uid;
+            });
+        for(const auto& state:pending){
+            bool loaded=false;
+            for(const auto& p:placements_)
+                if(p.runtime_uid==state.runtime_uid){loaded=true;break;}
+            if(!loaded) result.push_back(state);
+        }
     }
     return result;
 }
@@ -3260,19 +3550,17 @@ bool WorldSystem::restore_sprite_states(
     const std::vector<WorldSpriteState>& states) noexcept {
     if (!generation_complete() ||
         original_sprite_states_.size()!=placements_.size()) return false;
+    const bool lazy_static=source_static_lazy_;
     // Fully validate every requested state BEFORE changing any placement.
     // Reject unknown/duplicate runtime IDs, mismatched original object
     // types and unsupported atlas frames; do not corrupt the loaded world.
+    std::vector<WorldSpriteState> deferred;
     for (std::size_t j=0;j<states.size();++j) {
         const auto& state=states[j];
         if (state.runtime_uid==0 || !std::isfinite(state.opacity) ||
             state.opacity<0.0f || state.opacity>1.0f) return false;
         for (std::size_t k=0;k<j;++k)
             if (states[k].runtime_uid==state.runtime_uid) return false;
-        const auto it=std::find_if(placements_.begin(),placements_.end(),
-            [&](const WorldPlacement& p){return p.runtime_uid==state.runtime_uid;});
-        if (it==placements_.end() || it->object!=state.object) return false;
-        if(state.source_initial_loot_consumed && !it->source_initial_loot_trigger && !it->source_secret_house_drop)return false;
         const auto frames=stage1::animations_for_object(state.object);
         if (!frames.data || state.animation>=frames.size ||
             state.frame>=frames.data[state.animation].frames) return false;
@@ -3286,6 +3574,29 @@ bool WorldSystem::restore_sprite_states(
             if(!map)return false;
             const auto layout=static_cast<std::uint16_t>(map-stage1::kLayoutTable);
             if(!stage1::find_layer(layout,state.layer))return false;
+        }
+        const auto index=placement_index_by_runtime_uid(state.runtime_uid);
+        if(index<placements_.size()){
+            const auto& placed=placements_[index];
+            if(placed.object!=state.object) return false;
+            if(state.source_initial_loot_consumed &&
+               !placed.source_initial_loot_trigger &&
+               !placed.source_secret_house_drop)return false;
+        }else{
+            if(!lazy_static ||
+               (state.runtime_uid&(kRuntimeUidGenerated|kRuntimeUidStaticMap))!=
+                   (kRuntimeUidGenerated|kRuntimeUidStaticMap)) return false;
+            const std::uint64_t local=
+                state.runtime_uid&kStaticLocationUidLocalMask;
+            const std::uint64_t marker_index=
+                (state.runtime_uid>>kStaticLocationUidLocalBits)&0xffffu;
+            if(local==0 || marker_index==0 ||
+               marker_index>map_markers_.size()) return false;
+            const auto& marker=map_markers_[static_cast<std::size_t>(marker_index-1)];
+            const auto* world=unity_302_map_chernarus64();
+            if(!world || !unity_302_map_find_place(
+                   *world,marker.cell_x,marker.cell_y)) return false;
+            deferred.push_back(state);
         }
     }
     // An empty snapshot resets all visual states to the source-generated
@@ -3308,37 +3619,25 @@ bool WorldSystem::restore_sprite_states(
             placed.source_bunker_fade_initial_opacity=1.0f;
         }
     }
-    for(const auto& state:states)
-        for(auto& p:placements_)
-            if(p.runtime_uid==state.runtime_uid) {
-                apply_source_building_frame_geometry(p,state.animation,state.frame);
-                p.source_animation=state.animation;
-                p.source_frame=state.frame;
-                p.opacity=state.opacity;
-                p.source_initial_loot_consumed=state.source_initial_loot_consumed;
-                p.source_pump_fraction=state.source_pump_fraction;
-                if(state.layer!=0xffff)p.layer=state.layer;
-                if(state.source_variable_0!=~std::uint64_t{0})
-                    p.source_variable_0=state.source_variable_0;
-                if(p.object==world_source::kSourceBunkerLootbox){
-                    p.source_variable_1=
-                        p.source_frame==world_source::kSourceBunkerLootboxOpenedFrame?1u:0u;
-                    p.source_bunker_fade_initial_opacity=1.0f;
-                    // Older visual saves contain opacity but no wait timer.
-                    // Resume a partial fade; a fully opaque opened box restarts its wait.
-                    p.source_bunker_fade_elapsed=p.source_variable_1 && p.opacity<1.0f
-                        ?world_source::kSourceBunkerBoxFadeWait+(1.0f-p.opacity)*world_source::kSourceBunkerBoxFadeOut:0.0f;
-                }
-                break;
-            }
+    if(lazy_static) source_static_pending_states_.clear();
+    for(const auto& state:states){
+        const auto index=placement_index_by_runtime_uid(state.runtime_uid);
+        if(index<placements_.size()){
+            apply_sprite_state(placements_[index],state);
+            if(placements_[index].source_initial_loot_consumed &&
+               !placements_[index].source_initial_loot_trigger &&
+               !placements_[index].source_secret_house_drop)
+                placements_[index].source_initial_loot_consumed=false;
+        }
+    }
+    for(const auto& state:deferred)
+        source_static_pending_states_[state.runtime_uid]=state;
     // Companion visibility is derived from its linked source door frame.
     // This also repairs pre-companion v1 saves that only stored object 349.
     for(const auto& door:placements_) {
         if(door.object!=349 || !door.linked_runtime_uid)continue;
         const std::uint64_t linked=door.linked_runtime_uid;
-        if((linked&(std::uint64_t{1}<<63))==0)continue;
-        const auto index=static_cast<std::size_t>(
-            (linked&~(std::uint64_t{1}<<63))-1);
+        const auto index=placement_index_by_runtime_uid(linked);
         if(index>=placements_.size())continue;
         auto& solid=placements_[index];
         if(solid.runtime_uid==linked &&
@@ -3446,6 +3745,7 @@ bool WorldSystem::start_source_location_reload(WorldPoint player) noexcept {
     if(source_active_location_events_ &&
        source_map_options_.map_static == kSourceMapStaticNone)
         source_pending_location_creation_=source_active_locations_;
+    if(source_static_lazy_ && !refresh_static_map_locations()) return false;
     source_reload_anchor_=player;
     source_reload_started_=true;
     return true;
@@ -3465,6 +3765,9 @@ bool WorldSystem::update_source_location_reload(WorldPoint actor,float seconds) 
     source_reload_anchor_=actor;
     const auto previous=source_active_locations_;
     select_source_active_locations(actor,1800.0f);
+    if(source_static_lazy_){
+        return refresh_static_map_locations();
+    }
     // New-generation maps apply the source's transient instance lifetime
     // to the stable native cache. Earlier saves retain their prior behavior.
     if(source_category7_events_)replay_source_location_transitions(previous);
@@ -3502,8 +3805,8 @@ void WorldSystem::replay_source_location_transitions(
         p.source_overlap_rejected=false;
         const auto linked_index=[&](std::uint64_t uid)->const WorldPlacement*{
             if(!(uid&(std::uint64_t{1}<<63)))return nullptr;
-            const auto slot=uid&~(std::uint64_t{1}<<63);
-            return slot>0 && slot<=placements_.size()?&placements_[slot-1]:nullptr;
+            const std::size_t index=placement_index_by_runtime_uid(uid);
+            return index<placements_.size()?&placements_[index]:nullptr;
         };
         const auto tree=[](std::uint16_t obj){return obj==210 || world_source::source_tree_impact_point(obj)!=nullptr;};
         const auto* link=linked_index(p.linked_runtime_uid);
@@ -3528,9 +3831,10 @@ void WorldSystem::replay_source_location_transitions(
         if(p.object!=349 || !p.source_reload_marker || p.source_reload_marker>previous.size())continue;
         const auto owner=p.source_reload_marker-1;
         if(!previous[owner] || source_active_locations_[owner])continue;
-        const auto slot=p.linked_runtime_uid&~(std::uint64_t{1}<<63);
-        if((p.linked_runtime_uid&(std::uint64_t{1}<<63)) && slot>0 && slot<=placements_.size()){
-            auto& solid=placements_[slot-1];
+        const std::size_t solid_index=
+            placement_index_by_runtime_uid(p.linked_runtime_uid);
+        if(solid_index<placements_.size()){
+            auto& solid=placements_[solid_index];
             if(solid.object==348 && solid.linked_runtime_uid==p.runtime_uid)
                 (void)sync_source_door_solid_placement(p,solid);
         }
@@ -3620,9 +3924,10 @@ bool WorldSystem::execute_source_location_creation(items::GroundLootSystem& grou
                     if(!world_source::source_tree_creation_rejects_overlap(p,target))continue;
                     p.source_overlap_rejected=true;
                     const auto uid=p.linked_runtime_uid;
-                    const auto slot=uid&~(std::uint64_t{1}<<63);
-                    if((uid&(std::uint64_t{1}<<63)) && slot>0 && slot<=placements_.size()){
-                        auto& solid=placements_[slot-1];
+                    const std::size_t solid_index=
+                        placement_index_by_runtime_uid(uid);
+                    if(solid_index<placements_.size()){
+                        auto& solid=placements_[solid_index];
                         if((solid.object==345 || solid.object==348) &&
                            solid.linked_runtime_uid==p.runtime_uid)
                             solid.source_overlap_rejected=true;

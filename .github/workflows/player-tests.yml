@@ -142,6 +142,7 @@ jobs:
           python3 tools/stage2/build_source_combat_catalog.py
           python3 tools/stage2/build_source_ballistics_catalog.py
           python3 tools/stage2/build_unity_302_weapon_catalog.py
+          python3 tools/stage2/build_unity_302_equipment_catalog.py
           python3 tools/stage2/build_unity_302_map_catalog.py
           python3 tools/stage2/audit_wear_rule_source.py
           python3 tools/stage2/build_item_effect_catalog.py
@@ -785,8 +786,10 @@ jobs:
           python3 tools/stage2/build_source_combat_catalog.py --check
           python3 tools/stage2/build_source_ballistics_catalog.py --check
           python3 tools/stage2/build_unity_302_weapon_catalog.py --check
+          python3 tools/stage2/build_unity_302_equipment_catalog.py --check
           python3 tests/test_source_combat_source.py
           python3 tests/test_unity_302_weapon_source.py
+          python3 tests/test_unity_302_equipment_source.py
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
             tests/source_combat_tests.cpp -o source_combat_tests
           ./source_combat_tests

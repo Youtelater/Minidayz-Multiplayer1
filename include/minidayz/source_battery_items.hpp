@@ -1,6 +1,7 @@
 #pragma once
 
 #include "minidayz/source_map_reveal_items.hpp"
+#include "minidayz/unity_302_equipment.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -161,7 +162,8 @@ constexpr const SourceHeadgearMapping* source_headgear_mapping(
 }
 
 constexpr bool source_headgear_accepts_9v_battery(int player_var7) noexcept {
-    return source_headgear_mapping(player_var7) != nullptr;
+    return source_headgear_mapping(player_var7) != nullptr ||
+           unity_302_headgear_accepts_9v_battery_var7(player_var7);
 }
 
 struct SourceHeadgearBatteryState {
