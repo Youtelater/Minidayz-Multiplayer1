@@ -17,6 +17,8 @@
 #include "minidayz/source_loot_reach.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/source_furniture_interaction.hpp"
+#include "minidayz/source_lockpick.hpp"
+#include "minidayz/source_flag_pole.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_box_simple_drops.hpp"
 #include "minidayz/source_world_event_effects.hpp"
@@ -3209,6 +3211,7 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
+        if(source_lockpick_.active)return false;
         // Root 232516318587852 / 756145068997474 / 137428321251603: a CBRN
         // Suit 415 supplies the reinforced suit's independent liner var20
         // from its own var6. The decoded event contains no removal of
@@ -3221,6 +3224,10 @@ public:
             source_survival_.check_isolation_gear(isolation_gear_ready());
             return true;
         }
+        if(!secondary && item_id==minidayz::world_source::kSourceLockpickItem)
+            return use_source_lockpick(slot);
+        if(item_id==minidayz::world_source::kSourceFlagPoleKitItem)
+            return use_source_flag_pole_kit(slot);
         if(item_id==70 && !secondary){
             if(!world_ready_ || source_bed_build_.active || bridge_crossing_.active() ||
                item_use_runtime_.busy() || !player_.state().alive)return false;
@@ -4690,7 +4697,8 @@ public:
         // Original map is a Pad page (Pad_current_tab 4), so the world
         // keeps running and the survivor can still move and run while the
         // map is open. Y opens and closes the map; B stays the run button.
-        if ((input.pressed & KEY_Y) && !source_bed_build_.active && !nearby_open_) {
+        if ((input.pressed & KEY_Y) && !source_bed_build_.active &&
+            !source_lockpick_.active && !nearby_open_) {
             minimap_open_=!minimap_open_;
             touch_down_=input.touching;
             return;
@@ -5522,6 +5530,7 @@ public:
         // before changing door 349 frame. Complete those waits once per
         // game tick; original WAV dispatch follows the committed change.
         advance_source_door_waits(dt);
+        advance_source_lockpick(dt);
         advance_source_furniture_wait(dt);
         advance_source_radiation_terminal(dt);
         advance_source_sleep_wait(dt);
@@ -5531,17 +5540,20 @@ public:
         // inventing full Construct touchscreen pathfinding. A selected item
         // retains its own independent inventory-use action above.
         if ((input.pressed & KEY_A) && !inventory_a && selected_inventory_slot_ < 0 &&
-            !source_bed_build_.active && !source_pump_pending_.runtime_uid &&
+            !source_bed_build_.active && !source_lockpick_.active &&
+            !source_pump_pending_.runtime_uid &&
             !request_source_manual_door() &&
             !request_source_car_trunk() &&
             !request_source_radiation_terminal())
             request_source_furniture();
         if ((input.pressed & KEY_X) && !inventory_x && selected_inventory_slot_ < 0 &&
-            !source_bed_build_.active && !request_source_bed_dismantle() &&
+            !source_bed_build_.active && !source_lockpick_.active &&
+            !request_source_bed_dismantle() &&
             !source_pump_pending_.runtime_uid)
             chop_facing_tree();
         update_source_automatic_doors();
-        if(source_bed_build_.active || source_pump_pending_.runtime_uid ||
+        if(source_bed_build_.active || source_lockpick_.active ||
+           source_pump_pending_.runtime_uid ||
            source_terminal_wait_.active || source_refuel_wait_>0.0f ||
            item_use_runtime_.using_item_animation() ||
            step4b_lock_seconds_>0.0f ||
@@ -7867,16 +7879,23 @@ public:
             // on Buildings layer41; use its exact original atlas rectangle.
             if(source_bed_build_.active) {
                 const auto& ghost=source_bed_build_;
-                const bool wire=ghost.variant>=2;
-                const bool valid=wire ? wire_site_valid(ghost.x,ghost.y,ghost.variant==3) : source_bed_build_site_valid(ghost.x,ghost.y);
+                const bool flag=ghost.variant==minidayz::world_source::kSourceFlagBuildVariant;
+                const bool wire=ghost.variant==2 || ghost.variant==3;
+                const bool valid=flag ? flag_pole_site_valid(ghost.x,ghost.y) :
+                    wire ? wire_site_valid(ghost.x,ghost.y,ghost.variant==3) :
+                    source_bed_build_site_valid(ghost.x,ghost.y);
                 if(!wire || !ghost.confirmed)(void)renderer.draw_source_sprite(
                     minidayz::world_source::kSourceBedGhostObject,0,
-                    wire?ghost.variant:minidayz::world_source::kSourceBedGhostFrame,
+                    flag?minidayz::world_source::kSourceFlagGhostFrame:
+                        wire?ghost.variant:minidayz::world_source::kSourceBedGhostFrame,
                     ghost.x,ghost.y,1.0f,1.0f,
                     minidayz::world_source::source_world_layer_depth(41,0,1),
                     0.0f,valid?0.90f:0.45f);
-                renderer.draw_text(wire ? (ghost.confirmed?"DEPLOYING WIRE":"X ROTATE / A PLACE / B CANCEL") : ghost.confirmed?
-                    "BED: BUILDING (3s)":
+                renderer.draw_text(
+                    flag ? (ghost.confirmed?"FLAG POLE: BUILDING (1s)":
+                            valid?"A PLACE / B CANCEL":"FLAG POLE: INVALID SITE") :
+                    wire ? (ghost.confirmed?"DEPLOYING WIRE":"X ROTATE / A PLACE / B CANCEL") :
+                    ghost.confirmed?"BED: BUILDING (3s)":
                     valid?"A PLACE / B CANCEL":"NEAR HOUSE WALL: A CHECK",
                     ghost.x-45.0f,ghost.y-34.0f,0.18f);
             }
@@ -8581,6 +8600,8 @@ private:
                     if(source_accessory_slot(id)>=0)label="Equip";
                     if(source_inner_headgear(id))label="Equip";
                     if(id==70)label="Deploy";
+                    if(id==minidayz::world_source::kSourceLockpickItem ||
+                       id==minidayz::world_source::kSourceFlagPoleKitItem)label="Use";
                     if(id==120)label="Use";
                     // Root item 45 has no stat row but a verified activation.
                     if(id==45)label="Use";
@@ -8608,6 +8629,7 @@ private:
                 }else{
                     if(source_water_charge_per_unit(id))label="Fill with water";
                     if(id==kOriginalCivilianTentItemId || id==kOriginalSuppliesStashItemId)label="Deploy";
+                    if(id==minidayz::world_source::kSourceFlagPoleKitItem)label="Use";
                     if(id==26 && item->count>=3)label="Craft rope";
                     if(id==40)label="Bag pig";
                     if(id==22)label="Charge battery";
@@ -9589,7 +9611,7 @@ private:
         guards.item_lock=item_use_runtime_.busy() || source_refuel_wait_>0.0f;
         guards.inventory_reloader=reload_timeline_.busy();
         guards.building_mode=source_bed_build_.active ||
-            source_bed_dismantle_.runtime_uid!=0;
+            source_lockpick_.active || source_bed_dismantle_.runtime_uid!=0;
         return guards.clear();
     }
     minidayz::items::SourceRadiationTerminal::Snapshot
@@ -9991,6 +10013,212 @@ private:
         return true;
     }
 
+    bool source_house_door_locked(std::uint64_t uid) const noexcept {
+        return uid!=0 && std::find(source_locked_house_doors_.begin(),
+            source_locked_house_doors_.end(),uid)!=source_locked_house_doors_.end();
+    }
+
+    void toggle_source_house_door_lock(std::uint64_t uid) noexcept {
+        if(!uid)return;
+        const auto it=std::find(source_locked_house_doors_.begin(),
+                                source_locked_house_doors_.end(),uid);
+        if(it==source_locked_house_doors_.end())
+            source_locked_house_doors_.push_back(uid);
+        else source_locked_house_doors_.erase(it);
+    }
+
+    bool return_source_lockpick_item() noexcept {
+        using namespace minidayz::world_source;
+        if(inventory_.add(kSourceLockpickItem,1))return true;
+        return ground_loot_.add(minidayz::items::GroundItem{
+            kSourceLockpickItem,1},player_.state().x,player_.state().y);
+    }
+
+    void refund_source_flag_pole_kit(std::size_t slot) noexcept {
+        using namespace minidayz::world_source;
+        if(slot<inventory_.capacity() &&
+           inventory_.add_to_slot(slot,kSourceFlagPoleKitItem,1))return;
+        if(inventory_.add(kSourceFlagPoleKitItem,1))return;
+        const auto& actor=player_.state();
+        (void)ground_loot_.add(minidayz::items::GroundItem{
+            kSourceFlagPoleKitItem,1},actor.x,actor.y);
+    }
+
+    bool flag_pole_site_valid(float x,float y) const noexcept {
+        using namespace minidayz::world_source;
+        if(!world_ready_ || !world_.bounds().contains({x,y}) ||
+           !source_flag_pole_site_within_range(
+               player_.state().x,player_.state().y,x,y))return false;
+        minidayz::WorldPlacement ghost{};
+        ghost.layer=41; // original "Buildings" layer
+        ghost.object=kSourceFlagGhostObject;
+        ghost.source_frame=kSourceFlagGhostFrame;
+        ghost.width=kSourceFlagGhostWidth;
+        ghost.height=kSourceFlagGhostHeight;
+        ghost.origin_x=kSourceFlagGhostOriginX;
+        ghost.origin_y=kSourceFlagGhostOriginY;
+        ghost.opacity=1.0f;
+        ghost.x=x;ghost.y=y;
+        for(const auto i:wire_site_obstacles_){
+            const auto* obstacle=world_.placement(i);
+            if(obstacle && world_.source_placement_active(*obstacle) &&
+               source_house_sprites_overlap(ghost,*obstacle))return false;
+        }
+        const float left=x-ghost.width*ghost.origin_x;
+        const float top=y-ghost.height*ghost.origin_y;
+        const float side=std::min(ghost.width,ghost.height);
+        const float length=std::max(ghost.width,ghost.height);
+        for(float offset=0;offset<length;offset+=side){
+            const float along=std::min(offset,length-side);
+            const float cx=left+side/2+along;
+            const float cy=top+side/2;
+            if(terrain_collision_.tilemap_overlaps(208,cx,cy,side/2) ||
+               terrain_collision_.tilemap_overlaps(211,cx,cy,side/2) ||
+               world_.source_pond_overlaps(cx,cy,side/2))return false;
+        }
+        return true;
+    }
+
+    bool use_source_lockpick(std::size_t slot) noexcept {
+        using namespace minidayz::world_source;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourceLockpickItem)return false;
+        if(!world_ready_ || !player_.state().alive ||
+           source_bed_build_.active || source_lockpick_.active ||
+           bridge_crossing_.active() || item_use_runtime_.busy())return false;
+        const auto& actor=player_.state();
+        std::size_t gate_index=world_.placement_count();
+        float gate_distance=std::numeric_limits<float>::max();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || p->object!=kSourceLockpickGate ||
+               !world_.source_placement_active(*p) ||
+               !source_lockpick_gate_target(
+                   p->source_frame,p->source_variable_1))continue;
+            const float d=std::hypot(p->x-actor.x,p->y-actor.y);
+            if(source_lockpick_target_in_range(true,d) && d<gate_distance){
+                gate_index=i;gate_distance=d;
+            }
+        }
+        if(gate_index!=world_.placement_count()){
+            const auto* gate=world_.placement(gate_index);
+            if(!gate || !gate->runtime_uid)return false;
+            if(source_lockpick_gate_digital_refusal(
+                   gate->source_variable_1,gate->source_variable_3)){
+                source_furniture_feedback_=kSourceLockpickDigitalMessage;
+                source_furniture_feedback_seconds_=3.0f;
+                return true;
+            }
+            if(!inventory_.remove(slot,1))return false;
+            source_lockpick_={true,kSourceLockpickTotalSeconds,1,gate->runtime_uid};
+            source_furniture_feedback_="";
+            source_furniture_feedback_seconds_=0.0f;
+            return true;
+        }
+        std::size_t door_index=world_.placement_count();
+        float door_distance=std::numeric_limits<float>::max();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || p->object!=kSourceLockpickHouseDoor ||
+               !world_.source_placement_active(*p) ||
+               !source_lockpick_door_target(p->source_frame))continue;
+            const float d=std::hypot(p->x-actor.x,p->y-actor.y);
+            if(source_lockpick_target_in_range(false,d) && d<door_distance){
+                door_index=i;door_distance=d;
+            }
+        }
+        if(door_index!=world_.placement_count()){
+            const auto* door=world_.placement(door_index);
+            if(!door || !door->runtime_uid)return false;
+            if(!inventory_.remove(slot,1))return false;
+            source_lockpick_={true,kSourceLockpickTotalSeconds,2,door->runtime_uid};
+            source_furniture_feedback_="";
+            source_furniture_feedback_seconds_=0.0f;
+            return true;
+        }
+        source_furniture_feedback_=kSourceLockpickHintMessage;
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+
+    void advance_source_lockpick(float dt) noexcept {
+        using namespace minidayz::world_source;
+        if(!source_lockpick_.active)return;
+        if(!std::isfinite(dt) || dt<0.0f)return;
+        source_lockpick_.remaining-=dt;
+        if(source_lockpick_.remaining>0.0f)return;
+        const auto pending=source_lockpick_;
+        source_lockpick_={};
+        std::size_t index=world_.placement_count();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(p && p->runtime_uid==pending.runtime_uid){index=i;break;}
+        }
+        if(pending.target==1){
+            if(index==world_.placement_count())return;
+            const auto* gate=world_.placement(index);
+            if(!gate || gate->object!=kSourceLockpickGate ||
+               !source_lockpick_gate_target(
+                   gate->source_frame,gate->source_variable_1))return;
+            const auto roll=static_cast<std::uint32_t>(
+                world_.source_random()()%101u);
+            switch(source_lockpick_roll(roll)){
+            case SourceLockpickRoll::success:
+                (void)return_source_lockpick_item();
+                (void)world_.open_source_picked_gate(
+                    index,pending.runtime_uid);
+                source_furniture_feedback_=kSourceLockpickSuccessMessage;
+                break;
+            case SourceLockpickRoll::held:
+                (void)return_source_lockpick_item();
+                source_furniture_feedback_=kSourceLockpickHeldMessage;
+                break;
+            case SourceLockpickRoll::broke:
+                source_furniture_feedback_=kSourceLockpickBrokeMessage;
+                break;
+            }
+            source_furniture_feedback_seconds_=3.0f;
+            return;
+        }
+        if(pending.target==2){
+            if(index==world_.placement_count())return;
+            const auto* door=world_.placement(index);
+            if(!door || door->object!=kSourceLockpickHouseDoor ||
+               door->source_frame!=0u)return;
+            const bool locked=source_house_door_locked(pending.runtime_uid);
+            const auto action=source_lockpick_door_action(locked);
+            if(action==SourceHouseDoorLockAction::none)return;
+            toggle_source_house_door_lock(pending.runtime_uid);
+            source_furniture_feedback_=
+                action==SourceHouseDoorLockAction::pick
+                    ?"HOUSE DOOR UNLOCKED":"HOUSE DOOR LOCKED";
+            source_furniture_feedback_seconds_=3.0f;
+        }
+    }
+
+    bool use_source_flag_pole_kit(std::size_t slot) noexcept {
+        using namespace minidayz::world_source;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kSourceFlagPoleKitItem)
+            return false;
+        if(!world_ready_ || !player_.state().alive ||
+           source_bed_build_.active || source_bed_dismantle_.runtime_uid ||
+           source_lockpick_.active || bridge_crossing_.active() ||
+           item_use_runtime_.busy() || reload_timeline_.busy())return false;
+        const auto& actor=player_.state();
+        const float x=actor.x+50.0f,y=actor.y;
+        if(!world_.bounds().contains({x,y}))return false;
+        // item_activate returns -1, so the caller removes one kit before
+        // Building_mode(22). Cancel child 7330696568217781 refunds it.
+        if(!inventory_.remove(slot,1))return false;
+        source_bed_build_={true,false,kSourceFlagBuildVariant,x,y,0.0f};
+        source_bed_build_.wire_slot=slot;
+        selected_inventory_slot_=-1;
+        source_furniture_feedback_="FLAG POLE: MOVE, A PLACE, B CANCEL";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+
     bool source_bed_build_site_valid(float x,float y) const noexcept {
         using namespace minidayz::world_source;
         if(!world_ready_ || !world_.bounds().contains({x,y}) ||
@@ -10064,10 +10292,15 @@ private:
 
     void advance_source_bed_build(const minidayz::InputState& input,
                                   float dt) noexcept {
+        using namespace minidayz::world_source;
         if(!source_bed_build_.active)return;
         auto& build=source_bed_build_;
         if(!build.confirmed){
-            if(input.pressed & KEY_B){build={};return;}
+            if(input.pressed & KEY_B){
+                if(build.variant==kSourceFlagBuildVariant)
+                    refund_source_flag_pole_kit(build.wire_slot);
+                build={};return;
+            }
             float mx=static_cast<float>(input.circle.dx)/156.0f;
             float my=-static_cast<float>(input.circle.dy)/156.0f;
             if(input.held & KEY_DLEFT)mx-=1.0f;
@@ -10077,11 +10310,22 @@ private:
             const float speed=100.0f; // same native source 100 movement
             build.x+=mx*std::max(0.0f,dt)*speed;
             build.y+=my*std::max(0.0f,dt)*speed;
-            if(build.variant>=2){
+            if(build.variant==2 || build.variant==3){
                 if(input.pressed & KEY_X)build.variant=build.variant==2?3:2;
                 if((input.pressed & KEY_A) && wire_site_valid(build.x,build.y,build.variant==3)){
                     build.confirmed=true;
                     build.remaining=3.0f;
+                }
+                return;
+            }
+            if(build.variant==kSourceFlagBuildVariant){
+                if(input.pressed & KEY_A){
+                    if(flag_pole_site_valid(build.x,build.y)){
+                        build.confirmed=true;
+                        build.remaining=kSourceFlagBuildDelay;
+                        source_furniture_feedback_="FLAG POLE: BUILDING (1s)";
+                    }else source_furniture_feedback_="FLAG POLE: INVALID SITE";
+                    source_furniture_feedback_seconds_=3.0f;
                 }
                 return;
             }
@@ -10101,7 +10345,19 @@ private:
         if(build.remaining>0.0f)return;
         auto inventory_after=inventory_;
         const auto x=build.x,y=build.y;
-        if(build.variant>=2){
+        if(build.variant==kSourceFlagBuildVariant){
+            if(flag_pole_site_valid(x,y) && world_.add_source_flag_pole(x,y)){
+                visibility_index_.rebuild(world_);
+                source_furniture_feedback_="FLAG POLE BUILT";
+            }else{
+                refund_source_flag_pole_kit(build.wire_slot);
+                source_furniture_feedback_="FLAG POLE BUILD CANCELLED";
+            }
+            source_furniture_feedback_seconds_=3.0f;
+            build={};
+            return;
+        }
+        if(build.variant==2 || build.variant==3){
             const auto* wire=inventory_after.slot(build.wire_slot);
             if(wire && wire->item_id==70 && inventory_after.remove(build.wire_slot,1) &&
                wire_site_valid(x,y,build.variant==3) &&
@@ -10395,6 +10651,8 @@ private:
 
     void rebuild_source_automatic_doors() {
         source_door_indices_.clear();
+        source_locked_house_doors_.clear();
+        source_lockpick_={};
         for(std::size_t i=0;i<world_.placement_count();++i){
             const auto* p=world_.placement(i);
             if(p && p->object==349)
@@ -10440,7 +10698,8 @@ private:
                source_door_changed_this_tick_[slot] ||
                source_door_waits_[slot].effect!=AutomaticDoorEffect::none)continue;
             const auto* p=world_.placement(source_door_indices_[slot]);
-            if(!p || !world_.source_placement_active(*p) || p->source_frame>1 || !p->runtime_uid)continue;
+            if(!p || !world_.source_placement_active(*p) || p->source_frame>1 ||
+               !p->runtime_uid || source_house_door_locked(p->runtime_uid))continue;
             const auto* frame=source_door_point(p->source_animation,p->source_frame);
             if(!frame || !source_door_overlaps_player(*p,*frame,actor))continue;
             const float d=std::hypot(p->x-actor.x,p->y-actor.y);
@@ -10517,7 +10776,8 @@ private:
                 continue;
             const auto index=source_door_indices_[slot];
             const auto* p=world_.placement(index);
-            if(!p || !world_.source_placement_active(*p))continue;
+            if(!p || !world_.source_placement_active(*p) ||
+               source_house_door_locked(p->runtime_uid))continue;
             // Check the real source door dimensions and hotspot, not a
             // guessed 96px range that can suppress large doors and their
             // original wood/metal open/close sound events.
@@ -10981,6 +11241,14 @@ private:
     };
     SourceBedBuild source_bed_build_{};
     SourceBedDismantle source_bed_dismantle_{};
+    struct SourceLockpickAction {
+        bool active{};
+        float remaining{};
+        std::uint8_t target{};
+        std::uint64_t runtime_uid{};
+    };
+    SourceLockpickAction source_lockpick_{};
+    std::vector<std::uint64_t> source_locked_house_doors_{};
     struct SourceSleepWait {
         std::uint64_t runtime_uid{};
         float remaining{};

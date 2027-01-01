@@ -19,6 +19,8 @@
 #include "minidayz/generated/source_family_members.hpp"
 #include "minidayz/generated/source_building_frame_geometry.hpp"
 #include "minidayz/source_furniture_interaction.hpp"
+#include "minidayz/source_flag_pole.hpp"
+#include "minidayz/source_lockpick.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_crash_site_geometry.hpp"
 #include "minidayz/source_road_vehicle_geometry.hpp"
@@ -3330,6 +3332,62 @@ bool WorldSystem::add_source_build_placement(float x,float y,std::uint8_t bear_p
     if(index==placements_.size()) return false;
     if(source_static_lazy_) ++source_static_next_dynamic_uid_;
     return true;
+}
+
+bool WorldSystem::add_source_flag_pole(float x,float y) noexcept {
+    if(!generation_complete() || !generation_is_map_ ||
+       !bounds_.contains({x,y}) ||
+       original_sprite_states_.size()!=placements_.size() ||
+       placements_.size()>=100000)return false;
+    const auto* map=stage1::find_layout("Map");
+    if(!map)return false;
+    const auto layout_index=static_cast<std::uint16_t>(
+        map-stage1::kLayoutTable);
+    const auto layer=find_layer_index_by_name(
+        layout_index,world_source::kSourceFlagPoleLayer);
+    if(layer==0xffff)return false;
+    const auto frames=stage1::animations_for_object(
+        world_source::kSourceFlagPoleObject);
+    if(!frames.data || frames.size==0 || frames.data[0].frames<1)
+        return false;
+    std::uint64_t uid{};
+    if(source_static_lazy_){
+        uid=kRuntimeUidGenerated|kRuntimeUidDynamic|
+            source_static_next_dynamic_uid_;
+    }else{
+        uid=(std::uint64_t{1}<<63) |
+            static_cast<std::uint64_t>(placements_.size()+1);
+    }
+    placements_.push_back({layer,world_source::kSourceFlagPoleObject,0,
+        x,y,0.0f,world_source::kSourceFlagPoleWidth,
+        world_source::kSourceFlagPoleHeight,0.0f,1.0f,1.0f,
+        world_source::kSourceFlagPoleOriginX,
+        world_source::kSourceFlagPoleOriginY,0,0u});
+    auto& p=placements_.back();
+    p.runtime_uid=uid;
+    p.instance_id=placements_.size();
+    p.source_variable_0=0;
+    p.source_variable_1=0;
+    p.source_variable_2=0;
+    p.source_variable_3=0;
+    original_sprite_states_.push_back({uid,p.object,0,0,1.0f,layer,0});
+    if(source_static_lazy_) ++source_static_next_dynamic_uid_;
+    return true;
+}
+
+bool WorldSystem::open_source_picked_gate(
+    std::size_t index,std::uint64_t uid) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.runtime_uid!=uid || gate.object!=world_source::kSourceLockpickGate ||
+       gate.source_frame!=0u || gate.source_variable_1==0u)return false;
+    // gate_rmlock 6500187344757719 clears codelock variables 1/2/3;
+    // gate_open 2420586229751696 then changes the gate frame to open.
+    gate.source_variable_1=0;
+    gate.source_variable_2=0;
+    gate.source_variable_3=0;
+    return set_placement_sprite_state(
+        index,gate.source_animation,1u,gate.opacity);
 }
 
 bool WorldSystem::dismantle_source_bed(std::size_t index) noexcept {

@@ -1,5 +1,5 @@
 {
-  "source": "Unity 3.0.2 decoded project object definitions for changed/new accessory, gear, weapon and Tarkov item sprites",
+  "source": "Unity 3.0.2 decoded project object definitions for changed/new accessory, gear, weapon, Tarkov item and flag/ghost sprites",
   "objects": [
     {
       "object": 1092,
@@ -6724,6 +6724,304 @@
               "h": 6,
               "origin_x": 0.6000000238418579,
               "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 573,
+      "name": "t573",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/build_ghost_obstacle-sheet1.png",
+              "x": 1,
+              "y": 1,
+              "w": 56,
+              "h": 25,
+              "origin_x": 0.5,
+              "origin_y": 0.5199999809265137
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 53,
+              "w": 29,
+              "h": 67,
+              "origin_x": 0.517241358757019,
+              "origin_y": 0.5223880410194397
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet1.png",
+              "x": 59,
+              "y": 1,
+              "w": 65,
+              "h": 11,
+              "origin_x": 0.5230769515037537,
+              "origin_y": 0.5454545617103577
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 1,
+              "y": 68,
+              "w": 14,
+              "h": 57,
+              "origin_x": 0.5,
+              "origin_y": 0.5263158082962036
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 1,
+              "y": 1,
+              "w": 49,
+              "h": 65,
+              "origin_x": 0.5102040767669678,
+              "origin_y": 0.5230769515037537
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 83,
+              "y": 53,
+              "w": 37,
+              "h": 48,
+              "origin_x": 0.2162162214517593,
+              "origin_y": 0.5208333134651184
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 17,
+              "y": 100,
+              "w": 22,
+              "h": 22,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 17,
+              "y": 100,
+              "w": 22,
+              "h": 22,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 17,
+              "y": 68,
+              "w": 20,
+              "h": 30,
+              "origin_x": 0.5,
+              "origin_y": 0.5333333611488342
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 60,
+              "h": 50,
+              "origin_x": 0.5166666507720947,
+              "origin_y": 0.5199999809265137
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet1.png",
+              "x": 1,
+              "y": 1,
+              "w": 56,
+              "h": 25,
+              "origin_x": 0.52,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 53,
+              "w": 15,
+              "h": 67,
+              "origin_x": 1.15,
+              "origin_y": 0.45
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 37,
+              "h": 21,
+              "origin_x": 0.6,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet1.png",
+              "x": 1,
+              "y": 1,
+              "w": 56,
+              "h": 25,
+              "origin_x": 0.52,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet1.png",
+              "x": 1,
+              "y": 1,
+              "w": 56,
+              "h": 25,
+              "origin_x": 0.52,
+              "origin_y": 0.5
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 53,
+              "w": 15,
+              "h": 67,
+              "origin_x": 1.15,
+              "origin_y": 0.45
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 53,
+              "w": 15,
+              "h": 67,
+              "origin_x": 1.15,
+              "origin_y": 0.45
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            },
+            {
+              "sheet": "images/build_ghost_obstacle-sheet0.png",
+              "x": 52,
+              "y": 1,
+              "w": 15,
+              "h": 8,
+              "origin_x": 0.3,
+              "origin_y": 0.7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1539,
+      "name": "t1539",
+      "animations": [
+        {
+          "name": "pole",
+          "speed": 0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/mdz_r17/flag_pole.png",
+              "x": 0,
+              "y": 0,
+              "w": 32,
+              "h": 43,
+              "origin_x": 0.046875,
+              "origin_y": 0.9767441860465116
+            }
+          ]
+        },
+        {
+          "name": "flag",
+          "speed": 0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/mdz_r17/flag_pole.png",
+              "x": 32,
+              "y": 0,
+              "w": 32,
+              "h": 43,
+              "origin_x": 0.046875,
+              "origin_y": 0.9767441860465116
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1540,
+      "name": "t1540",
+      "animations": [
+        {
+          "name": "wave",
+          "speed": 4,
+          "loop": true,
+          "frames": [
+            {
+              "sheet": "images/mdz_r17/flag_cloth.png",
+              "x": 0,
+              "y": 0,
+              "w": 14,
+              "h": 13,
+              "origin_x": 0,
+              "origin_y": 0
+            },
+            {
+              "sheet": "images/mdz_r17/flag_cloth.png",
+              "x": 14,
+              "y": 0,
+              "w": 14,
+              "h": 13,
+              "origin_x": 0,
+              "origin_y": 0
+            },
+            {
+              "sheet": "images/mdz_r17/flag_cloth.png",
+              "x": 28,
+              "y": 0,
+              "w": 14,
+              "h": 13,
+              "origin_x": 0,
+              "origin_y": 0
             }
           ]
         }
