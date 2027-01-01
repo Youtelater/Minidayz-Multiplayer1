@@ -496,6 +496,94 @@
       ]
     },
     {
+      "object": 1442,
+      "name": "t1442",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 5.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/f1_grenade_active-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 9,
+              "h": 9,
+              "origin_x": 0.4444444477558136,
+              "origin_y": 0.4444444477558136
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1444,
+      "name": "t1444",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 5.0,
+          "loop": false,
+          "frames": [
+            {
+              "sheet": "images/duqu-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 2000,
+              "h": 2000,
+              "origin_x": 0.5,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1445,
+      "name": "t1445",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 15.0,
+          "loop": true,
+          "frames": [
+            {
+              "sheet": "images/lg_grenade_active-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 18,
+              "h": 18,
+              "origin_x": 0.5555555820465088,
+              "origin_y": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": 1446,
+      "name": "t1446",
+      "animations": [
+        {
+          "name": "Default",
+          "speed": 15.0,
+          "loop": true,
+          "frames": [
+            {
+              "sheet": "images/lg_grenade-sheet0.png",
+              "x": 0,
+              "y": 0,
+              "w": 9,
+              "h": 9,
+              "origin_x": 0.5555555820465088,
+              "origin_y": 0.4444444477558136
+            }
+          ]
+        }
+      ]
+    },
+    {
       "object": 1526,
       "name": "t1526",
       "animations": [

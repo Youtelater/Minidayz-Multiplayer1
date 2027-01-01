@@ -27,6 +27,9 @@ namespace minidayz::items {
 // ---------------------------------------------------------------- GL / 947
 struct SourceGrenadeLauncher {
     static constexpr std::uint16_t kObject = 947;
+    static constexpr std::uint16_t kPoxObject = 1445;
+    static constexpr std::uint16_t kPoxVisualObject = 1446;
+    static constexpr std::uint16_t kPoxAmmo = 794;
     static constexpr std::uint16_t kFragmentObject = 273;
     static constexpr float kSpeed = 350.0f;
     static constexpr int kFragments = 12;
@@ -64,10 +67,13 @@ struct SourceRomeroAlt {
     static constexpr float kWearHundredths = 25.0f;
 };
 constexpr std::uint16_t source_gl_ammo(std::uint16_t item) noexcept {
-    // Reload table: 230/234 use item 105 (40mm Grenade Shot). Groza 184
-    // launches from VOG-25 inventory (item 106, Check_gl_avalible) while
-    // its magazine uses 9x39 item 101.
+    // Reload table: 230/234 use item 105 (40mm Grenade Shot) and also accept
+    // Pox 794. Groza 184 launches from VOG-25 inventory (item 106,
+    // Check_gl_avalible) while its magazine uses 9x39 item 101.
     return (item == 230 || item == 234) ? 105 : 0;
+}
+constexpr bool source_gl_pox_round(std::uint16_t loaded_ammo) noexcept {
+    return loaded_ammo == SourceGrenadeLauncher::kPoxAmmo;
 }
 // Alternate-fire arming calls Check_ammo_inventory(item) -> item_activate.
 // Item 106 branch 272857519327106 (weapon 1030.v16==184) and item 17

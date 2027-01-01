@@ -25,6 +25,26 @@ constexpr SourceChemicalProtection source_chemical_protection(
             ready && nbc_gloves_and_boots && vest!=413};
 }
 
+// Root fanghuafu_check 281509386225623 and Pox child 630513371178290 /
+// 978245588111848 / 270662960127139. Ordinary vests 409/413/414/415 need
+// armor >= 5000 hundredths. Reinforced 410/411/412 need liner >= 5000.
+// Ordinary 409/414/415 set fangyu/fanghua/fangfushe; 413 sets
+// fangyu/fanghua but not fangfushe. Reinforced sets all three.
+struct SourcePoxProtection {
+    bool fangyu{}, fanghua{}, fangfushe{};
+};
+constexpr SourcePoxProtection source_pox_protection(
+    std::uint16_t vest, int armor_hundredths,
+    int liner_hundredths) noexcept {
+    const bool reinforced = vest>=410 && vest<=412;
+    const bool ordinary = vest==409 || (vest>=413 && vest<=415);
+    if (reinforced && liner_hundredths>=5000)
+        return {true,true,true};
+    if (ordinary && armor_hundredths>=5000)
+        return {true,true,vest!=413};
+    return {};
+}
+
 // Root 797144812481933: the terminal tank holds at most 50 units and one
 // refuel transfers 25. The parent child 394018570394975 refuses a fuel
 // source at or below 25 (log string 146), child 165763134045579 refuses a

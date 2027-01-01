@@ -164,6 +164,7 @@ std::uint16_t source_max_stack(std::uint16_t item_id) noexcept {
         case 12: case 69: case 100:
             return 60;
         case 24: case 120: case 105: case 106: case 51: case 52: case 728:
+        case 794:
             return 10;
         case 17: case 758:
             return 30;

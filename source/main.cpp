@@ -53,6 +53,7 @@
 #include "minidayz/source_stimulant.hpp"
 #include "minidayz/source_terminal_visuals.hpp"
 #include "minidayz/source_throwable.hpp"
+#include "minidayz/source_pox.hpp"
 #include "minidayz/source_combat.hpp"
 #include "minidayz/source_combat_extra.hpp"
 #include "minidayz/source_combat_sounds.hpp"
@@ -398,6 +399,7 @@ public:
     struct SourceGlProjectile {
         float x{}, y{}, vx{}, vy{}, remaining{}, base_angle{};
         bool active{};
+        bool pox_round{};
     };
     std::array<SourceCombatBullet,kSourceBulletCapacity> source_bullets_{};
     std::size_t source_bullet_cursor_{};
@@ -445,6 +447,7 @@ public:
         source_flame_cursor_=0;
         source_gl_projectiles_.fill(SourceGlProjectile{});
         source_gl_cursor_=0;
+        source_pox_clouds_.clear();
         source_dispersion_.clear();
         source_fire_modes_.clear();
         source_bipod_.reset();
@@ -511,7 +514,8 @@ public:
         // overlapping 1051/1048/786/1057 returns 0, otherwise 1.
         return !blocked(this,p.x+fx*25.0f,p.y+fy*25.0f);
     }
-    void source_spawn_gl(float angle,float range_px) noexcept {
+    void source_spawn_gl(float angle,float range_px,
+                         bool pox_round=false) noexcept {
         using namespace minidayz::items;
         // Scan for an inactive projectile so a fifth MGL round does not
         // overwrite a round that is still in flight near max range.
@@ -530,7 +534,24 @@ public:
         gl.vy=dy*SourceGrenadeLauncher::kSpeed;
         gl.remaining=range_px;
         gl.base_angle=angle;
+        gl.pox_round=pox_round;
         gl.active=true;
+    }
+    void source_spawn_pox_cloud(float x,float y,float noise_radius) noexcept {
+        if(!source_pox_clouds_.spawn(x,y))return;
+        npcs_.noise(x,y,noise_radius,true);
+    }
+    void source_finish_gl(SourceGlProjectile& gl,float x,float y) noexcept {
+        if(gl.pox_round){
+            source_spawn_pox_cloud(x,y,
+                minidayz::items::SourcePoxCloud::kGrenadeNoiseRadius);
+            source_combat_set_feedback("POX",0.5f);
+        }else{
+            spawn_source_gl_fragments(x,y,gl.base_angle);
+            stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
+            source_combat_set_feedback("BOOM",0.5f);
+        }
+        gl.active=false;
     }
     bool source_try_gl_launcher(std::uint16_t item,bool quick,
                                 const minidayz::items::SourceFirearmStats* stats) noexcept {
@@ -550,7 +571,9 @@ public:
         }
         float fx=0.0f,fy=0.0f;
         source_facing_unit(fx,fy);
-        source_spawn_gl(std::atan2(fy,fx),SourceGrenadeLauncher::kMaxRangePx);
+        source_spawn_gl(std::atan2(fy,fx),
+            SourceGrenadeLauncher::kMaxRangePx,
+            source_gl_pox_round(loaded.ammo));
         (void)equipment_.consume_loaded_ammo(quick);
         if(!source_world_rule_wxnj_ && stats->wear_hundredths){
             if(quick) (void)equipment_.damage_quick_pistol_hundredths(
@@ -1339,10 +1362,7 @@ public:
         for(auto& gl:source_gl_projectiles_){
             if(!gl.active)continue;
             if(step<=0.0f || gl.remaining<=0.0f){
-                gl.active=false;
-                spawn_source_gl_fragments(gl.x,gl.y,gl.base_angle);
-                stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
-                source_combat_set_feedback("BOOM",0.5f);
+                source_finish_gl(gl,gl.x,gl.y);
                 continue;
             }
             const float speed=std::hypot(gl.vx,gl.vy);
@@ -1366,10 +1386,7 @@ public:
             if(explode_t<=1.0f){
                 const float ix=gl.x+(nx-gl.x)*explode_t;
                 const float iy=gl.y+(ny-gl.y)*explode_t;
-                gl.active=false;
-                spawn_source_gl_fragments(ix,iy,gl.base_angle);
-                stage2_audio_.play_original_combat_sound("gl_explode",0.9f);
-                source_combat_set_feedback("BOOM",0.5f);
+                source_finish_gl(gl,ix,iy);
                 continue;
             }
             gl.remaining-=travel;
@@ -1534,6 +1551,15 @@ public:
         return minidayz::items::source_chemical_protection(id,condition,
             equipment_.source_vest_liner_hundredths(),
             source_survival_.nbc_accessories()).isolation;
+    }
+    minidayz::items::SourcePoxProtection source_pox_protection_gear() const noexcept {
+        using minidayz::items::EquipmentSlot;
+        constexpr auto index=static_cast<unsigned>(EquipmentSlot::vest);
+        const auto id=equipment_.equipped(EquipmentSlot::vest);
+        const int condition=equipment_.snapshot().conditions[index]*100-
+            equipment_.fraction_snapshot().fractional_loss[index];
+        return minidayz::items::source_pox_protection(id,condition,
+            equipment_.source_vest_liner_hundredths());
     }
     bool change_accessory(unsigned index,int inventory_slot) noexcept {
         if(item_use_runtime_.busy() || reload_timeline_.busy() || !player_.state().alive)return false;
@@ -3707,6 +3733,7 @@ public:
         for(auto& smoke:source_smokes_)
             if(smoke.seconds>0.0f)
                 smoke.seconds=std::max(0.0f,smoke.seconds-step);
+        source_pox_clouds_.update(step);
         // Molotov flames: source event 366874236958038 calls NPC_get_damage
         // 15 while an NPC overlaps t900/t901/t1389, under its parent event
         // 954764562717655 Every 0.1 seconds trigger.
@@ -3828,6 +3855,10 @@ public:
                 target->x=impact.x;target->y=impact.y;target->seconds=10.0f;
                 break;
             }
+            case minidayz::stage1::SourceThrowable::Impact::Type::pox_cloud:
+                source_spawn_pox_cloud(impact.x,impact.y,
+                    minidayz::items::SourcePoxCloud::kVialNoiseRadius);
+                break;
             case minidayz::stage1::SourceThrowable::Impact::Type::explosion:
                 spawn_source_shrapnel(impact.x,impact.y);
                 break;
@@ -5613,6 +5644,11 @@ public:
         // tutorial UI, so Tutor_hint_* guards remain zero while playing.
         const bool contamination_contact=source_player_in_contamination();
         const bool contamination_mask=source_player_has_contamination_mask();
+        const auto pox_protection=source_pox_protection_gear();
+        const bool pox_gas_protected=pox_protection.fanghua ||
+            pox_protection.fangfushe;
+        const bool source_pox_in=source_pox_clouds_.contains(
+            player_.state().x,player_.state().y);
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
@@ -5623,7 +5659,9 @@ public:
             (void)player_.apply_source_body_temperature_tick(
                 source_weather_exposure_);
             source_survival_.five_second_tick(player_,preview_rules_,
-                selected_difficulty_,perks_,world_.source_random(),false,contamination_mask);
+                selected_difficulty_,perks_,world_.source_random(),false,
+                contamination_mask || pox_gas_protected,
+                pox_protection.fangfushe);
             // Player stats event 532637285043609: while perk_mf is set, add
             // 100 to health. The source applies it on this stats cadence.
             if(source_adrenaline_.active())
@@ -5643,7 +5681,7 @@ public:
         // reset exposure after States and filter wear, before Every(1).
         // Both leaving the sprite and remaining inside it but beyond 800
         // clear perk_wuran; they are separate original event branches.
-        if(!contamination_contact)source_survival_.clear_contamination();
+        if(!contamination_contact && !source_pox_in)source_survival_.clear_contamination();
         // Original independent Every(1) event 682069609915818 is
         // below the five-second States block. The tutorial guards are
         // inactive during the native single-player world.
@@ -5662,8 +5700,36 @@ public:
             }
             player_.apply_source_bleeding_tick(
                 perks_.level(minidayz::items::SourcePerk::metabolism));
-            if(contamination_contact)
-                source_survival_.contamination_tick(player_,preview_rules_,contamination_mask);
+            if(contamination_contact || source_pox_in)
+                source_survival_.contamination_tick(player_,preview_rules_,
+                    contamination_mask || pox_gas_protected);
+            // Every(1) 6954302895239200: Pox cloud sets pox_in, adds one to
+            // perk_wuran/perk_fushe, and child 8629446436883297 sets var22
+            // (bleeding) when fangfushe==0, fanghua==0 and var22==0.
+            source_survival_.bunker_radiation_tick(player_,preview_rules_,
+                source_pox_in,pox_protection.fangfushe);
+            if(source_pox_in && player_.state().alive &&
+               !pox_protection.fanghua && !pox_protection.fangfushe &&
+               player_.state().bleeding==0.0f){
+                player_.set_bleeding(1.0f,preview_rules_.max_bleeding);
+                source_screen_effects_.update_stats();
+            }
+            // Every(1) 181560650749432: cloud 1444 damages animals and
+            // survivors inside 115 px by 4. Zombies/infected are immune.
+            for(std::size_t ci=0;ci<source_pox_clouds_.size();++ci){
+                const auto& cloud=source_pox_clouds_.at(ci);
+                if(!cloud.active)continue;
+                for(std::size_t i=0;i<npcs_.count();++i){
+                    const auto* npc=npcs_.actor(i);
+                    if(!npc || !npc->alive ||
+                       !cloud.contains(npc->x,npc->y))continue;
+                    if(!minidayz::items::SourcePoxCloud::damages_actor(
+                           npc->animal,npc->survivor))continue;
+                    npcs_.damage(i,
+                        minidayz::items::SourcePoxCloud::kDamage,
+                        source_byt_hp_);
+                }
+            }
         }
         source_survival_.update_wound(dt,player_);
         if(reload_timeline_.busy()){
@@ -6982,9 +7048,20 @@ public:
         if(source_throwable_.flying()||source_throwable_.resting()){
             const auto* spec=minidayz::stage1::SourceThrowable::spec_for_kind(
                 source_throwable_.kind());
-            if(spec)(void)renderer.draw_source_sprite(spec->visual_object,0,0,
+            if(spec && !renderer.draw_source_sprite(spec->visual_object,0,0,
                 source_throwable_.x(),source_throwable_.y(),1.0f,1.0f,
-                throw_depth+0.001f);
+                throw_depth+0.001f))
+                (void)renderer.draw_source_sprite(spec->body_object,0,0,
+                    source_throwable_.x(),source_throwable_.y(),1.0f,1.0f,
+                    throw_depth+0.001f);
+        }
+        for(std::size_t ci=0;ci<source_pox_clouds_.size();++ci){
+            const auto& cloud=source_pox_clouds_.at(ci);
+            if(!cloud.active)continue;
+            (void)renderer.draw_source_sprite(
+                minidayz::items::SourcePoxCloud::kCloudObject,0,0,
+                cloud.x,cloud.y,1.0f,1.0f,throw_depth-0.001f,0.0f,
+                cloud.opacity());
         }
         for(const auto& fire:source_fires_){
             if(!fire.active())continue;
@@ -7020,7 +7097,14 @@ public:
         }
         for(const auto& gl:source_gl_projectiles_){
             if(!gl.active)continue;
-            renderer.draw_solid_rect(gl.x-4.0f,gl.y-4.0f,8.0f,8.0f,
+            if(gl.pox_round){
+                if(!renderer.draw_source_sprite(
+                    minidayz::items::SourceGrenadeLauncher::kPoxObject,0,0,
+                    gl.x,gl.y,1.0f,1.0f,throw_depth+0.003f))
+                    (void)renderer.draw_source_sprite(
+                        minidayz::items::SourceGrenadeLauncher::kPoxVisualObject,
+                        0,0,gl.x,gl.y,1.0f,1.0f,throw_depth+0.003f);
+            }else renderer.draw_solid_rect(gl.x-4.0f,gl.y-4.0f,8.0f,8.0f,
                 C2D_Color32(190,190,120,255),throw_depth+0.003f);
         }
 
@@ -11019,6 +11103,7 @@ private:
     minidayz::stage1::SourceAdrenaline source_adrenaline_{};
     minidayz::stage1::SourceStimulant source_stimulant_{};
     minidayz::stage1::SourceThrowable source_throwable_{};
+    minidayz::items::SourcePoxCloudField source_pox_clouds_{};
     static constexpr std::size_t kSourceEffectFieldCount=4;
     std::array<minidayz::stage1::SourceFireField,kSourceEffectFieldCount>
         source_fires_{};

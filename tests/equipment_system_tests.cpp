@@ -809,5 +809,36 @@ int main() {
             if(blade && blade->item_id==1406){assert(blade->condition==77);break;}
         }
     }
+    {
+        // Batch 15: 40mm Pox Grenade 794 uses the launcher reload rows.
+        assert(source_max_stack(794)==10);
+        const auto* mgl=source_reload_rule(230,794);
+        assert(mgl && mgl->ammo==794 && mgl->capacity==6 &&
+               mgl->family==10 && mgl->seconds==2.5f);
+        const auto* m79=source_reload_rule(234,794);
+        assert(m79 && m79->ammo==794 && m79->capacity==1 &&
+               m79->family==8 && m79->seconds==3.0f);
+        InventorySystem pox_inv;
+        EquipmentSystem pox_eq;
+        assert(pox_inv.add_to_slot(0,230,1));
+        assert(pox_eq.equip_from_inventory(pox_inv,0,EquipmentSlot::weapon));
+        assert(pox_inv.add_to_slot(1,794,10));
+        const auto* loaded=pox_eq.reload_from_inventory(pox_inv,1,false);
+        assert(loaded && loaded->ammo==794 &&
+               pox_eq.loaded_ammo(false).ammo==794 &&
+               pox_eq.loaded_ammo(false).count==6 && pox_inv.count(794)==4);
+        assert(pox_eq.consume_loaded_ammo(false));
+        assert(pox_eq.reload_from_inventory(pox_inv,1,false));
+        assert(pox_eq.loaded_ammo(false).count==6 && pox_inv.count(794)==3);
+
+        InventorySystem m79_inv;
+        EquipmentSystem m79_eq;
+        assert(m79_inv.add_to_slot(0,234,1));
+        assert(m79_eq.equip_from_inventory(m79_inv,0,EquipmentSlot::weapon));
+        assert(m79_inv.add_to_slot(1,794,2));
+        const auto* one=m79_eq.reload_from_inventory(m79_inv,1,false);
+        assert(one && m79_eq.loaded_ammo(false).ammo==794 &&
+               m79_eq.loaded_ammo(false).count==1 && m79_inv.count(794)==1);
+    }
     return 0;
 }

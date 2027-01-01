@@ -101,7 +101,7 @@ assert any(c[:2]==[-1,51] and c[9][1:]==[[8,4],[7,[0,800]]] for c in outer[5])
 assert any(a[:2]==[-1,41] and a[5]==[[11,"perk_wuran"],[7,[0,0]]] for a in outer_reset[6])
 positions={e[4]:p for p,e,_ in records}
 assert positions[1908476774148344]<positions[1111579851506865]<positions[1027235222418626]<positions[708791611740826]<positions[1542390308775335]
-reset="if(!contamination_contact)source_survival_.clear_contamination();"
+reset="if(!contamination_contact && !source_pox_in)source_survival_.clear_contamination();"
 assert reset in native
 assert native.index("source_survival_.consume_contamination_mask_wear(contamination_mask)")<native.index(reset)<native.index("source_survival_.contamination_tick(player_,")
 print("PASS source contamination exit and outer-band reset, ordered after States/filter wear")

@@ -284,10 +284,50 @@ def main():
             "source_screen_effects_.on_player_dead();",
             "source_spawn_ground_impact(sx,sy);",
             "source_shot_particle_frame(",
+            "source_pox_clouds_.update(step);",
+            "source_spawn_pox_cloud(", "source_pox_clouds_.spawn(",
+            "source_pox_clouds_.contains(",
+            "source_pox_protection_gear()",
+            "source_survival_.bunker_radiation_tick(player_,preview_rules_,",
+            "SourcePoxCloud::kVialNoiseRadius",
+            "SourcePoxCloud::kGrenadeNoiseRadius",
+            "SourcePoxCloud::kDamage",
+            "source_gl_pox_round(loaded.ammo)",
+            "source_finish_gl(gl,ix,iy)",
             "BootPage::world_rules",
             "kWorldRulesStartButton"):
         if needle not in runtime:
             raise SystemExit(f"Missing native combat wiring: {needle}")
+    pox_header = (ROOT / "include/minidayz/source_pox.hpp").read_text()
+    for needle in (
+            "kCloudObject = 1444", "kVialBody = 1442", "kVialVisual = 1443",
+            "kGrenadeBody = 1445", "kGrenadeVisual = 1446",
+            "kVialItem = 793", "kGrenadeItem = 794",
+            "kRadius = 115.0f", "kDamage = 4.0f", "kTickSeconds = 1.0f",
+            "kFadeInSeconds = 1.0f", "kWaitSeconds = 55.0f",
+            "kFadeOutSeconds = 7.0f", "kLifetimeSeconds =",
+            "kVialNoiseRadius = 200.0f", "kGrenadeNoiseRadius = 300.0f",
+            "pox/pox_smokegrenade_rdg2_active_loop",
+            "pox/pox_smokegrenade_rdg2_end_loop",
+            "damages_actor"):
+        if needle not in pox_header:
+            raise SystemExit(f"Missing Pox cloud rule: {needle}")
+    throwable_header = (ROOT / "include/minidayz/source_throwable.hpp").read_text()
+    for needle in ("kSourcePoxMode = 7", "Kind::pox_vial",
+                   "Impact::Type::pox_cloud", "{793, Kind::pox_vial,",
+                   "\"gren pin\"", "\"bottle_break_0\""):
+        if needle not in throwable_header:
+            raise SystemExit(f"Missing Pox throwable wiring: {needle}")
+    reload_header = (ROOT / "include/minidayz/source_reload.hpp").read_text()
+    for needle in ("{230,794,6,10,2.5f,0.0f,0}",
+                   "{234,794,1,8,3.0f,0.0f,0}"):
+        if needle not in reload_header:
+            raise SystemExit(f"Missing Pox reload row: {needle}")
+    if "source_gl_pox_round" not in extra:
+        raise SystemExit("Missing Pox GL round helper")
+    protection = (ROOT / "include/minidayz/source_chemical_protection.hpp").read_text()
+    if "source_pox_protection" not in protection:
+        raise SystemExit("Missing fanghuafu Pox protection helper")
     # Construct grayscale is a luminance-mixing layer effect. The native
     # fixed-function grey rectangle turned Hit_effect 100 + Grayscale 50 into
     # an opaque cover over both screens, so no full-screen overlay is drawn.

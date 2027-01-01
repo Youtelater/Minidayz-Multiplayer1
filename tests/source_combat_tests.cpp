@@ -239,6 +239,10 @@ int main() {
     assert(!source_gl_launcher(184) && source_gl_alt_weapon(184));
     assert(source_romero_alt_weapon(244) && source_romero_alt_weapon(785));
     assert(source_gl_ammo(230) == 105 && source_gl_ammo(234) == 105);
+    assert(source_gl_pox_round(794) && !source_gl_pox_round(105));
+    assert(SourceGrenadeLauncher::kPoxObject == 1445);
+    assert(SourceGrenadeLauncher::kPoxVisualObject == 1446);
+    assert(SourceGrenadeLauncher::kPoxAmmo == 794);
     assert(SourceGrenadeLauncher::kObject == 947);
     assert(SourceGrenadeLauncher::kSpeed == 350.0f);
     assert(SourceGrenadeLauncher::kFragments == 12);

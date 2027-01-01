@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <string>
 
+using minidayz::items::SourcePoxCloud;
+using minidayz::items::SourcePoxCloudField;
 using minidayz::stage1::SourceFireField;
 using minidayz::stage1::SourceFlareLight;
 using minidayz::stage1::SourceThrowable;
@@ -65,6 +67,14 @@ void test_specs() {
     check_spec(747, SourceThrowable::Kind::c4, 267, 919,
                SourceThrowable::kSourceC4Mode,
                SourceThrowable::kSourceFuseSeconds, 0.0f, "C-4 747 secondary");
+    check_spec(793, SourceThrowable::Kind::pox_vial, 1442, 1443,
+               SourceThrowable::kSourcePoxMode, 0.0f, 0.0f,
+               "Pox vial 793");
+    const auto* pox = SourceThrowable::spec_for_item(793);
+    check(std::string(pox->arm_sound) == "gren pin", "pox vial arm sound");
+    check(std::string(pox->effect_sound) == "bottle_break_0",
+          "pox vial impact sound");
+    check(pox->throw_sound == nullptr, "pox vial has no throw sound");
 
     check(SourceThrowable::throwable_item(21), "21 throwable");
     check(!SourceThrowable::throwable_item(45), "45 not throwable");
@@ -211,6 +221,56 @@ void test_c4_secondary_throw() {
           "C-4 secondary c4_boom cue");
 }
 
+void test_pox_vial_and_cloud() {
+    SourceThrowable vial;
+    check(vial.arm(793), "arm Pox vial");
+    check(vial.source_mode() == SourceThrowable::kSourcePoxMode,
+          "Pox vial mode 7");
+    check(vial.throw_at(0.0f, 0.0f, 100.0f, 0.0f), "throw Pox vial");
+    near(vial.fuse_remaining(), 0.0f, 0.001f, "Pox vial has no fuse");
+    near(std::sqrt(vial.vx() * vial.vx() + vial.vy() * vial.vy()),
+         150.0f, 0.001f, "Pox vial speed = distance * 1.5");
+    near(vial.gravity(), 75.0f, 0.001f, "Pox vial gravity = distance * 0.75");
+    vial.update(0.5f, true);
+    SourceThrowable::Impact impact{};
+    check(vial.take_impact(impact), "Pox vial impact");
+    check(impact.type == SourceThrowable::Impact::Type::pox_cloud,
+          "Pox vial impact creates cloud");
+    near(impact.radius, 115.0f, 0.001f, "Pox cloud radius 115");
+    near(impact.seconds, 63.0f, 0.001f, "Pox cloud lifetime 63 s");
+    near(impact.x, 75.0f, 0.001f, "Pox vial impact position");
+    check(!vial.active(), "Pox vial consumed by impact");
+
+    SourcePoxCloudField field;
+    check(field.active_count() == 0 && !field.any_active(), "empty Pox field");
+    check(field.spawn(100.0f, 200.0f), "spawn Pox cloud");
+    check(field.active_count() == 1 && field.any_active(), "Pox cloud active");
+    const auto& cloud = field.at(0);
+    near(cloud.opacity(), 0.0f, 0.0001f, "Pox fade-in starts at 0");
+    field.update(0.5f);
+    near(cloud.opacity(), 0.5f, 0.0001f, "Pox fade-in midpoint");
+    field.update(0.5f);
+    near(cloud.opacity(), 1.0f, 0.0001f, "Pox full opacity after 1 s");
+    field.update(55.0f);
+    near(cloud.opacity(), 1.0f, 0.0001f, "Pox wait holds 55 s");
+    field.update(3.5f);
+    near(cloud.opacity(), 0.5f, 0.0001f, "Pox fade-out midpoint");
+    check(field.contains(215.0f, 200.0f), "Pox radius edge 115 included");
+    check(!field.contains(215.1f, 200.0f), "Pox outside radius 115");
+    field.update(6.5f);
+    check(!field.at(0).active && !field.any_active(),
+          "Pox cloud destroyed after 63 s");
+    check(!field.contains(100.0f, 200.0f), "inactive Pox cloud has no area");
+    check(SourcePoxCloud::damages_actor(true, false),
+          "Pox damages animals");
+    check(SourcePoxCloud::damages_actor(false, true),
+          "Pox damages survivors");
+    check(!SourcePoxCloud::damages_actor(false, false),
+          "Pox leaves zombies immune");
+    field.clear();
+    check(field.active_count() == 0, "clear Pox field");
+}
+
 void test_fire_field() {
     SourceFireField fire;
     fire.start(10.0f, 20.0f);
@@ -251,6 +311,7 @@ int main() {
     test_molotov_fire();
     test_flare_and_smoke();
     test_c4_secondary_throw();
+    test_pox_vial_and_cloud();
     test_fire_field();
     test_flare_light();
     if (failures != 0) {

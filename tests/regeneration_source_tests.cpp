@@ -19,6 +19,28 @@ int main() {
         assert(!source_chemical_protection(411,10000,-1,true).isolation);
         assert(source_chemical_protection(415,5000,-1,false).rain);
         assert(!source_chemical_protection(415,5000,-1,false).radiation);
+        // fanghuafu_check: ordinary armor/liner thresholds and Pox flags.
+        for(int vest=409;vest<=415;++vest){
+            if(vest==409 || vest>=413){
+                const auto p=source_pox_protection(
+                    static_cast<std::uint16_t>(vest),5000,-1);
+                assert(p.fangyu && p.fanghua &&
+                       p.fangfushe==(vest!=413));
+                const auto low=source_pox_protection(
+                    static_cast<std::uint16_t>(vest),4999,10000);
+                assert(!low.fangyu && !low.fanghua && !low.fangfushe);
+            }
+        }
+        for(int vest=410;vest<=412;++vest){
+            const auto p=source_pox_protection(
+                static_cast<std::uint16_t>(vest),10000,5000);
+            assert(p.fangyu && p.fanghua && p.fangfushe);
+            const auto low=source_pox_protection(
+                static_cast<std::uint16_t>(vest),10000,4999);
+            assert(!low.fangyu && !low.fanghua && !low.fangfushe);
+        }
+        const auto none=source_pox_protection(408,10000,-1);
+        assert(!none.fangyu && !none.fanghua && !none.fangfushe);
         SourceRadiationTerminal terminal;
         assert(!terminal.begin(6));
         terminal.reset(10);

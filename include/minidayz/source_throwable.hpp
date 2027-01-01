@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstddef>
+#include "minidayz/source_pox.hpp"
 
 namespace minidayz::stage1 {
 
@@ -18,6 +19,7 @@ namespace minidayz::stage1 {
 //   M18 smoke 119       branch 330071806134744   var27 = 4, Timer "lei2" 10
 //   VOG-25 729          branch 610331637953213   var27 = 5, Timer "lei5" 10
 //   C-4 747 secondary   branch 450927945875991   var27 = 6, Timer "lei6" 10
+//   Pox Vial 793        branch 4211828781715799  var27 = 7, Timer "lei7" 10
 //
 // C-4 primary use is NOT a throw and has no fuse: item_activate 747
 // branch 392360777349598 waits 2 s and places object 1337, then the player
@@ -72,7 +74,8 @@ public:
         molotov,
         smoke_grenade,
         vog25,
-        c4
+        c4,
+        pox_vial
     };
 
     struct Spec {
@@ -97,7 +100,8 @@ public:
             flare_light,
             fire,
             explosion,
-            smoke
+            smoke,
+            pox_cloud
         };
         Type type{};
         Kind kind{};
@@ -116,6 +120,7 @@ public:
     static constexpr std::uint8_t kSourceSmokeMode = 4;
     static constexpr std::uint8_t kSourceVog25Mode = 5;
     static constexpr std::uint8_t kSourceC4Mode = 6;
+    static constexpr std::uint8_t kSourcePoxMode = 7;
 
     // 181:106 "Timer" with 10 seconds on every throw-mode branch.
     static constexpr float kSourceArmSeconds = 10.0f;
@@ -145,7 +150,7 @@ public:
     static constexpr float kSourceSpinMinDegrees = 180.0f;
     static constexpr float kSourceSpinMaxDegrees = 360.0f;
 
-    static constexpr std::size_t kSpecCount = 7;
+    static constexpr std::size_t kSpecCount = 8;
     static const Spec& spec_at(std::size_t index) noexcept {
         return specs()[index < kSpecCount ? index : 0];
     }
@@ -308,6 +313,17 @@ private:
             // placement (no fuse, interact detonation) is source_c4.hpp.
             {747, Kind::c4, 267, 919, kSourceC4Mode, kSourceFuseSeconds,
              0.0f, 0.0f, 0.0f, 0.0f, nullptr, nullptr, "c4_boom"},
+            // Pox Vial 793: branch 4211828781715799 sets var27=7, Timer
+            // "lei7" 10 s and plays "gren pin"; release 8146007192820003
+            // spawns body t1442 on Buildings_base_top with speed/gravity
+            // distance factors, visual t1443 random spin, and no fuse.
+            // Impact 174012314913754 creates cloud t1444 on Buildings, plays
+            // "bottle_break_0" at -10 dB and calls noice 200.
+            {793, Kind::pox_vial,
+             minidayz::items::SourcePoxCloud::kVialBody,
+             minidayz::items::SourcePoxCloud::kVialVisual,
+             kSourcePoxMode, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "gren pin",
+             nullptr, "bottle_break_0"},
             // Index 0 is the null spec so spec_at(0) is safe.
             {0, Kind::none, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
              nullptr, nullptr, nullptr}};
@@ -334,6 +350,18 @@ private:
             // starts a 3 s "Noise" Timer on the thrown body.
             pending_ = {Impact::Type::flare_light, spec_->kind, x_, y_, 0.0f,
                         spec_->light_seconds};
+            spec_ = nullptr;
+            resting_ = false;
+            return;
+        }
+        if (spec_->kind == Kind::pox_vial) {
+            // 174012314913754 creates cloud t1444 on Buildings and destroys
+            // the vial. Cloud radius/intervals match the decoded Fade and
+            // hazard events.
+            pending_ = {Impact::Type::pox_cloud, spec_->kind, x_, y_,
+                        minidayz::items::SourcePoxCloud::kRadius,
+                        minidayz::items::SourcePoxCloud::kLifetimeSeconds};
+            fuse_ = 0.0f;
             spec_ = nullptr;
             resting_ = false;
         }

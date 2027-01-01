@@ -159,7 +159,8 @@ assert infection[5][-1][9]==[[11,"perk_wuran"],[8,5],[7,[0,6]]]
 assert infection[6][0][5]==[[10,35],[7,[0,1]]]
 assert original[1908476774148344][6][0][5]==[[10,50],[7,[0,2]]]
 assert original[8187326131163544][6][0][5]==[[11,"perk_fangdu"],[7,[0,1]]]
-assert "source_survival_.contamination_tick(player_,preview_rules_,contamination_mask)" in game
+assert "source_survival_.contamination_tick(player_,preview_rules_," in game
+assert "contamination_mask || pox_gas_protected" in game
 print("PASS original contamination contact, infection and resistance events")
 
 assert any(a[:3]==[15,244,"Flash"] and
