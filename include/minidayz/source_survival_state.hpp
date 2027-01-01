@@ -107,12 +107,25 @@ public:
     void clear_bunker_radiation() noexcept {bunker_radiation_seconds_=0;}
     bool bunker_irradiated() const noexcept {return bunker_radiation_seconds_>0;}
     unsigned bunker_radiation_seconds() const noexcept {return bunker_radiation_seconds_;}
+    // Legacy single-source overload used by earlier regression fixtures.
     void bunker_radiation_tick(PlayerSystem& player,const PlayerRules& rules,
                                bool in_radiation_zone,bool radiation_protected) noexcept {
-        if(!in_radiation_zone){clear_bunker_radiation();return;}
+        bunker_radiation_tick(player,rules,in_radiation_zone,false,
+                              radiation_protected);
+    }
+    // Unity 3.0.2: Every(1) 6954302895239200 adds one when pox_in==1 and
+    // Every(1) 9150695052054836 child 9889143913431482 adds one when
+    // PlayerBase.x >= map_cx. Both can apply in the same second. Reset
+    // branch 6134271940340673 requires PlayerBase.x < map_cx and pox_in==0.
+    void bunker_radiation_tick(PlayerSystem& player,const PlayerRules& rules,
+                               bool pox_in,bool map_cx_zone,
+                               bool radiation_protected) noexcept {
+        if(!pox_in && !map_cx_zone){clear_bunker_radiation();return;}
         if(!player.state().alive)return;
+        const unsigned increments=(pox_in?1u:0u)+(map_cx_zone?1u:0u);
         // 11 is the final threshold used by the source hazard rules.
-        if(bunker_radiation_seconds_<11)++bunker_radiation_seconds_;
+        bunker_radiation_seconds_=static_cast<unsigned>(std::min<unsigned>(
+            11u,bunker_radiation_seconds_+increments));
         if(bunker_radiation_seconds_>=11 && !radiation_protected && !radiation_medication_active())
             player.set_bleeding(1.0f,rules.max_bleeding);
     }

@@ -132,6 +132,33 @@ int main() {
         assert(SourceSurvivalState::source_bunker_radiation_reset_allowed(51319.0f,51320,false));
         assert(!SourceSurvivalState::source_bunker_radiation_reset_allowed(51319.0f,51320,true));
         assert(!SourceSurvivalState::source_bunker_radiation_reset_allowed(51320.0f,51320,false));
+        // Source dual Every(1) increments and map_cx/pox_in reset guard.
+        SourceSurvivalState map_zone;
+        PlayerSystem map_actor(initial);
+        for(int i=0;i<10;++i)
+            map_zone.bunker_radiation_tick(map_actor,rules,false,true,false);
+        assert(map_zone.bunker_radiation_seconds()==10 &&
+               map_actor.state().bleeding==0 &&
+               map_zone.source_bunker_radiation_zone_x(51320.0f,51320));
+        map_zone.bunker_radiation_tick(map_actor,rules,false,false,false);
+        assert(!map_zone.bunker_irradiated());
+        for(int i=0;i<5;++i)
+            map_zone.bunker_radiation_tick(map_actor,rules,true,false,false);
+        map_zone.bunker_radiation_tick(map_actor,rules,true,false,false);
+        assert(map_zone.bunker_radiation_seconds()==6);
+        map_zone.bunker_radiation_tick(map_actor,rules,false,true,false);
+        assert(map_zone.bunker_radiation_seconds()==7);
+        map_zone.bunker_radiation_tick(map_actor,rules,true,true,false);
+        assert(map_zone.bunker_radiation_seconds()==9);
+        map_zone.bunker_radiation_tick(map_actor,rules,true,true,false);
+        assert(map_zone.bunker_radiation_seconds()==11 &&
+               map_actor.state().bleeding==1);
+        map_zone.bunker_radiation_tick(map_actor,rules,true,false,true);
+        assert(map_zone.bunker_radiation_seconds()==11 &&
+               !SourceSurvivalState::source_bunker_radiation_reset_allowed(
+                   51319.0f,51320,true));
+        map_zone.bunker_radiation_tick(map_actor,rules,false,false,false);
+        assert(!map_zone.bunker_irradiated());
         assert(SourceSurvivalState::source_bleed_expiry_clears(0));
         assert(SourceSurvivalState::source_bleed_expiry_clears(1));
         assert(!SourceSurvivalState::source_bleed_expiry_clears(2));

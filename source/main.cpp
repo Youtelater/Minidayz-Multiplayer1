@@ -5649,6 +5649,9 @@ public:
             pox_protection.fangfushe;
         const bool source_pox_in=source_pox_clouds_.contains(
             player_.state().x,player_.state().y);
+        const bool in_source_bunker_zone=
+            minidayz::items::SourceSurvivalState::source_bunker_radiation_zone_x(
+                player_.state().x,world_.source_map_rules().map_cx);
         source_body_tick_elapsed_ += std::max(0.0f, dt);
         while (source_body_tick_elapsed_ >= 5.0f) {
             source_body_tick_elapsed_ -= 5.0f;
@@ -5703,11 +5706,12 @@ public:
             if(contamination_contact || source_pox_in)
                 source_survival_.contamination_tick(player_,preview_rules_,
                     contamination_mask || pox_gas_protected);
-            // Every(1) 6954302895239200: Pox cloud sets pox_in, adds one to
-            // perk_wuran/perk_fushe, and child 8629446436883297 sets var22
+            // Every(1) 6954302895239200 adds one to perk_fushe when pox_in;
+            // 9150695052054836 adds one when x >= map_cx; reset requires
+            // x < map_cx and pox_in==0. Child 8629446436883297 sets var22
             // (bleeding) when fangfushe==0, fanghua==0 and var22==0.
             source_survival_.bunker_radiation_tick(player_,preview_rules_,
-                source_pox_in,pox_protection.fangfushe);
+                source_pox_in,in_source_bunker_zone,pox_protection.fangfushe);
             if(source_pox_in && player_.state().alive &&
                !pox_protection.fanghua && !pox_protection.fangfushe &&
                player_.state().bleeding==0.0f){
