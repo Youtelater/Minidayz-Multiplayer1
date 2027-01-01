@@ -405,6 +405,9 @@ constexpr int kFuelPackPrefix=0x37;
 constexpr int kWorldRulesPrefix=0x38;
 // Unity 3.0.2 map options. Optional trailer after world rules.
 constexpr int kMapOptionsPrefix=0x39;
+// Unity 3.0.2 weapon attachment state var22/var23 (PMAG D-50, Harris
+// bipod, bayonet condition). Optional sparse trailer after map options.
+constexpr int kWeaponVarPrefix=0x3a;
 bool map_options_are_default(const SourceMapOptions& o) noexcept {
     return o.map_big==0 && o.map_loc_mult==2 &&
         o.map_static==kSourceMapStaticNone && !o.seed_pubg && !o.map_fs;
@@ -477,6 +480,24 @@ bool read_weapon_state(std::FILE* f,items::WeaponItemState& w) noexcept {
         int x=std::fgetc(f);if(x==EOF)return false;*v=static_cast<std::uint8_t>(x);
     }
     return true;
+}
+template<class Save>
+bool write_weapon_var_trailer(std::FILE* f,const Save& save) noexcept {
+    std::uint32_t count=0;
+    visit_weapon_states(save,[&](const auto& w){
+        if(w.var22 || w.var23)++count;
+        return true;
+    });
+    if(!count)return true;
+    if(std::fputc(kWeaponVarPrefix,f)==EOF ||
+       std::fwrite(&count,sizeof(count),1,f)!=1)return false;
+    std::uint32_t ordinal=0;
+    return visit_weapon_states(save,[&](const auto& w){
+        const std::uint32_t current=ordinal++;
+        if(!w.var22 && !w.var23)return true;
+        return std::fwrite(&current,sizeof(current),1,f)==1 &&
+            std::fputc(w.var22,f)!=EOF && std::fputc(w.var23,f)!=EOF;
+    });
 }
 
 constexpr std::size_t kSavedGameBodyBytes=offsetof(LegacySavedGame,loaded_ammo);
@@ -978,6 +999,37 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             next=std::fgetc(file);
         }
     }
+    if(body_ok && next==kWeaponVarPrefix){
+        std::uint32_t count=0;
+        body_ok=std::fread(&count,sizeof(count),1,file)==1 && count<=4096u;
+        if(body_ok){
+            std::uint32_t total=0;
+            visit_weapon_states(candidate,[&](const auto&){
+                ++total;return true;
+            });
+            std::uint32_t previous=0;
+            bool first=true;
+            for(std::uint32_t i=0;body_ok && i<count;++i){
+                std::uint32_t ordinal=0;
+                body_ok=std::fread(&ordinal,sizeof(ordinal),1,file)==1 &&
+                    ordinal<total && (first || ordinal>previous);
+                const int v22=body_ok?std::fgetc(file):EOF;
+                const int v23=body_ok?std::fgetc(file):EOF;
+                body_ok=body_ok && v22!=EOF && v23!=EOF;
+                if(!body_ok)break;
+                first=false;previous=ordinal;
+                std::uint32_t index=0;
+                visit_weapon_states(candidate,[&](auto& w){
+                    if(index++==ordinal){
+                        w.var22=static_cast<std::uint8_t>(v22);
+                        w.var23=static_cast<std::uint8_t>(v23);
+                    }
+                    return true;
+                });
+            }
+            if(body_ok)next=std::fgetc(file);
+        }
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1311,6 +1363,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                              std::fwrite(&save.source_map_options.map_static,sizeof(std::int16_t),1,file)==1 &&
                              std::fwrite(&map_loc_mult,sizeof(std::uint8_t),1,file)==1 &&
                              std::fwrite(&map_flags,sizeof(std::uint8_t),1,file)==1)) &&
+                         write_weapon_var_trailer(file,save) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

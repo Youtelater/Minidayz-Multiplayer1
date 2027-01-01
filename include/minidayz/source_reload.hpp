@@ -111,7 +111,11 @@ static_assert(sizeof(LoadedAmmoSnapshot)==8);
 inline bool valid_loaded_ammo(LoadedAmmo ammo,std::uint16_t weapon) noexcept {
     if(!ammo.count)return ammo.ammo==0;
     const auto* rule=source_reload_rule(weapon,ammo.ammo);
-    return rule && ammo.count<=source_reload_max_capacity(*rule);
+    if(!rule)return false;
+    auto maximum=source_reload_max_capacity(*rule);
+    // Unity 3.0.2 PMAG D-50 item 817 raises weapon 248 capacity to 50.
+    if(weapon==248 && rule->ammo==138 && maximum<50u)maximum=50u;
+    return ammo.count<=maximum;
 }
 enum class SourceReloadCue : std::uint8_t {
     none, pistol_magout,pistol_magin,pistol_charge,

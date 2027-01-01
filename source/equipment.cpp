@@ -676,8 +676,10 @@ const SourceReloadRule* EquipmentSystem::reload_from_inventory(
     if(!item || item->empty() || !weapon || !condition)return nullptr;
     const auto* rule=source_reload_rule(weapon,item->item_id);
     auto& loaded=quick?loaded_ammo_.quick:loaded_ammo_.primary;
-    const auto capacity=rule?source_reload_capacity(*rule,
-        weapon_state(quick).belt):static_cast<std::uint16_t>(0);
+    const auto state=weapon_state(quick);
+    auto capacity=rule?source_reload_capacity(*rule,
+        state.belt):static_cast<std::uint16_t>(0);
+    if(rule)capacity=source_apply_weapon_capacity(weapon,state,capacity);
     if(!rule || loaded.count>=capacity ||
        (loaded.count && loaded.ammo!=item->item_id))return nullptr;
     const auto count=std::min<std::uint16_t>(item->count,
@@ -702,7 +704,13 @@ bool EquipmentSystem::detach_to_inventory(InventorySystem& inventory,
     const auto returned=source_attached_item(id,quick,variable,s.value(variable));
     if(!returned)return false;
     auto proposed=inventory;
-    if(!proposed.add(returned,1))return false;
+    if(variable==18 && source_bayonet_attached(s.silencer)){
+        // Bayonet detach returns the blade with the condition stored in
+        // weapon var23 (default 100 when unset).
+        const std::uint8_t condition=s.var23?s.var23:100u;
+        if(!proposed.add(returned,1,0,condition))return false;
+        s.var23=0;
+    }else if(!proposed.add(returned,1))return false;
     if(variable==20 && s.launcher_loaded){
         const auto grenade=s.grip==1?105:106;
         if(!proposed.add(grenade,1))return false;
@@ -720,11 +728,17 @@ bool EquipmentSystem::attach_from_inventory(InventorySystem& inventory,
     if(!rule)return false;
     auto next_inventory=inventory;
     auto next=*this;
+    // Source item 817 branch has a duplicate guard: var22==1 returns
+    // Mismatch (log 34) and keeps both the item and the existing magazine.
+    if(rule->variable==22 && next.weapon_state(quick).value(22))return false;
+    const std::uint8_t item_condition=item->condition?item->condition:100u;
     if(!next_inventory.remove(slot,1))return false;
     if(next.weapon_state(quick).value(rule->variable) &&
        !next.detach_to_inventory(next_inventory,rule->variable,quick))return false;
     auto s=next.weapon_state(quick);
-    if(!s.set(rule->variable,rule->value) || !next.restore_weapon_state(s,quick))return false;
+    if(!s.set(rule->variable,rule->value))return false;
+    if(rule->variable==18 && source_bayonet_attached(rule->value))s.var23=item_condition;
+    if(!next.restore_weapon_state(s,quick))return false;
     inventory=next_inventory;*this=next;return true;
 }
 

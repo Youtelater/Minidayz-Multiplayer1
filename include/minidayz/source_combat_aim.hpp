@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include "minidayz/generated/unity_302_weapon_catalog.hpp"
 
@@ -50,6 +51,9 @@ inline constexpr SourceAimRow kQuickAim[] = {
 struct SourceAimModifiers {
     std::uint8_t var17{}, var18{}, var20{};
     bool perk_gunjiaojia{};
+    // Unity 3.0.2 Harris bipod item 820 on weapon 249: aim event child
+    // 3176656517030151 applies these four changes after all other modifiers.
+    bool harris_bipod{};
 };
 // Unity 3.0.2 aim modifier set (events 413031251531079 / 474158843142732):
 // var17 reductions add codes 9..14 (9->2, 10->2, 11->1 plus cooldown *1.1,
@@ -81,6 +85,12 @@ constexpr void source_apply_aim_modifiers(bool quick, SourceAimModifiers m,
         out.recovery*=1.15f;
     if(m.var20==11||m.var20==12||m.var20==19||m.var20==25)
         out.moving*=.8f;
+    if(m.harris_bipod){
+        out.per_shot*=.45f;
+        out.recovery*=1.3f;
+        out.maximum*=.85f;
+        out.resting=std::max(out.resting-2.0f,0.0f);
+    }
 }
 // The caller must supply modifiers from the source weapon instance selected
 // by the corresponding function's UID guard. Unknown codes fail closed.

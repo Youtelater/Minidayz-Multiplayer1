@@ -760,5 +760,54 @@ int main() {
         });
         assert(events==3 && !animation.busy());
     }
+    {
+        // Batch 14: PMAG D-50 var22, Harris bipod var23 and bayonet state.
+        InventorySystem inv;
+        EquipmentSystem eq;
+        assert(inv.add_to_slot(0,248,1));
+        assert(eq.equip_from_inventory(inv,0,EquipmentSlot::weapon));
+        assert(inv.add_to_slot(1,817,1));
+        assert(eq.attach_from_inventory(inv,1,false));
+        assert(eq.weapon_state(false).var22==1 && inv.count(817)==0);
+        assert(inv.add_to_slot(2,817,1));
+        assert(!eq.attach_from_inventory(inv,2,false));
+        assert(inv.count(817)==1 && eq.weapon_state(false).var22==1);
+        assert(inv.add_to_slot(3,138,40));
+        assert(inv.add_to_slot(4,138,10));
+        const auto* pmag_rule=eq.reload_from_inventory(inv,3,false);
+        assert(pmag_rule && eq.loaded_ammo(false).count==40);
+        assert(eq.reload_from_inventory(inv,4,false));
+        assert(eq.loaded_ammo(false).count==50 && inv.count(138)==0);
+        assert(eq.detach_to_inventory(inv,22,false));
+        assert(eq.weapon_state(false).var22==0 && inv.count(817)==2);
+
+        InventorySystem sr_inv;
+        EquipmentSystem sr;
+        assert(sr_inv.add_to_slot(0,249,1));
+        assert(sr.equip_from_inventory(sr_inv,0,EquipmentSlot::weapon));
+        assert(sr_inv.add_to_slot(1,820,1));
+        assert(sr.attach_from_inventory(sr_inv,1,false));
+        assert(sr.weapon_state(false).var23==1 && sr_inv.count(820)==0);
+        assert(sr.detach_to_inventory(sr_inv,23,false));
+        assert(sr.weapon_state(false).var23==0 && sr_inv.count(820)==1);
+
+        InventorySystem bayonet_inv;
+        EquipmentSystem bayonet_eq;
+        assert(bayonet_inv.add_to_slot(0,159,1));
+        assert(bayonet_eq.equip_from_inventory(bayonet_inv,0,EquipmentSlot::weapon));
+        assert(bayonet_inv.add_to_slot(1,1406,1,0,77));
+        assert(bayonet_eq.attach_from_inventory(bayonet_inv,1,false));
+        assert(bayonet_eq.weapon_state(false).silencer==9 &&
+               bayonet_eq.weapon_state(false).var23==77 &&
+               bayonet_inv.count(1406)==0);
+        assert(bayonet_eq.detach_to_inventory(bayonet_inv,18,false));
+        assert(bayonet_eq.weapon_state(false).silencer==0 &&
+               bayonet_eq.weapon_state(false).var23==0 &&
+               bayonet_inv.count(1406)==1);
+        for(std::size_t i=0;i<bayonet_inv.capacity();++i){
+            const auto* blade=bayonet_inv.slot(i);
+            if(blade && blade->item_id==1406){assert(blade->condition==77);break;}
+        }
+    }
     return 0;
 }

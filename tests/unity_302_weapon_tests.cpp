@@ -2,6 +2,7 @@
 #include "minidayz/source_combat_sounds.hpp"
 #include "minidayz/source_reload.hpp"
 #include "minidayz/source_weapon_attachment.hpp"
+#include "minidayz/source_face_shield.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -415,6 +416,69 @@ int main() {
            bayonet1406->attack_speed_ms == 800);
     assert(source_melee_stats_302(1407));
     assert(source_melee_stats_302(42) == source_melee_stats(42));
+
+    // Batch 14: weapon var22/var23, Harris bipod aim modifiers and bayonets.
+    auto aim249 = source_combat_aim_for(249, false, {});
+    SourceAimModifiers harris{};
+    harris.harris_bipod = true;
+    auto aim249_harris = source_combat_aim_for(249, false, harris);
+    assert(near(aim249_harris.parameters.maximum,
+               aim249.parameters.maximum * 0.85f));
+    assert(near(aim249_harris.parameters.resting,
+               aim249.parameters.resting - 2.0f));
+    assert(near(aim249_harris.parameters.recovery,
+               aim249.parameters.recovery * 1.3f));
+    assert(near(aim249_harris.parameters.per_shot,
+               aim249.parameters.per_shot * 0.45f));
+    assert(harris.harris_bipod);
+
+    WeaponItemState extended{};
+    extended.var22 = 1;
+    extended.loaded = {138, 50};
+    assert(valid_weapon_item_state(extended, 248, 1, false));
+    assert(source_apply_weapon_capacity(248, extended, 20) == 50);
+    extended.var22 = 0;
+    assert(valid_weapon_item_state(extended, 248, 1, false));
+    assert(source_apply_weapon_capacity(248, extended, 20) == 20);
+    extended.var22 = 2;
+    assert(!valid_weapon_item_state(extended, 248, 1, false));
+    WeaponItemState bipod{};
+    bipod.var23 = 1;
+    assert(valid_weapon_item_state(bipod, 249, 1, false));
+    assert(!valid_weapon_item_state(bipod, 248, 1, false));
+    bipod.var23 = 2;
+    assert(!valid_weapon_item_state(bipod, 249, 1, false));
+    WeaponItemState bayonet{};
+    bayonet.silencer = 9;
+    bayonet.var23 = 100;
+    assert(source_bayonet_attached(bayonet.silencer));
+    assert(source_bayonet_melee_item(bayonet.silencer) == 1406);
+    assert(valid_weapon_item_state(bayonet, 159, 1, false));
+    bayonet.var23 = 101;
+    assert(!valid_weapon_item_state(bayonet, 159, 1, false));
+    bayonet.var23 = 2;
+    auto swing = source_swing_bayonet(bayonet, false);
+    assert(swing == SourceBayonetSwing::used && bayonet.var23 == 1 &&
+           bayonet.silencer == 9);
+    swing = source_swing_bayonet(bayonet, false);
+    assert(swing == SourceBayonetSwing::broke && bayonet.var23 == 0 &&
+           bayonet.silencer == 0);
+    bayonet.silencer = 10;
+    bayonet.var23 = 5;
+    assert(source_bayonet_melee_item(bayonet.silencer) == 1407);
+    assert(source_swing_bayonet(bayonet, true) == SourceBayonetSwing::used &&
+           bayonet.var23 == 5);
+    assert(!source_bayonet_attached(0));
+
+    assert(source_face_shield_upgrade(1426, 49) == 293);
+    assert(source_face_shield_upgrade(1426, 50) == 294);
+    assert(source_face_shield_upgrade(1427, 49) == 295);
+    assert(source_face_shield_upgrade(1427, 50) == 296);
+    assert(source_face_shield_upgrade(1426, 51) == 0);
+    assert(source_face_shield_upgrade(1427, 57) == 0);
+    assert(!source_face_shield_upgrade(1425, 49));
+    assert(source_face_shield_item(1426) && source_face_shield_item(1427));
+    assert(!source_face_shield_item(1425));
 
     return 0;
 }

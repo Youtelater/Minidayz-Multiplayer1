@@ -1475,6 +1475,34 @@ int main() {
         assert(load_saved_game_from_path(restored,kFile));
         assert(restored.equipment_liner.vest_hundredths==-1);
     }
+    {
+        // Batch 14 sparse trailer preserves weapon var22/var23 without
+        // changing the legacy body layout.
+        InventorySystem weapon_bag;
+        EquipmentSystem weapon_eq;
+        GroundLootSystem weapon_ground;
+        assert(weapon_bag.add_to_slot(0,248,1));
+        assert(weapon_eq.equip_from_inventory(weapon_bag,0,
+            minidayz::items::EquipmentSlot::weapon));
+        assert(weapon_bag.add_to_slot(1,817,1));
+        assert(weapon_eq.attach_from_inventory(weapon_bag,1,false));
+        minidayz::items::WeaponItemState bayonet_state{};
+        bayonet_state.silencer=9;
+        bayonet_state.var23=64;
+        assert(weapon_ground.add({159,1,100,0,bayonet_state},10.0f,20.0f));
+        assert(write_saved_game_to_paths(124,player,weapon_bag,weapon_eq,
+            weapon_ground,tents,kFile,kTemp));
+        assert(load_saved_game_from_path(restored,kFile));
+        assert(restored.equipped_weapon_state[0].var22==1);
+        EquipmentSystem weapon_reload;
+        assert(weapon_reload.restore_with_fraction(restored.equipment,
+            restored.equipment_fraction));
+        assert(weapon_reload.restore_weapon_state(
+            restored.equipped_weapon_state[0],false));
+        assert(weapon_reload.weapon_state(false).var22==1);
+        assert(restored.ground_loot.entries[0].item.weapon.silencer==9);
+        assert(restored.ground_loot.entries[0].item.weapon.var23==64);
+    }
     std::remove(kFile);
     std::remove(kTemp);
     return 0;

@@ -118,11 +118,21 @@ def main():
             "source_scope_headshot_bonus_302(\n            item,state.scope,state.silencer)",
             "source_firearm_sound_name(item,quick,\n               static_cast<std::uint32_t>(random()),state.silencer)",
             "source_reload_capacity(*reload_rule,",
-            "source_reload_capacity(*rule,"):
+            "source_reload_capacity(*rule,",
+            "use_source_face_shield(slot,item_id)",
+            "source_swing_bayonet(",
+            "mods.harris_bipod=!quick && state.var23==1",
+            "in.bayonet_attached=minidayz::items::source_bayonet_attached(",
+            "source_apply_weapon_capacity("):
         assert needle in main_cpp, needle
+    save_game = (ROOT / "source/save_game.cpp").read_text()
+    assert "kWeaponVarPrefix=0x3a" in save_game
+    assert "write_weapon_var_trailer(file,save)" in save_game
+    assert "next==kWeaponVarPrefix" in save_game
     equipment = (ROOT / "source/equipment.cpp").read_text()
     assert "unity_302_firearm_stats(id) != nullptr" in equipment
     assert "source_reload_capacity(*rule," in equipment
+    assert "source_apply_weapon_capacity(weapon,state,capacity)" in equipment
     inventory = (ROOT / "source/inventory.cpp").read_text()
     assert "case 854: case 855:" in inventory
     sounds = (ROOT / "include/minidayz/source_combat_sounds.hpp").read_text()

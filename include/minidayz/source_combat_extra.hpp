@@ -368,6 +368,7 @@ struct SourcePlayerHitInput {
     bool perk_shoutao_2{};
     // Unity 3.0.2 Work Boots item 1413 / perk_xie==3 adds block +5.
     bool perk_xie_3{};
+    bool bayonet_attached{};
     std::uint8_t perk_meleedef{};
 };
 inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
@@ -416,6 +417,8 @@ inline int source_player_def_percent(const SourcePlayerHitInput& in) noexcept {
     // adds block +5. Event 978003234628706: Work Boots perk_xie==3 adds +5.
     if (in.perk_shoutao_2) def += 5;
     if (in.perk_xie_3) def += 5;
+    // Unity 3.0.2 event 360934851139562: equipped bayonet adds +10 block.
+    if (in.bayonet_attached) def += 10;
     if (in.perk_meleedef == 1) def += 5;
     else if (in.perk_meleedef >= 2) def += 15;
     return def;

@@ -292,29 +292,77 @@ constexpr std::uint16_t source_attached_item(std::uint16_t weapon,bool quick,
 struct WeaponItemState {
     LoadedAmmo loaded{};
     std::uint8_t scope{},silencer{},belt{},grip{},launcher_loaded{};
+    // Unity 3.0.2 weapon variables 22 and 23. Item 817 sets var22=1 on
+    // weapon 248 (PMAG D-50, capacity 50); item 820 sets var23=1 on weapon
+    // 249 (Harris bipod). Bayonets 1406/1407 set var18 9/10 and store their
+    // remaining condition in var23.
+    std::uint8_t var22{},var23{};
     bool empty() const noexcept {
-        return !loaded.ammo && !loaded.count && !scope && !silencer && !belt && !grip && !launcher_loaded;
+        return !loaded.ammo && !loaded.count && !scope && !silencer && !belt &&
+               !grip && !launcher_loaded && !var22 && !var23;
     }
     std::uint8_t value(std::uint8_t variable) const noexcept {
-        switch(variable){case 17:return scope;case 18:return silencer;case 19:return belt;case 20:return grip;default:return 0;}
+        switch(variable){
+        case 17:return scope;case 18:return silencer;case 19:return belt;
+        case 20:return grip;case 22:return var22;case 23:return var23;
+        default:return 0;}
     }
     bool set(std::uint8_t variable,std::uint8_t v) noexcept {
-        switch(variable){case 17:scope=v;break;case 18:silencer=v;break;case 19:belt=v;break;case 20:grip=v;break;default:return false;}
+        switch(variable){
+        case 17:scope=v;break;case 18:silencer=v;break;case 19:belt=v;break;
+        case 20:grip=v;break;case 22:var22=v;break;case 23:var23=v;break;
+        default:return false;}
         return true;
     }
     bool operator==(const WeaponItemState& b) const noexcept {
         return loaded.ammo==b.loaded.ammo && loaded.count==b.loaded.count &&
             scope==b.scope && silencer==b.silencer && belt==b.belt &&
-            grip==b.grip && launcher_loaded==b.launcher_loaded;
+            grip==b.grip && launcher_loaded==b.launcher_loaded &&
+            var22==b.var22 && var23==b.var23;
     }
     bool operator!=(const WeaponItemState& b) const noexcept{return !(*this==b);}
 };
+constexpr bool source_bayonet_attached(std::uint8_t silencer) noexcept {
+    return silencer==9 || silencer==10;
+}
+constexpr std::uint16_t source_bayonet_melee_item(
+    std::uint8_t silencer) noexcept {
+    return silencer==9 ? 1406 : (silencer==10 ? 1407 : 0);
+}
+// Source melee event 155934377034684: each bayonet swing initializes var23
+// 0 -> 100, then decrements it by one unless perk_wxnj (Immortal) is active.
+// At zero the blade clears var18 and var23 and drops back to the firearm.
+enum class SourceBayonetSwing : std::uint8_t { none, used, broke };
+inline SourceBayonetSwing source_swing_bayonet(WeaponItemState& s,
+    bool immortal) noexcept {
+    if(!source_bayonet_attached(s.silencer))return SourceBayonetSwing::none;
+    if(s.var23==0)s.var23=100;
+    if(!immortal && s.var23>0)--s.var23;
+    if(s.var23==0){s.silencer=0;return SourceBayonetSwing::broke;}
+    return SourceBayonetSwing::used;
+}
+constexpr std::uint16_t source_apply_weapon_capacity(
+    std::uint16_t weapon,const WeaponItemState& s,
+    std::uint16_t capacity) noexcept {
+    return weapon==248 && s.var22==1 ? 50u : capacity;
+}
 inline bool valid_weapon_item_state(const WeaponItemState& s,std::uint16_t weapon,
     std::uint16_t count,bool quick) noexcept {
     if(s.empty())return true;
     if(count!=1 || !valid_loaded_ammo(s.loaded,weapon) || s.launcher_loaded>1)return false;
-    for(std::uint8_t v=17;v<=20;++v)
+    if(s.var22>1)return false;
+    for(std::uint8_t v : {std::uint8_t{17},std::uint8_t{18},
+                          std::uint8_t{19},std::uint8_t{20}})
         if(s.value(v) && !source_attached_item(weapon,quick,v,s.value(v)))return false;
+    if(s.var22 && !source_attached_item(weapon,quick,22,s.var22))return false;
+    if(weapon==249){
+        if(s.var23>1)return false;
+        if(s.var23 && !source_attached_item(weapon,quick,23,s.var23))return false;
+    }else if(source_bayonet_attached(s.silencer)){
+        const auto bayonet=source_attached_item(weapon,quick,18,s.silencer);
+        if(bayonet!=1406 && bayonet!=1407)return false;
+        if(s.var23>100)return false;
+    }else if(s.var23)return false;
     if(s.launcher_loaded && s.grip!=1 && s.grip!=2)return false;
     return true;
 }

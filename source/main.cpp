@@ -77,6 +77,7 @@
 #include "minidayz/source_glove_swap.hpp"
 #include "minidayz/source_boot_swap.hpp"
 #include "minidayz/source_ground_place_items.hpp"
+#include "minidayz/source_face_shield.hpp"
 #include "minidayz/source_map_reveal_items.hpp"
 #include "minidayz/step4b_runtime.hpp"
 #include "minidayz/step4b_progress.hpp"
@@ -730,6 +731,8 @@ public:
         in.perk_xie_3=minidayz::items::source_boot_perk_value(
             source_survival_.accessory(1).item)==3u;
         in.has_item_1024=inventory_.count(1024)>0;
+        in.bayonet_attached=minidayz::items::source_bayonet_attached(
+            equipment_.weapon_state(false).silencer);
         in.perk_meleedef=perks_.level(SourcePerk::meleedef);
         if(!bullet){
             const int def_percent=source_player_def_percent(in);
@@ -761,6 +764,8 @@ public:
         mods.var20=state.grip;
         // perk_gunjiaojia is the decoded standing bipod state, not a SourcePerk.
         mods.perk_gunjiaojia=source_bipod_.active();
+        // Item 820 attaches a Harris bipod to weapon 249 through var23==1.
+        mods.harris_bipod=!quick && state.var23==1;
         (void)item;
         return mods;
     }
@@ -937,6 +942,13 @@ public:
         const std::uint16_t hands=equipment_.equipped(EquipmentSlot::hands);
         const std::uint16_t quick_item=equipment_.quick_pistol();
         std::uint16_t melee_item=hands;
+        bool bayonet_swing=false;
+        if(melee_item==0 && !active_quick_pistol_ &&
+           equipment_.equipped(EquipmentSlot::weapon)){
+            const auto bayonet=source_bayonet_melee_item(
+                equipment_.weapon_state(false).silencer);
+            if(bayonet){melee_item=bayonet;bayonet_swing=true;}
+        }
         if(melee_item==0 && active_quick_pistol_ && quick_item &&
            source_romero_alt_weapon(quick_item) && source_melee_stats_302(quick_item))
             melee_item=quick_item;
@@ -955,6 +967,14 @@ public:
         const float cooldown=quick3g?SourceMeleeSwing::kQuick3gCooldownMs
             :stats?static_cast<float>(stats->attack_speed_ms):500.0f;
         source_combat_cooldown_ms_=cooldown;
+        if(bayonet_swing){
+            auto weapon_state=equipment_.weapon_state(false);
+            const auto swing=source_swing_bayonet(
+                weapon_state,source_world_rule_wxnj_);
+            (void)equipment_.restore_weapon_state(weapon_state,false);
+            if(swing==SourceBayonetSwing::broke)
+                source_combat_set_feedback("The bayonet broke and fell off",1.5f);
+        }
         // Melee events 2144307765286239 / 2098275646157213 spawn original
         // object 204 at the crosshair on every swing.
         source_melee_swing_seconds_=SourceMeleeSwing::kVisualSeconds;
@@ -1614,6 +1634,38 @@ public:
         if(!ground_loot_.add(next_ground,actor.x,actor.y))return false;
         inventory_=next;
         play_original_drop_audio(placed.item_id);
+        return true;
+    }
+
+    // Unity 3.0.2 item_activate 2284721427223126 / 7403500938562397:
+    // Vulkan face shields upgrade equipped 291/292 to 293/294 (1426) or
+    // 295/296 (1427), consume one shield, drop the upgraded helmet at the
+    // survivor with the old condition, and remove the old helmet.
+    bool use_source_face_shield(std::size_t slot,std::uint16_t item_id) noexcept {
+        using namespace minidayz::items;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id || item->count<1 ||
+           !player_.state().alive || item_use_runtime_.busy() ||
+           reload_timeline_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto upgrade=source_face_shield_upgrade(item_id,
+            step4b_headgear_var7(equipment_.equipped(EquipmentSlot::head)));
+        if(!upgrade || !equipment_.equipped(EquipmentSlot::head))return false;
+        const auto snapshot=equipment_.snapshot();
+        const auto head_index=static_cast<std::size_t>(EquipmentSlot::head);
+        const GroundItem next_ground{upgrade,1,snapshot.conditions[head_index],0};
+        const auto& actor=player_.state();
+        if(!ground_loot_.can_add(next_ground,actor.x,actor.y))return false;
+        auto next=inventory_;
+        if(!next.remove(slot,1))return false;
+        auto next_equipment=equipment_;
+        if(!next_equipment.discard_equipped(EquipmentSlot::head))return false;
+        if(!ground_loot_.add(next_ground,actor.x,actor.y))return false;
+        inventory_=next;
+        equipment_=next_equipment;
+        step4b_sync_headgear_state();
+        source_combat_cooldown_ms_=std::max(source_combat_cooldown_ms_,
+            kSourceFaceShieldCooldownSeconds*1000.0f);
+        step4b_lock_seconds_=kSourceFaceShieldLockSeconds;
         return true;
     }
 
@@ -3173,6 +3225,8 @@ public:
         if(!secondary && item_id==120)return use_cigarettes(slot);
         if(!secondary && minidayz::items::source_ground_place_item(item_id))
             return use_source_ground_place_item(slot);
+        if(!secondary && minidayz::items::source_face_shield_item(item_id))
+            return use_source_face_shield(slot,item_id);
         if(!secondary && item_id==minidayz::items::kSourceMapNotesItemId)
             return use_source_map_notes(slot);
         if(!secondary && item_id==minidayz::items::kSourceRadioItemId)
@@ -6406,8 +6460,9 @@ public:
                     char rounds[12]{};
                     std::snprintf(rounds,sizeof(rounds),"%u/%u",
                         static_cast<unsigned>(equipment_.loaded_ammo(i==8).count),
-                        static_cast<unsigned>(source_reload_capacity(*reload_rule,
-                            weapon_state.belt)));
+                        static_cast<unsigned>(minidayz::items::source_apply_weapon_capacity(
+                            item_id,weapon_state,
+                            source_reload_capacity(*reload_rule,weapon_state.belt))));
                     const float top=i==7 ? y+h-24.0f : y+h+1.0f;
                     // Original GUI_drag ammo readout (Sprite624 UID 730/951).
                     // Use the source bar art, not a native dark rectangle.
@@ -7947,8 +8002,10 @@ private:
             std::snprintf(label,sizeof(label),"%s %u/%u%s",
                 reload_timeline_.busy()?"RELOAD":"AMMO",
                 static_cast<unsigned>(equipment_.loaded_ammo(active_quick_pistol_).count),
-                static_cast<unsigned>(source_reload_capacity(*rule,
-                    equipment_.weapon_state(active_quick_pistol_).belt)),
+                static_cast<unsigned>(minidayz::items::source_apply_weapon_capacity(
+                    active_weapon,equipment_.weapon_state(active_quick_pistol_),
+                    source_reload_capacity(*rule,
+                        equipment_.weapon_state(active_quick_pistol_).belt))),
                 auto_mode?" AUTO":"");
             renderer.draw_solid_rect(290,31,auto_mode?122:102,16,
                 C2D_Color32(31,28,23,230),0.89f);

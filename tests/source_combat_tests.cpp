@@ -406,6 +406,10 @@ int main() {
     hit_in.active_melee_category = 19;
     hit_in.perk_dianju = true;
     assert(source_player_def_percent(hit_in) == 115);
+    SourcePlayerHitInput bayonet_def{};
+    const int base_def = source_player_def_percent(bayonet_def);
+    bayonet_def.bayonet_attached = true;
+    assert(source_player_def_percent(bayonet_def) == base_def + 10);
     assert(!source_player_hit_lands(0, 0.0f));
     assert(source_player_hit_lands(0, 0.1f));
     assert(!source_player_hit_lands(30, 29.9f));
