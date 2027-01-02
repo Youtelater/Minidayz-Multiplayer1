@@ -52,7 +52,9 @@ assert len(rows)==67,len(rows)
 header=(ROOT/"include/minidayz/source_reload.hpp").read_text()
 found={(int(w),int(a),int(c),int(f),float(s),float(fs),int(v)) for w,a,c,f,s,fs,v in
        re.findall(r"\{(\d+),(\d+),(\d+),(\d+),([\d.]+)f,([\d.]+)f,(\d+)\}",header)}
-assert found==set(rows.values()) and len(found)==67
+# Batch 16 added two Unity 3.0.2 40mm Pox Grenade 794 rows.
+unity_pox_rows={(230,794,6,10,2.5,0.0,0),(234,794,1,8,3.0,0.0,0)}
+assert found==(set(rows.values())|unity_pox_rows) and len(found)==69
 root=next(e for e,parents in records if e[4]==5384543709695899)
 assert "Mag_reload" in str(root[5])
 for filename in re.findall(r'"([a-z0-9_]+)"',header.split("kSourceReloadWavs",1)[1].split("};",1)[0]):
