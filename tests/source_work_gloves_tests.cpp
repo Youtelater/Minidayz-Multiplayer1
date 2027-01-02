@@ -169,6 +169,7 @@ int main() {
     assert(unity_302_item(1393)->sprite_frame == 392);
     assert(unity_302_item(1433)->sprite_object == 1374);
     assert(unity_302_item(1417)->backpack_extra_slots == 16);
+    assert(unity_302_item(463)->backpack_extra_slots == 33);
     assert(unity_302_item(1433)->backpack_extra_slots == 0);
 
     // First glove equip: no old item, no return sound, selected item removed.

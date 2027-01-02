@@ -13,6 +13,8 @@
 int main() {
     using namespace minidayz::items;
     static_assert(kInventorySlotCount == 15);
+    static_assert(kLegacyInventorySlotCount == 32);
+    static_assert(kMaximumInventorySlotCount == 56);
     static_assert(kItemDefinitionCount == 405);
     static_assert(kSourceItemDefinitionCount == 405);
     static_assert(kItemSpriteDefinitionCount > 0);
@@ -343,6 +345,42 @@ int main() {
     assert(drybag.capacity() == 31);
     assert(drybag.unequip_backpack_to_slot(0));
     assert(drybag.slot(0)->item_id == 1417);
+
+    // Unity 3.0.2 ALICE Backpack 463 grants +33 slots (3 pages) for 48
+    // total slots. The runtime grid holds all of them plus a satchel.
+    assert(is_backpack_item(463));
+    assert(source_backpack_capacity(463) == 48);
+    InventorySystem alice;
+    assert(alice.add(463, 1));
+    assert(alice.equip_backpack_from_slot(0));
+    assert(alice.equipped_backpack() == 463);
+    assert(alice.capacity() == 48);
+    assert(alice.add_to_slot(47, 49, 1, 0, 77));
+    assert(alice.slot(47)->item_id == 49 && alice.slot(47)->condition == 77);
+    assert(!alice.add_to_slot(48, 1, 1));
+    InventorySystem alice_restored;
+    assert(alice_restored.restore(alice.snapshot()));
+    assert(alice_restored.capacity() == 48);
+    assert(alice_restored.equipped_backpack() == 463);
+    assert(alice_restored.slot(47)->item_id == 49);
+    assert(!alice.unequip_backpack_to_slot(0));
+    assert(alice.remove(47, 1));
+    assert(alice.unequip_backpack_to_slot(0));
+    assert(alice.capacity() == kInventorySlotCount);
+    assert(alice.slot(0)->item_id == 463);
+    InventorySystem alice_satchel;
+    assert(alice_satchel.add(463, 1));
+    assert(alice_satchel.equip_backpack_from_slot(0));
+    assert(alice_satchel.add(459, 1));
+    assert(alice_satchel.equip_satchel_from_slot(0));
+    assert(alice_satchel.capacity() == 52);
+    assert(alice_satchel.add_to_slot(51, 42, 1));
+    assert(alice_satchel.is_exclusive_satchel_slot(51));
+    InventorySystem alice_satchel_restored;
+    assert(alice_satchel_restored.restore_with_satchel(
+        alice_satchel.snapshot(), alice_satchel.satchel_snapshot()));
+    assert(alice_satchel_restored.capacity() == 52);
+    assert(alice_satchel_restored.slot(51)->item_id == 42);
 
     InventorySystem fuel_pack;
     assert(fuel_pack.add(462, 1));

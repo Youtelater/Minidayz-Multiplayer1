@@ -24,7 +24,7 @@ struct LegacyInventorySlotV3 {
 };
 
 struct LegacyInventorySnapshotV3 {
-    std::array<LegacyInventorySlotV3, minidayz::items::kMaximumInventorySlotCount> slots{};
+    std::array<LegacyInventorySlotV3, minidayz::items::kLegacyInventorySlotCount> slots{};
     std::uint16_t capacity{static_cast<std::uint16_t>(minidayz::items::kInventorySlotCount)};
     std::uint16_t equipped_backpack{};
 };
@@ -408,6 +408,10 @@ constexpr int kMapOptionsPrefix=0x39;
 // Unity 3.0.2 weapon attachment state var22/var23 (PMAG D-50, Harris
 // bipod, bayonet condition). Optional sparse trailer after map options.
 constexpr int kWeaponVarPrefix=0x3a;
+// Unity 3.0.2 ALICE Backpack 463 extends the inventory past the legacy
+// 32-slot snapshot. Optional trailer after weapon variables carries the
+// item fields for slots 32..55; the legacy body stays byte-compatible.
+constexpr int kInventoryOverflowPrefix=0x3b;
 bool map_options_are_default(const SourceMapOptions& o) noexcept {
     return o.map_big==0 && o.map_loc_mult==2 &&
         o.map_static==kSourceMapStaticNone && !o.seed_pubg && !o.map_fs;
@@ -478,6 +482,26 @@ bool read_weapon_state(std::FILE* f,items::WeaponItemState& w) noexcept {
        std::fread(&w.loaded.count,sizeof(w.loaded.count),1,f)!=1)return false;
     for(auto* v:{&w.scope,&w.silencer,&w.belt,&w.grip,&w.launcher_loaded}){
         int x=std::fgetc(f);if(x==EOF)return false;*v=static_cast<std::uint8_t>(x);
+    }
+    return true;
+}
+template<class Save>
+bool write_inventory_overflow_trailer(std::FILE* f,const Save& save) noexcept {
+    const auto legacy=static_cast<std::size_t>(
+        minidayz::items::kLegacyInventorySlotCount);
+    const auto maximum=static_cast<std::size_t>(
+        minidayz::items::kMaximumInventorySlotCount);
+    const auto capacity=std::min<std::size_t>(save.inventory.capacity,maximum);
+    if(capacity<=legacy)return true;
+    const auto count=capacity-legacy;
+    if(count>255u || std::fputc(kInventoryOverflowPrefix,f)==EOF ||
+       std::fputc(static_cast<int>(count),f)==EOF)return false;
+    for(std::size_t i=0;i<count;++i){
+        const auto& slot=save.inventory.slots[legacy+i];
+        if(std::fwrite(&slot.item_id,sizeof(slot.item_id),1,f)!=1 ||
+           std::fwrite(&slot.count,sizeof(slot.count),1,f)!=1 ||
+           std::fputc(slot.condition,f)==EOF ||
+           std::fputc(slot.fractional_loss,f)==EOF)return false;
     }
     return true;
 }
@@ -1030,6 +1054,28 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
             if(body_ok)next=std::fgetc(file);
         }
     }
+    if(body_ok && next==kInventoryOverflowPrefix){
+        const auto legacy=static_cast<std::size_t>(
+            minidayz::items::kLegacyInventorySlotCount);
+        const auto maximum=static_cast<std::size_t>(
+            minidayz::items::kMaximumInventorySlotCount);
+        const int count=std::fgetc(file);
+        body_ok=count>=0 &&
+            static_cast<std::size_t>(count)<=maximum-legacy;
+        for(std::size_t i=0;body_ok && i<static_cast<std::size_t>(count);++i){
+            auto& slot=candidate.inventory.slots[legacy+i];
+            body_ok=std::fread(&slot.item_id,sizeof(slot.item_id),1,file)==1 &&
+                std::fread(&slot.count,sizeof(slot.count),1,file)==1;
+            const int condition=body_ok?std::fgetc(file):EOF;
+            const int fraction=body_ok?std::fgetc(file):EOF;
+            body_ok=body_ok && condition!=EOF && fraction!=EOF;
+            if(body_ok){
+                slot.condition=static_cast<std::uint8_t>(condition);
+                slot.fractional_loss=static_cast<std::uint8_t>(fraction);
+            }
+        }
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1364,6 +1410,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                              std::fwrite(&map_loc_mult,sizeof(std::uint8_t),1,file)==1 &&
                              std::fwrite(&map_flags,sizeof(std::uint8_t),1,file)==1)) &&
                          write_weapon_var_trailer(file,save) &&
+                         write_inventory_overflow_trailer(file,save) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {

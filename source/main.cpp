@@ -8432,7 +8432,8 @@ private:
         std::size_t count{};
         int kind{}; // main bag, satchel, legacy overflow
     };
-    struct BagPages {std::array<BagPage,5> pages{};std::size_t count{1};};
+    // 33 extra ALICE slots use 6 bag pages, plus satchel and legacy overflow.
+    struct BagPages {std::array<BagPage,10> pages{};std::size_t count{1};};
     BagPages inventory_bag_pages() const noexcept {
         using namespace minidayz::items;
         BagPages out{};

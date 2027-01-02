@@ -8,7 +8,10 @@
 namespace minidayz::items {
 
 inline constexpr std::size_t kInventorySlotCount = 15;
-inline constexpr std::size_t kMaximumInventorySlotCount = 32;
+// Unity 3.0.2 ALICE Backpack 463 grants +33 slots (15 + 33 = 48); a
+// satchel adds up to 4 more. Keep the legacy 32-slot wire snapshot fixed.
+inline constexpr std::size_t kLegacyInventorySlotCount = 32;
+inline constexpr std::size_t kMaximumInventorySlotCount = 56;
 
 inline constexpr std::uint8_t kUseSourceItemCondition = 255;
 std::uint8_t source_default_condition(std::uint16_t item_id) noexcept;
@@ -77,23 +80,27 @@ struct SatchelSnapshot {
     std::uint8_t fractional_loss{};
 };
 
-template<class Slot> struct BasicInventorySnapshot {
-    std::array<Slot,kMaximumInventorySlotCount> slots{};
+template<class Slot, std::size_t SlotCount = kMaximumInventorySlotCount>
+struct BasicInventorySnapshot {
+    std::array<Slot,SlotCount> slots{};
     std::uint16_t capacity{static_cast<std::uint16_t>(kInventorySlotCount)};
     std::uint16_t equipped_backpack{};
     std::uint8_t equipped_backpack_condition{100};
     std::uint8_t equipped_backpack_fractional_loss{};
     BasicInventorySnapshot() noexcept=default;
-    template<class Other> BasicInventorySnapshot(const BasicInventorySnapshot<Other>& b) noexcept { *this=b; }
-    template<class Other> BasicInventorySnapshot& operator=(const BasicInventorySnapshot<Other>& b) noexcept {
-        for(std::size_t i=0;i<slots.size();++i)slots[i]=static_cast<Slot>(b.slots[i]);
+    template<class Other, std::size_t OtherCount>
+    BasicInventorySnapshot(const BasicInventorySnapshot<Other,OtherCount>& b) noexcept { *this=b; }
+    template<class Other, std::size_t OtherCount>
+    BasicInventorySnapshot& operator=(const BasicInventorySnapshot<Other,OtherCount>& b) noexcept {
+        for(std::size_t i=0;i<SlotCount;++i)
+            slots[i]=i<OtherCount?static_cast<Slot>(b.slots[i]):Slot{};
         capacity=b.capacity;equipped_backpack=b.equipped_backpack;
         equipped_backpack_condition=b.equipped_backpack_condition;
         equipped_backpack_fractional_loss=b.equipped_backpack_fractional_loss;return *this;
     }
 };
 using InventorySnapshot=BasicInventorySnapshot<InventorySlot>;
-using LegacyInventorySnapshot=BasicInventorySnapshot<LegacyInventorySlot>;
+using LegacyInventorySnapshot=BasicInventorySnapshot<LegacyInventorySlot,kLegacyInventorySlotCount>;
 
 static_assert(sizeof(LegacyInventorySnapshot) == 198 && sizeof(SatchelSnapshot) == 4,
               "Equipped bag durability must preserve the native save layout");

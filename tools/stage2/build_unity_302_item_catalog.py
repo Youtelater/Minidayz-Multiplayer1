@@ -33,7 +33,8 @@ def main() -> None:
             raise SystemExit(f"Item {item_id} has an empty name or description")
         if item_id == 1399:
             raise SystemExit("Unported item 1399 Combat Gloves must stay absent")
-        expected_extra = 16 if 1417 <= item_id <= 1421 else 0
+        expected_extra = (33 if item_id == 463 else
+                          16 if 1417 <= item_id <= 1421 else 0)
         if extra_slots != expected_extra:
             raise SystemExit(f"Unexpected backpack_extra_slots for item {item_id}: {extra_slots}")
         ids.append(item_id)

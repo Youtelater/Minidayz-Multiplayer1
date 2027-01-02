@@ -195,7 +195,7 @@ struct LegacyInventorySlotForTest {
     std::uint16_t count{};
 };
 struct LegacyInventoryForTest {
-    std::array<LegacyInventorySlotForTest, kMaximumInventorySlotCount> slots{};
+    std::array<LegacyInventorySlotForTest, kLegacyInventorySlotCount> slots{};
     std::uint16_t capacity{static_cast<std::uint16_t>(kInventorySlotCount)};
     std::uint16_t equipped_backpack{};
 };
@@ -1502,6 +1502,47 @@ int main() {
         assert(weapon_reload.weapon_state(false).var22==1);
         assert(restored.ground_loot.entries[0].item.weapon.silencer==9);
         assert(restored.ground_loot.entries[0].item.weapon.var23==64);
+    }
+    {
+        // Batch 18 ALICE Backpack 463 overflow trailer preserves slots
+        // 32..47 beyond the fixed 32-slot legacy save body.
+        InventorySystem alice_bag;
+        EquipmentSystem alice_eq;
+        GroundLootSystem alice_ground;
+        assert(alice_bag.add(463, 1));
+        assert(alice_bag.equip_backpack_from_slot(0));
+        assert(alice_bag.capacity() == 48);
+        assert(alice_bag.add_to_slot(32, 49, 1, 0, 73));
+        assert(alice_bag.add_to_slot(47, 50, 1, 0, 54));
+        assert(alice_bag.add_to_slot(33, 20, 2, 0, 88, 37));
+        assert(write_saved_game_to_paths(125, player, alice_bag, alice_eq,
+            alice_ground, tents, kFile, kTemp));
+        assert(load_saved_game_from_path(restored, kFile));
+        InventorySystem alice_loaded;
+        assert(alice_loaded.restore_with_satchel(
+            restored.inventory, restored.satchel));
+        assert(alice_loaded.capacity() == 48);
+        assert(alice_loaded.equipped_backpack() == 463);
+        assert(alice_loaded.slot(32)->item_id == 49);
+        assert(alice_loaded.slot(32)->condition == 73);
+        assert(alice_loaded.slot(47)->item_id == 50);
+        assert(alice_loaded.slot(47)->condition == 54);
+        assert(alice_loaded.slot(33)->item_id == 20);
+        assert(alice_loaded.slot(33)->count == 2);
+        assert(alice_loaded.slot(33)->fractional_loss == 37);
+        assert(alice_loaded.slot(32)->empty() == false);
+        // A normal 32-slot-or-smaller bag still loads without overflow.
+        InventorySystem small_bag;
+        EquipmentSystem small_eq;
+        GroundLootSystem small_ground;
+        assert(small_bag.add(450, 1));
+        assert(small_bag.equip_backpack_from_slot(0));
+        assert(small_bag.capacity() == 20);
+        assert(write_saved_game_to_paths(125, player, small_bag, small_eq,
+            small_ground, tents, kFile, kTemp));
+        assert(load_saved_game_from_path(restored, kFile));
+        assert(restored.inventory.capacity == 20);
+        assert(restored.inventory.slots[32].empty());
     }
     std::remove(kFile);
     std::remove(kTemp);
