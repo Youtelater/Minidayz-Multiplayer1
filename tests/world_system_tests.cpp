@@ -3440,6 +3440,103 @@ void test_original_constructed_bed_journal_v4() {
     std::remove(temp);
 }
 
+void test_source_gate_codelock_journal() {
+    constexpr const char* path="minidayz_world_gate_test.bin";
+    constexpr const char* temp="minidayz_world_gate_test.tmp";
+    std::remove(path);
+    std::remove(temp);
+    minidayz::WorldSystem world;
+    assert(world.generate_from_source(0x20261122u,"Map",0));
+    const auto authored=world.placement_count();
+    assert(!world.add_source_gate(8100.0f,6000.0f,0,true,0));
+    assert(world.add_source_gate(8100.0f,6000.0f,1,false,0));
+    assert(world.placement_count()==authored+1);
+    const auto* gate=world.placement(authored);
+    assert(gate && gate->object==minidayz::world_source::kSourceGateObject);
+    assert(gate->source_constructed_gate);
+    assert(gate->source_animation==1 && gate->source_frame==0);
+    assert(gate->width==56.0f && gate->height==75.0f);
+    assert(std::fabs(gate->origin_x-0.491071429f)<0.0001f);
+    assert(gate->source_variable_1==0 && gate->source_variable_4==0);
+    assert(!world.set_source_gate_lock(authored,5000,true,120));
+    assert(world.set_source_gate_lock(authored,11234,true,120));
+    assert(world.set_source_gate_guest(authored,123456));
+    assert(world.placement(authored)->source_variable_1==1);
+    assert(world.placement(authored)->source_variable_2==11234);
+    assert(world.placement(authored)->source_variable_3==1);
+    assert(world.placement(authored)->source_gate_battery==100.0f);
+    assert(world.placement(authored)->source_gate_battery_timestamp==120);
+    assert(world.placement(authored)->source_gate_guest_code==123456);
+    auto result=world.source_gate_try_code(authored,99999,1000);
+    assert(result.status==minidayz::world_source::SourceGateTryStatus::wrong);
+    assert(world.placement(authored)->source_gate_wrong==1);
+    result=world.source_gate_try_code(authored,11234,1001);
+    assert(result.status==minidayz::world_source::SourceGateTryStatus::ok);
+    assert(world.placement(authored)->source_gate_wrong==0);
+    assert(world.open_source_gate(authored));
+    assert(world.placement(authored)->source_frame==1);
+    assert(std::fabs(world.placement(authored)->origin_y-0.313333333f)<0.0001f);
+    assert(world.close_source_gate(authored));
+    assert(world.open_source_gate(authored));
+    assert(world.tick_source_gate_battery(authored,1560));
+    assert(std::fabs(world.placement(authored)->source_gate_battery-85.714286f)<0.001f);
+    assert(world.placement(authored)->source_gate_battery_timestamp==1560);
+    result=world.source_gate_try_code(authored,99999,1000);
+    assert(result.status==minidayz::world_source::SourceGateTryStatus::wrong);
+    result=world.source_gate_try_code(authored,99999,1001);
+    assert(result.status==minidayz::world_source::SourceGateTryStatus::wrong);
+    result=world.source_gate_try_code(authored,99999,1002);
+    assert(result.status==minidayz::world_source::SourceGateTryStatus::lock);
+    assert(result.retry_seconds==30);
+    assert(world.capture_sprite_states().empty());
+    const auto gates=world.capture_source_gates();
+    assert(gates.size()==1);
+    assert(gates[0].runtime_uid==world.placement(authored)->runtime_uid);
+    assert(gates[0].frame==1 && gates[0].animation==1);
+    assert(gates[0].code==11234 && gates[0].guest_code==123456);
+    assert(gates[0].wrong==3 && gates[0].lockout_until==1032);
+    assert(gates[0].last_wrong==1002);
+    assert(gates[0].battery_timestamp==1560 &&
+           std::fabs(gates[0].battery-85.714286f)<0.001f);
+    assert(gates[0].constructed);
+    assert(minidayz::persistence::write_world_visual_state(
+        world,0,path,temp));
+    minidayz::WorldSystem restored;
+    assert(restored.generate_from_source(0x20261122u,"Map",0));
+    assert(minidayz::persistence::read_world_visual_state(restored,0,path));
+    assert(restored.placement_count()==authored+1);
+    const auto restored_gates=restored.capture_source_gates();
+    assert(restored_gates.size()==1);
+    assert(restored_gates[0].runtime_uid==gates[0].runtime_uid);
+    assert(restored_gates[0].frame==1 && restored_gates[0].animation==1);
+    assert(restored_gates[0].code==11234 && restored_gates[0].guest_code==123456);
+    assert(restored_gates[0].wrong==3 && restored_gates[0].lockout_until==1032);
+    assert(restored_gates[0].battery_timestamp==1560);
+    assert(std::fabs(restored_gates[0].battery-85.714286f)<0.001f);
+    assert(restored.placement(authored)->source_variable_3==1);
+    assert(std::fabs(restored.placement(authored)->origin_y-0.313333333f)<0.0001f);
+    assert(!restored.restore_source_gates(restored_gates));
+    // Window gates refuse codelock installation.
+    assert(restored.add_source_gate(8200.0f,6000.0f,6,true,1));
+    const auto window_index=authored+1;
+    assert(restored.placement(window_index)->source_variable_4==1);
+    assert(restored.placement(window_index)->source_variable_5==1);
+    assert(!restored.set_source_gate_lock(window_index,11234,true,1560));
+    // Battery death changes lock state 1 -> 2.
+    assert(restored.tick_source_gate_battery(
+        authored,1560u+7u*1440u));
+    assert(restored.placement(authored)->source_gate_battery==0.0f);
+    assert(restored.placement(authored)->source_variable_1==
+        minidayz::world_source::kSourceGateLockDeadBattery);
+    assert(restored.remove_source_gate_lock(authored));
+    assert(restored.placement(authored)->source_variable_1==0);
+    assert(restored.placement(authored)->source_variable_2==0);
+    assert(restored.placement(authored)->source_variable_3==0);
+    assert(restored.placement(authored)->source_gate_guest_code==0);
+    std::remove(path);
+    std::remove(temp);
+}
+
 void test_original_box_drop_catalog() {
     using namespace minidayz::items;
     const auto* rice=source_box_category(1);
@@ -4725,6 +4822,7 @@ int main() {
     test_source_event_tree_hit_health_and_atomic_fall();
     test_source_event_tree_fall_and_door_transition();
     test_original_world_visual_file_roundtrip();
+    test_source_gate_codelock_journal();
     test_source_tree_fall_item_table();
     test_original_generated_house_companions();
     test_nested_category4_building_spawns();

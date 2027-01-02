@@ -355,7 +355,9 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/f1_explode.wav",     // C-4 explosion, +10 dB
         "romfs:/wav/action_repair_0.wav", // blowtorch repair, -5 dB
         "romfs:/wav/zippero.wav",        // flag hang/dye/take events
-        "romfs:/wav/trap_bear_0.wav"     // flag pole dismantle event
+        "romfs:/wav/trap_bear_0.wav",    // flag pole dismantle event
+        "romfs:/wav/sks_close_1.wav",    // gate_set / gate_dguest events
+        "romfs:/wav/shotgun_open.wav"    // gate_rmlock event
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

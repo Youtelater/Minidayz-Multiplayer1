@@ -141,6 +141,9 @@ bool source_animation_frame_valid(std::uint16_t object,
     // each one frame in the decoded sprite override catalog.
     if(object==world_source::kSourceFlagPoleObject)
         return animation<=world_source::kSourceFlagRaisedAnimationIndex && frame==0u;
+    // Unity 3.0.2 object 1527 gate: 22 decoded animations, 2 frames each.
+    if(object==world_source::kSourceGateObject)
+        return world_source::source_gate_animation_frame_valid(animation,frame);
     if(object==world_source::kSourceFlagClothObject)
         return animation==0u && frame<world_source::kSourceFlagClothFrames;
     const auto frames=stage1::animations_for_object(object);
@@ -151,6 +154,19 @@ bool source_animation_frame_valid(std::uint16_t object,
 void apply_source_building_frame_geometry(WorldPlacement& p,
     std::uint16_t animation,std::uint32_t frame) noexcept {
     if(p.source_animation==animation && p.source_frame==frame)return;
+    if(p.object==world_source::kSourceGateObject){
+        const auto old_gate=world_source::source_gate_frame_geometry(
+            p.source_animation,p.source_frame);
+        const auto new_gate=world_source::source_gate_frame_geometry(
+            animation,frame);
+        if(old_gate.width<=0.0f || old_gate.height<=0.0f ||
+           new_gate.width<=0.0f || new_gate.height<=0.0f)return;
+        if(p.width>0.0f)p.width*=new_gate.width/old_gate.width;
+        if(p.height>0.0f)p.height*=new_gate.height/old_gate.height;
+        p.origin_x=new_gate.origin_x;
+        p.origin_y=new_gate.origin_y;
+        return;
+    }
     const auto* old_frame=stage1::source_building_frame_geometry(
         p.object,p.source_animation,p.source_frame);
     const auto* new_frame=stage1::source_building_frame_geometry(
@@ -1835,6 +1851,47 @@ std::size_t WorldSystem::append_source_flag_pole(
     return index;
 }
 
+std::size_t WorldSystem::append_source_gate(
+    float x,float y,std::uint64_t uid,std::uint8_t animation,
+    bool window,std::int8_t window_side) {
+    if(!generation_complete() || !generation_is_map_ ||
+       !bounds_.contains({x,y}) ||
+       !source_animation_frame_valid(world_source::kSourceGateObject,
+           animation,0u) || animation>=world_source::kSourceGateAnimationCount ||
+       window_side<-2 || window_side>2 || (window_side==0 && window) ||
+       original_sprite_states_.size()!=placements_.size() ||
+       placements_.size()>=100000 || uid==0) return placements_.size();
+    const auto* map=stage1::find_layout("Map");
+    if(!map) return placements_.size();
+    const auto layout_index=static_cast<std::uint16_t>(
+        map-stage1::kLayoutTable);
+    const auto layer=find_layer_index_by_name(
+        layout_index,world_source::kSourceGateLayer);
+    if(layer==0xffff) return placements_.size();
+    const auto geometry=world_source::source_gate_frame_geometry(animation,0u);
+    placements_.push_back({layer,world_source::kSourceGateObject,0,
+        x,y,0.0f,geometry.width,geometry.height,0.0f,1.0f,1.0f,
+        geometry.origin_x,geometry.origin_y,0,0u});
+    const std::size_t index=placements_.size()-1;
+    auto& p=placements_[index];
+    p.runtime_uid=uid;
+    p.instance_id=placements_.size();
+    p.source_animation=animation;
+    p.source_frame=0u;
+    p.source_variable_0=0;
+    p.source_variable_1=0;
+    p.source_variable_2=0;
+    p.source_variable_3=0;
+    p.source_variable_4=window?1u:0u;
+    p.source_variable_5=window_side<0
+        ? (std::uint64_t{0x100u}+static_cast<std::uint64_t>(window_side))
+        : static_cast<std::uint64_t>(window_side);
+    p.source_constructed_gate=true;
+    original_sprite_states_.push_back({
+        uid,p.object,p.source_animation,0u,1.0f,layer,0});
+    return index;
+}
+
 // Original create_map_location branches for secret-location marker types:
 //   type 24: Game_events 771312781706538 -> 348790484192299
 //   type 28: Game_events 993549307845473 -> 383604741677199
@@ -3402,6 +3459,27 @@ bool WorldSystem::add_source_flag_pole(float x,float y) noexcept {
     return true;
 }
 
+bool WorldSystem::add_source_gate(float x,float y,std::uint8_t animation,
+        bool window,std::int8_t window_side) noexcept {
+    if(!generation_complete() || !generation_is_map_ ||
+       !bounds_.contains({x,y}) ||
+       original_sprite_states_.size()!=placements_.size() ||
+       placements_.size()>=100000)return false;
+    std::uint64_t uid{};
+    if(source_static_lazy_){
+        uid=kRuntimeUidGenerated|kRuntimeUidDynamic|
+            source_static_next_dynamic_uid_;
+    }else{
+        uid=(std::uint64_t{1}<<63) |
+            static_cast<std::uint64_t>(placements_.size()+1);
+    }
+    const std::size_t index=append_source_gate(
+        x,y,uid,animation,window,window_side);
+    if(index==placements_.size()) return false;
+    if(source_static_lazy_) ++source_static_next_dynamic_uid_;
+    return true;
+}
+
 bool WorldSystem::set_source_flag_pole_raised(
         std::size_t index,bool raised) noexcept {
     if(index>=placements_.size())return false;
@@ -3449,13 +3527,165 @@ bool WorldSystem::open_source_picked_gate(
     auto& gate=placements_[index];
     if(gate.runtime_uid!=uid || gate.object!=world_source::kSourceLockpickGate ||
        gate.source_frame!=0u || gate.source_variable_1==0u)return false;
-    // gate_rmlock 6500187344757719 clears codelock variables 1/2/3;
+    // gate_rmlock 6500187344757719 clears codelock variables 1/2/3/6..9;
     // gate_open 2420586229751696 then changes the gate frame to open.
     gate.source_variable_1=0;
     gate.source_variable_2=0;
     gate.source_variable_3=0;
-    return set_placement_sprite_state(
-        index,gate.source_animation,1u,gate.opacity);
+    gate.source_gate_battery=0.0f;
+    gate.source_gate_guest_code=0;
+    gate.source_gate_wrong=0;
+    gate.source_gate_lockout_until=0;
+    gate.source_gate_last_wrong=0;
+    gate.source_gate_battery_timestamp=0;
+    return open_source_gate(index);
+}
+
+bool WorldSystem::open_source_gate(std::size_t index) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.source_frame!=0u || gate.opacity<=0.0f)return false;
+    if(!set_placement_sprite_state(
+           index,gate.source_animation,1u,gate.opacity))return false;
+    const auto linked=gate.linked_runtime_uid;
+    if(linked!=0){
+        const auto solid_index=placement_index_by_runtime_uid(linked);
+        if(solid_index<placements_.size()){
+            auto& solid=placements_[solid_index];
+            if(solid.runtime_uid==linked &&
+               solid.object==world_source::kSourceGateSolidObject &&
+               solid.linked_runtime_uid==gate.runtime_uid)
+                solid.opacity=0.0f;
+        }
+    }
+    return true;
+}
+
+bool WorldSystem::close_source_gate(std::size_t index) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.source_frame!=1u || gate.opacity<=0.0f)return false;
+    if(!set_placement_sprite_state(
+           index,gate.source_animation,0u,gate.opacity))return false;
+    const auto linked=gate.linked_runtime_uid;
+    if(linked!=0){
+        const auto solid_index=placement_index_by_runtime_uid(linked);
+        if(solid_index<placements_.size()){
+            auto& solid=placements_[solid_index];
+            if(solid.runtime_uid==linked &&
+               solid.object==world_source::kSourceGateSolidObject &&
+               solid.linked_runtime_uid==gate.runtime_uid)
+                solid.opacity=1.0f;
+        }
+    }
+    return true;
+}
+
+bool WorldSystem::set_source_gate_lock(std::size_t index,
+        std::uint32_t code,bool digital,
+        std::uint64_t now_minutes) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.opacity<=0.0f ||
+       !world_source::source_gate_lockable(
+           gate.source_frame,gate.source_variable_1,
+           gate.source_variable_4))return false;
+    if(digital){
+        if(code<10000u || code>1999999u)return false;
+    }else if(code>9999u)return false;
+    // gate_set 5762194276290681 plus gate_dset 440858697381349.
+    gate.source_variable_1=1;
+    gate.source_variable_2=code;
+    gate.source_variable_3=digital?1u:0u;
+    gate.source_gate_battery=digital?100.0f:0.0f;
+    gate.source_gate_guest_code=0;
+    gate.source_gate_wrong=0;
+    gate.source_gate_lockout_until=0;
+    gate.source_gate_last_wrong=0;
+    gate.source_gate_battery_timestamp=digital?now_minutes:0;
+    return true;
+}
+
+bool WorldSystem::remove_source_gate_lock(std::size_t index) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.opacity<=0.0f || gate.source_variable_1==0u)return false;
+    // gate_rmlock 6500187344757719.
+    gate.source_variable_1=0;
+    gate.source_variable_2=0;
+    gate.source_variable_3=0;
+    gate.source_gate_battery=0.0f;
+    gate.source_gate_guest_code=0;
+    gate.source_gate_wrong=0;
+    gate.source_gate_lockout_until=0;
+    gate.source_gate_last_wrong=0;
+    gate.source_gate_battery_timestamp=0;
+    return true;
+}
+
+bool WorldSystem::set_source_gate_guest(std::size_t index,
+        std::uint32_t guest_code) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.opacity<=0.0f || gate.source_variable_1==0u ||
+       gate.source_variable_3==0u || guest_code>1999999u)return false;
+    // gate_dguest 1083366320662222.
+    gate.source_gate_guest_code=guest_code;
+    return true;
+}
+
+world_source::SourceGateDigitalTry WorldSystem::source_gate_try_code(
+        std::size_t index,std::uint32_t entry,
+        std::uint64_t now_seconds) noexcept {
+    world_source::SourceGateDigitalTry result{};
+    if(index>=placements_.size())return result;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.opacity<=0.0f || gate.source_variable_3==0u)return result;
+    result=world_source::source_gate_digital_try(
+        static_cast<std::uint32_t>(gate.source_variable_2),
+        static_cast<std::uint32_t>(gate.source_gate_guest_code),
+        gate.source_gate_wrong,gate.source_gate_last_wrong,
+        gate.source_gate_lockout_until,entry,now_seconds,
+        static_cast<std::uint8_t>(gate.source_variable_1),true);
+    gate.source_gate_wrong=result.wrong;
+    gate.source_gate_last_wrong=result.last_wrong;
+    gate.source_gate_lockout_until=result.lockout_until;
+    return result;
+}
+
+bool WorldSystem::tick_source_gate_battery(std::size_t index,
+        std::uint64_t now_minutes,std::uint32_t battery_days) noexcept {
+    if(index>=placements_.size())return false;
+    auto& gate=placements_[index];
+    if(gate.object!=world_source::kSourceGateObject ||
+       gate.source_variable_1!=1u || gate.source_variable_3==0u)return false;
+    if(gate.source_gate_battery_timestamp==0){
+        gate.source_gate_battery_timestamp=now_minutes;
+        gate.source_gate_battery=100.0f;
+        return true;
+    }
+    if(now_minutes<gate.source_gate_battery_timestamp)return true;
+    if(battery_days==0){
+        gate.source_gate_battery_timestamp=now_minutes;
+        return true;
+    }
+    const float next=world_source::source_gate_battery_next(
+        gate.source_gate_battery,
+        gate.source_gate_battery_timestamp,now_minutes,battery_days);
+    gate.source_gate_battery=next;
+    gate.source_gate_battery_timestamp=now_minutes;
+    if(gate.source_gate_battery<=0.0f || !std::isfinite(
+           gate.source_gate_battery)){
+        gate.source_gate_battery=0.0f;
+        gate.source_variable_1=world_source::kSourceGateLockDeadBattery;
+    }
+    return true;
 }
 
 bool WorldSystem::dismantle_source_bed(std::size_t index) noexcept {
@@ -3489,36 +3719,120 @@ std::vector<SourceFlagPole> WorldSystem::capture_source_flag_poles() const {
     return result;
 }
 
+std::vector<SourceGate> WorldSystem::capture_source_gates() const {
+    std::vector<SourceGate> result;
+    if(!generation_complete())return result;
+    for(const auto& p:placements_){
+        if(p.object!=world_source::kSourceGateObject)continue;
+        SourceGate gate{};
+        gate.runtime_uid=p.runtime_uid;
+        gate.linked_solid_uid=p.source_variable_0;
+        gate.lock_state=p.source_variable_1;
+        gate.code=p.source_variable_2;
+        gate.digital=p.source_variable_3;
+        gate.window=p.source_variable_4;
+        gate.window_side=static_cast<std::int8_t>(
+            p.source_variable_5&0xffu);
+        gate.guest_code=static_cast<std::uint32_t>(
+            p.source_gate_guest_code);
+        gate.lockout_until=p.source_gate_lockout_until;
+        gate.last_wrong=p.source_gate_last_wrong;
+        gate.battery_timestamp=p.source_gate_battery_timestamp;
+        gate.x=p.x;
+        gate.y=p.y;
+        gate.opacity=p.opacity;
+        gate.battery=p.source_gate_battery;
+        gate.layer=p.layer;
+        gate.animation=p.source_animation;
+        gate.frame=p.source_frame;
+        gate.wrong=p.source_gate_wrong;
+        gate.constructed=p.source_constructed_gate;
+        result.push_back(gate);
+    }
+    return result;
+}
+
 bool WorldSystem::restore_source_constructed_state(
     const std::vector<SourceConstructedBed>& beds,
-    const std::vector<SourceFlagPole>& poles) noexcept {
+    const std::vector<SourceFlagPole>& poles,
+    const std::vector<SourceGate>& gates) noexcept {
     if(!generation_complete() || !generation_is_map_ ||
-       beds.size()>256 || poles.size()>256 ||
+       beds.size()>256 || poles.size()>256 || gates.size()>512 ||
        original_sprite_states_.size()!=placements_.size())return false;
     struct Record {
         std::uint64_t uid{};
-        bool flag{};
+        std::uint8_t kind{}; // 0 bed, 1 pole, 2 constructed gate
         std::size_t index{};
     };
     std::vector<Record> records;
-    records.reserve(beds.size()+poles.size());
+    records.reserve(beds.size()+poles.size()+gates.size());
     for(std::size_t i=0;i<beds.size();++i){
         const auto& b=beds[i];
         if(b.material_variant>3 || (b.material_variant>=2 && !b.active) ||
            !bounds_.contains({b.x,b.y}))return false;
-        records.push_back({b.runtime_uid,false,i});
+        records.push_back({b.runtime_uid,0,i});
     }
     for(std::size_t i=0;i<poles.size();++i){
         const auto& p=poles[i];
         if(p.dye>world_source::kSourceFlagMaxDye ||
            (p.raised && !p.active) || !bounds_.contains({p.x,p.y}))
             return false;
-        records.push_back({p.runtime_uid,true,i});
+        records.push_back({p.runtime_uid,1,i});
     }
+    const auto* map=stage1::find_layout("Map");
+    if(!map)return false;
+    const auto layout_id=static_cast<std::uint16_t>(
+        map-stage1::kLayoutTable);
+    std::vector<std::pair<std::size_t,std::size_t>> authored_gates;
+    for(std::size_t i=0;i<gates.size();++i){
+        const auto& g=gates[i];
+        if(g.runtime_uid==0 || !bounds_.contains({g.x,g.y}) ||
+           !std::isfinite(g.opacity) || g.opacity<0.0f || g.opacity>1.0f ||
+           !world_source::source_gate_animation_frame_valid(
+               g.animation,g.frame) ||
+           !std::isfinite(g.battery) || g.battery<0.0f || g.battery>100.0f ||
+           g.lock_state>world_source::kSourceGateLockDeadBattery ||
+           g.digital>1u || g.window>1u || g.window_side<-2 ||
+           g.window_side>2 || (g.window==0u && g.window_side!=0) ||
+           (g.window==1u && g.window_side==0) ||
+           g.code>(g.digital?1999999u:9999u) ||
+           g.guest_code>1999999u) return false;
+        if(g.layer!=0xffff && !stage1::find_layer(layout_id,g.layer))
+            return false;
+        const std::size_t existing=placement_index_by_runtime_uid(g.runtime_uid);
+        if(existing<placements_.size()){
+            if(placements_[existing].object!=world_source::kSourceGateObject)
+                return false;
+            authored_gates.emplace_back(existing,i);
+        }else{
+            records.push_back({g.runtime_uid,2,i});
+        }
+    }
+    const auto apply_gate=[&](std::size_t index,const SourceGate& g)->bool{
+        auto& p=placements_[index];
+        if(!set_placement_sprite_state(index,g.animation,g.frame,g.opacity))
+            return false;
+        p.source_variable_0=g.linked_solid_uid;
+        p.source_variable_1=g.lock_state;
+        p.source_variable_2=g.code;
+        p.source_variable_3=g.digital;
+        p.source_variable_4=g.window;
+        p.source_variable_5=g.window_side<0
+            ? (std::uint64_t{0x100u}+static_cast<std::uint64_t>(g.window_side))
+            : static_cast<std::uint64_t>(g.window_side);
+        p.source_gate_guest_code=g.guest_code;
+        p.source_gate_wrong=g.wrong;
+        p.source_gate_lockout_until=g.lockout_until;
+        p.source_gate_last_wrong=g.last_wrong;
+        p.source_gate_battery=g.battery;
+        p.source_gate_battery_timestamp=g.battery_timestamp;
+        if(g.constructed)p.source_constructed_gate=true;
+        return true;
+    };
     if(source_static_lazy_){
         for(const auto& p:placements_)
-            if(p.source_constructed_bed || p.source_constructed_flag_pole)
-                return false;
+            if(p.source_constructed_bed || p.source_constructed_flag_pole ||
+               p.source_constructed_gate)return false;
         std::uint64_t next=1;
         for(std::size_t i=0;i<records.size();++i){
             const std::uint64_t id=records[i].uid;
@@ -3538,13 +3852,13 @@ bool WorldSystem::restore_source_constructed_state(
         std::sort(records.begin(),records.end(),
             [](const Record& a,const Record& b){return a.uid<b.uid;});
         for(const auto& r:records){
-            if(!r.flag){
+            if(r.kind==0){
                 const auto& b=beds[r.index];
                 const std::size_t index=append_source_build_placement(
                     b.x,b.y,b.material_variant,r.uid);
                 if(index==placements_.size()) return false;
                 if(!b.active && !dismantle_source_bed(index)) return false;
-            }else{
+            }else if(r.kind==1){
                 const auto& pole=poles[r.index];
                 const std::size_t index=append_source_flag_pole(
                     pole.x,pole.y,r.uid);
@@ -3557,29 +3871,38 @@ bool WorldSystem::restore_source_constructed_state(
                         return false;
                     placements_[index].source_variable_4=pole.dye;
                 }
+            }else{
+                const auto& g=gates[r.index];
+                const std::size_t index=append_source_gate(
+                    g.x,g.y,r.uid,static_cast<std::uint8_t>(g.animation),
+                    g.window!=0u,static_cast<std::int8_t>(g.window_side));
+                if(index==placements_.size() || !apply_gate(index,g))
+                    return false;
             }
         }
-        source_static_next_dynamic_uid_=next;
+        for(const auto& item:authored_gates)
+            if(!apply_gate(item.first,gates[item.second]))return false;
+        if(!records.empty())source_static_next_dynamic_uid_=next;
         return true;
     }
     if(placements_.size()!=authored_placement_count_)return false;
     std::sort(records.begin(),records.end(),
         [](const Record& a,const Record& b){return a.uid<b.uid;});
     // Non-lazy dynamic objects occupy the exact original contiguous UIDs
-    // after authored placements, regardless of bed/pole interleaving.
+    // after authored placements, regardless of bed/pole/gate interleaving.
     for(std::size_t i=0;i<records.size();++i){
         const auto expected=(std::uint64_t{1}<<63) |
             static_cast<std::uint64_t>(authored_placement_count_+i+1);
         if(records[i].uid!=expected)return false;
     }
     for(const auto& r:records){
-        if(!r.flag){
+        if(r.kind==0){
             const auto& b=beds[r.index];
             const std::size_t before=placements_.size();
             if(!add_source_build_placement(b.x,b.y,b.material_variant) ||
                placements_.size()!=before+1)return false;
             if(!b.active && !dismantle_source_bed(before))return false;
-        }else{
+        }else if(r.kind==1){
             const auto& pole=poles[r.index];
             const std::size_t before=placements_.size();
             if(append_source_flag_pole(pole.x,pole.y,r.uid)==placements_.size() ||
@@ -3592,8 +3915,19 @@ bool WorldSystem::restore_source_constructed_state(
                     return false;
                 placements_[before].source_variable_4=pole.dye;
             }
+        }else{
+            const auto& g=gates[r.index];
+            const std::size_t before=placements_.size();
+            if(append_source_gate(g.x,g.y,r.uid,
+                   static_cast<std::uint8_t>(g.animation),
+                   g.window!=0u,static_cast<std::int8_t>(g.window_side))==
+                   placements_.size() ||
+               placements_.size()!=before+1)return false;
+            if(!apply_gate(before,g))return false;
         }
     }
+    for(const auto& item:authored_gates)
+        if(!apply_gate(item.first,gates[item.second]))return false;
     return true;
 }
 
@@ -3605,6 +3939,11 @@ bool WorldSystem::restore_source_constructed_beds(
 bool WorldSystem::restore_source_flag_poles(
     const std::vector<SourceFlagPole>& poles) noexcept {
     return restore_source_constructed_state({},poles);
+}
+
+bool WorldSystem::restore_source_gates(
+    const std::vector<SourceGate>& gates) noexcept {
+    return restore_source_constructed_state({},{},gates);
 }
 
 bool WorldSystem::set_linked_door_solid_present(
@@ -3713,8 +4052,9 @@ std::vector<WorldSpriteState> WorldSystem::capture_sprite_states() const {
         original_sprite_states_.size() != placements_.size()) return result;
     for (std::size_t i=0;i<placements_.size();++i) {
         const auto& p=placements_[i];
-        // Full dynamic bed/flag-pole records live in their save sections.
-        if(p.source_constructed_bed || p.source_constructed_flag_pole)continue;
+        // Full dynamic bed/flag-pole/gate records live in their save sections.
+        if(p.source_constructed_bed || p.source_constructed_flag_pole ||
+           p.object==world_source::kSourceGateObject)continue;
         const auto& base=original_sprite_states_[i];
         if (sprite_state_matches_baseline(p,base)) continue;
         result.push_back(sprite_state_from_placement(p));

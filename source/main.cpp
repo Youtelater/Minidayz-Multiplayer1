@@ -19,6 +19,7 @@
 #include "minidayz/source_furniture_interaction.hpp"
 #include "minidayz/source_lockpick.hpp"
 #include "minidayz/source_flag_pole.hpp"
+#include "minidayz/source_gate_codelock.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_box_simple_drops.hpp"
 #include "minidayz/source_world_event_effects.hpp"
@@ -3228,6 +3229,10 @@ public:
         }
         if(!secondary && item_id==minidayz::world_source::kSourceLockpickItem)
             return use_source_lockpick(slot);
+        if(!secondary && (item_id==minidayz::world_source::kSourceGateCodelockItem ||
+                          item_id==minidayz::world_source::kSourceGateDigitalCodelockItem))
+            return use_source_codelock_item(slot,item_id);
+        if(!secondary && source_codelock_.active)return false;
         if(item_id==minidayz::world_source::kSourceFlagPoleKitItem)
             return use_source_flag_pole_kit(slot);
         // Root item 26 submenu "Hang a flag" and item 705 submenu "Dye the
@@ -4270,6 +4275,8 @@ public:
                     perks_open_ = false;
                     details_open_ = false;
                     paused_ = false;
+                    source_codelock_=SourceCodelockUi{};
+                    source_gate_battery_minute_=~std::uint64_t{0};
                     stage2_audio_.stop_environment_ambience();
                     stage2_audio_.stop_rain_loop();
                     footstep_elapsed_ = 0.0f;
@@ -4707,6 +4714,16 @@ public:
         }
         pause_save_feedback_ = false;
         pause_save_attempted_ = false;
+        if (source_codelock_.active) {
+            const auto before_gate_time=day_night_.snapshot();
+            (void)day_night_.update(std::max(0.0f,dt));
+            const auto after_gate_time=day_night_.snapshot();
+            if(after_gate_time.timer_all<before_gate_time.timer_all)
+                ++source_day_survived_;
+            update_source_gate_batteries();
+            update_source_codelock(input);
+            return;
+        }
         if (bridge_crossing_.active()) {
             update_bridge_crossing(input,dt);
             return;
@@ -5384,6 +5401,7 @@ public:
         // Weekly Blood Bath event perk_xieyue: 744639604461086/485413767876191.
         source_blood_bath_.tick(source_world_rule_xgzz_,
             after_twilight.timer_all,source_day_survived_);
+        update_source_gate_batteries();
         twilight_fade_.advance(before_twilight,after_twilight,std::max(0.0f,dt));
         stage2_audio_.set_environment_ambience(
                     !day_night_.day_mode(),world_level_==4);
@@ -5563,6 +5581,7 @@ public:
             !source_bed_build_.active && !source_lockpick_.active &&
             !source_flag_wait_.runtime_uid &&
             !source_pump_pending_.runtime_uid &&
+            !request_source_gate_interaction() &&
             !request_source_manual_door() &&
             !request_source_car_trunk() &&
             !request_source_radiation_terminal())
@@ -6333,6 +6352,10 @@ public:
             (void)renderer.draw_menu_art(1, 18.0f, 153.0f, 284.0f, 54.0f);
             renderer.draw_text("MAIN MENU", 91.0f, 172.0f, 0.49f);
             renderer.draw_text("X: RESTART  Y: MENU", 63.0f, 219.0f, 0.29f);
+            return;
+        }
+        if(source_codelock_.active){
+            render_source_codelock(renderer);
             return;
         }
         // Native 3DS inventory: use the actual Construct GUI frames
@@ -7539,6 +7562,11 @@ public:
                 // survivor rendering below, not a permanent source Map image.
                 if (placement->layer == 32 || placement->opacity <= 0.0f)
                     continue;
+                // Gate 1527 decoded base_door/base_window sheets are not in
+                // assets/gfx yet. Keep state/collision/UI active without
+                // drawing a guessed placeholder image.
+                if (placement->object ==
+                    minidayz::world_source::kSourceGateObject) continue;
                 // The original variant112 shadow has an intentional zero
                 // height (SetHeight(s2.Y-s1.Y)). Do not stretch a zero-area
                 // source object back to its full atlas frame in rendering.
@@ -10134,6 +10162,527 @@ private:
         return true;
     }
 
+    enum class SourceCodelockKind : std::uint8_t {none,classic,digital};
+
+    std::uint64_t source_gate_time_minutes() const noexcept {
+        return static_cast<std::uint64_t>(source_day_survived_)*1440u+
+               day_night_.snapshot().timer_all;
+    }
+
+    std::uint64_t source_gate_time_seconds() const noexcept {
+        return source_gate_time_minutes()*60u;
+    }
+
+    void play_source_gate_cue(
+            minidayz::world_source::SourceGateCue cue) noexcept {
+        using minidayz::world_source::SourceGateCue;
+        using minidayz::OriginalWorldSound;
+        switch(cue){
+        case SourceGateCue::doorOpen:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::doorOpen);
+            break;
+        case SourceGateCue::doorMetalOpen:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::doorMetalOpen);
+            break;
+        case SourceGateCue::doorClose:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::doorClose);
+            break;
+        case SourceGateCue::doorMetalClose:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::doorMetalClose);
+            break;
+        case SourceGateCue::zippero:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::zippero);
+            break;
+        case SourceGateCue::sksClose1:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::sksClose1);
+            break;
+        case SourceGateCue::shotgunOpen:
+            stage2_audio_.play_original_world_sound(OriginalWorldSound::shotgunOpen);
+            break;
+        default:break;
+        }
+    }
+
+    std::size_t nearest_source_gate(float range,bool lockable_only) const noexcept {
+        if(!world_ready_ || !std::isfinite(range) || range<0.0f)
+            return world_.placement_count();
+        const auto& actor=player_.state();
+        std::size_t best=world_.placement_count();
+        float best_distance=range+1.0f;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* gate=world_.placement(i);
+            if(!gate || gate->object!=minidayz::world_source::kSourceGateObject ||
+               !world_.source_placement_active(*gate) ||
+               gate->opacity<=0.0f)continue;
+            if(lockable_only && !minidayz::world_source::source_gate_lockable(
+                   gate->source_frame,gate->source_variable_1,
+                   gate->source_variable_4))continue;
+            const float distance=std::hypot(actor.x-gate->x,actor.y-gate->y);
+            if(distance<=range && distance<best_distance){
+                best=i;
+                best_distance=distance;
+            }
+        }
+        return best;
+    }
+
+    void set_source_codelock_message(const char* text) noexcept {
+        if(!text)text="";
+        std::snprintf(source_codelock_.message,
+            sizeof(source_codelock_.message),"%s",text);
+    }
+
+    void open_source_codelock(SourceCodelockKind kind,
+            std::uint8_t mode,std::size_t gate_index,std::uint16_t item_id,
+            std::uint32_t master_code=0) noexcept {
+        const auto* gate=world_.placement(gate_index);
+        if(!gate || gate->object!=minidayz::world_source::kSourceGateObject)
+            return;
+        source_codelock_={};
+        source_codelock_.active=true;
+        source_codelock_.kind=kind;
+        source_codelock_.mode=mode;
+        source_codelock_.item_id=item_id;
+        source_codelock_.master_code=master_code;
+        source_codelock_.gate_uid=gate->runtime_uid;
+        source_codelock_.length=
+            kind==SourceCodelockKind::classic?4u:0u;
+        if(kind==SourceCodelockKind::classic)
+            set_source_codelock_message(mode==1u
+                ? minidayz::world_source::kSourceGatePromptSet
+                : minidayz::world_source::kSourceGatePromptEnter);
+        else if(mode==1u)
+            set_source_codelock_message(
+                minidayz::world_source::kSourceGatePromptDigitalSet);
+        else if(mode==3u)
+            set_source_codelock_message(
+                minidayz::world_source::kSourceGatePromptDigitalGuest);
+        else
+            set_source_codelock_message(
+                minidayz::world_source::kSourceGatePromptEnter);
+    }
+
+    void close_source_codelock(bool refund_item) noexcept {
+        if(refund_item && source_codelock_.item_id!=0)
+            (void)add_source_flag_item(source_codelock_.item_id,1);
+        source_codelock_=SourceCodelockUi{};
+    }
+
+    void set_source_codelock_feedback(const char* message) noexcept {
+        source_furniture_feedback_=message?message:"";
+        source_furniture_feedback_seconds_=3.0f;
+    }
+
+    std::size_t source_codelock_gate_index() const noexcept {
+        if(!source_codelock_.gate_uid)return world_.placement_count();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* gate=world_.placement(i);
+            if(gate && gate->runtime_uid==source_codelock_.gate_uid &&
+               gate->object==minidayz::world_source::kSourceGateObject)
+                return i;
+        }
+        return world_.placement_count();
+    }
+
+    bool use_source_codelock_item(std::size_t slot,
+            std::uint16_t item_id) noexcept {
+        using namespace minidayz::world_source;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=item_id)return false;
+        if(!world_ready_ || !player_.state().alive ||
+           source_bed_build_.active || source_bed_dismantle_.runtime_uid ||
+           source_flag_wait_.runtime_uid || source_lockpick_.active ||
+           source_codelock_.active || bridge_crossing_.active() ||
+           item_use_runtime_.busy() || reload_timeline_.busy())return false;
+        const std::size_t gate_index=nearest_source_gate(
+            kSourceGateItemRange,true);
+        if(gate_index>=world_.placement_count()){
+            set_source_codelock_feedback(kSourceGateItemHintMessage);
+            return true;
+        }
+        if(!inventory_.remove(slot,1))return false;
+        open_source_codelock(item_id==kSourceGateDigitalCodelockItem
+                ? SourceCodelockKind::digital:SourceCodelockKind::classic,
+            1u,gate_index,item_id);
+        selected_inventory_slot_=-1;
+        return true;
+    }
+
+    bool request_source_gate_interaction() noexcept {
+        using namespace minidayz::world_source;
+        const std::size_t gate_index=nearest_source_gate(
+            kSourceGateInteractRange,false);
+        if(gate_index>=world_.placement_count())return false;
+        const auto* gate=world_.placement(gate_index);
+        if(!gate)return false;
+        const auto& actor=player_.state();
+        if(gate->source_variable_4==1u && source_gate_window_inside(
+               gate->source_variable_4,
+               static_cast<std::int8_t>(gate->source_variable_5&0xffu),
+               gate->x,gate->y,actor.x,actor.y)){
+            set_source_codelock_feedback(kSourceGateInsideWindowMessage);
+            return true;
+        }
+        if(gate->source_frame==0u && gate->source_variable_1==1u){
+            open_source_codelock(gate->source_variable_3==1u
+                    ? SourceCodelockKind::digital
+                    : SourceCodelockKind::classic,
+                2u,gate_index,0);
+            return true;
+        }
+        if(gate->source_frame==0u){
+            const std::uint16_t animation=gate->source_animation;
+            if(world_.open_source_gate(gate_index))
+                play_source_gate_cue(source_gate_open_cue(animation));
+            return true;
+        }
+        if(gate->source_frame==1u){
+            const std::uint16_t animation=gate->source_animation;
+            if(world_.close_source_gate(gate_index))
+                play_source_gate_cue(source_gate_close_cue(animation));
+            return true;
+        }
+        return false;
+    }
+
+    void update_source_gate_batteries() noexcept {
+        if(!world_ready_)return;
+        const std::uint64_t now=source_gate_time_minutes();
+        if(now==source_gate_battery_minute_)return;
+        source_gate_battery_minute_=now;
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* gate=world_.placement(i);
+            if(gate && gate->object==minidayz::world_source::kSourceGateObject &&
+               world_.source_placement_active(*gate))
+                (void)world_.tick_source_gate_battery(i,now);
+        }
+    }
+
+    bool source_codelock_valid_entry() const noexcept {
+        return source_codelock_.length>=4u && source_codelock_.length<=6u;
+    }
+
+    void source_codelock_show_lock_result(
+            const minidayz::world_source::SourceGateDigitalTry& result) noexcept {
+        using namespace minidayz::world_source;
+        if(result.status==SourceGateTryStatus::lock){
+            char buffer[64]{};
+            std::snprintf(buffer,sizeof(buffer),"%s%u s",
+                kSourceGateKeypadLockedPrefix,result.retry_seconds);
+            set_source_codelock_message(buffer);
+        }else{
+            set_source_codelock_message(kSourceGateWrongMessage);
+        }
+    }
+
+    void update_source_codelock(const minidayz::InputState& input) noexcept {
+        using namespace minidayz::world_source;
+        const bool touch_pressed=input.touching && !touch_down_;
+        touch_down_=input.touching;
+        if(input.pressed & KEY_B){
+            const bool refund=source_codelock_.mode==1u &&
+                source_codelock_.item_id!=0;
+            close_source_codelock(refund);
+            return;
+        }
+        if(!touch_pressed)return;
+        const int px=input.touch.px,py=input.touch.py;
+        const auto hit=[&](float x,float y,float w,float h)noexcept{
+            return px>=x && py>=y && px<x+w && py<y+h;
+        };
+        const std::size_t gate_index=source_codelock_gate_index();
+        if(source_codelock_.kind==SourceCodelockKind::classic){
+            for(std::size_t i=0;i<4u;++i){
+                if(hit(36.0f+static_cast<float>(i)*64.0f,
+                       72.0f,52.0f,44.0f)){
+                    source_codelock_.digits[i]=source_gate_classic_digit_next(
+                        source_codelock_.digits[i]);
+                    return;
+                }
+            }
+            if(source_codelock_.mode==1u){
+                if(hit(40.0f,168.0f,110.0f,40.0f)){
+                    const auto* gate=world_.placement(gate_index);
+                    const std::uint32_t code=source_gate_classic_code(
+                        source_codelock_.digits);
+                    if(gate && world_.set_source_gate_lock(
+                           gate_index,code,false,0)){
+                        play_source_gate_cue(SourceGateCue::sksClose1);
+                        set_source_codelock_feedback(kSourceGateSetMessage);
+                        close_source_codelock(false);
+                    }else{
+                        set_source_codelock_feedback(
+                            kSourceGateAlreadyLockedMessage);
+                        close_source_codelock(true);
+                    }
+                }else if(hit(170.0f,168.0f,110.0f,40.0f))
+                    close_source_codelock(true);
+                return;
+            }
+            if(source_codelock_.mode==2u){
+                const auto* gate=world_.placement(gate_index);
+                const std::uint32_t code=source_gate_classic_code(
+                    source_codelock_.digits);
+                const bool match=gate && gate->source_variable_1==1u &&
+                    static_cast<std::uint32_t>(gate->source_variable_2)==code;
+                if(hit(8.0f,168.0f,96.0f,40.0f)){
+                    if(match){
+                        const std::uint16_t animation=gate->source_animation;
+                        if(world_.open_source_gate(gate_index)){
+                            play_source_gate_cue(
+                                source_gate_open_cue(animation));
+                            set_source_codelock_feedback(
+                                kSourceGateUnlockedMessage);
+                        }else set_source_codelock_feedback(
+                            kSourceGateLockedMessage);
+                        close_source_codelock(false);
+                    }else set_source_codelock_message(kSourceGateWrongMessage);
+                }else if(hit(112.0f,168.0f,112.0f,40.0f)){
+                    if(match){
+                        if(world_.remove_source_gate_lock(gate_index))
+                            play_source_gate_cue(SourceGateCue::shotgunOpen);
+                        (void)add_source_flag_item(
+                            kSourceGateCodelockItem,1);
+                        set_source_codelock_feedback(
+                            kSourceGateRemovedMessage);
+                        close_source_codelock(false);
+                    }else set_source_codelock_message(kSourceGateWrongMessage);
+                }else if(hit(232.0f,168.0f,80.0f,40.0f))
+                    close_source_codelock(false);
+            }
+            return;
+        }
+        // Digital keypad: 1..9, 0, clear (10), backspace (11).
+        static constexpr int keypad[12]={1,2,3,4,5,6,7,8,9,10,0,11};
+        for(int i=0;i<12;++i){
+            const int row=i/3,col=i%3;
+            const float x=68.0f+static_cast<float>(col)*64.0f;
+            const float y=66.0f+static_cast<float>(row)*30.0f;
+            if(!hit(x,y,56.0f,26.0f))continue;
+            const int key=keypad[i];
+            if(key==10u){
+                source_codelock_.length=0;
+                for(auto& d:source_codelock_.digits)d=0;
+            }else if(key==11u){
+                if(source_codelock_.length>0u){
+                    --source_codelock_.length;
+                    source_codelock_.digits[source_codelock_.length]=0;
+                }
+            }else if(source_codelock_.length<6u){
+                source_codelock_.digits[source_codelock_.length++]=key;
+            }
+            return;
+        }
+        auto confirm_digits=[&](std::uint32_t& entry)->bool{
+            if(!source_codelock_valid_entry()){
+                set_source_codelock_message(kSourceGateInvalidDigitsMessage);
+                return false;
+            }
+            return source_gate_digital_code(
+                source_codelock_.digits,source_codelock_.length,entry);
+        };
+        if(source_codelock_.mode==1u){
+            if(hit(20.0f,198.0f,130.0f,32.0f)){
+                std::uint32_t code{};
+                if(!confirm_digits(code))return;
+                const auto* gate=world_.placement(gate_index);
+                if(gate && world_.set_source_gate_lock(gate_index,code,true,
+                       source_gate_time_minutes())){
+                    play_source_gate_cue(SourceGateCue::sksClose1);
+                    set_source_codelock_feedback(kSourceGateSetMessage);
+                    close_source_codelock(false);
+                }else{
+                    set_source_codelock_feedback(kSourceGateAlreadyLockedMessage);
+                    close_source_codelock(true);
+                }
+            }else if(hit(170.0f,198.0f,130.0f,32.0f))
+                close_source_codelock(true);
+            return;
+        }
+        if(source_codelock_.mode==2u){
+            const auto* gate=world_.placement(gate_index);
+            const bool locked=gate && gate->source_variable_1==1u &&
+                gate->source_variable_3==1u;
+            auto try_code=[&](std::uint32_t& entry,
+                    SourceGateDigitalTry& result)->bool{
+                if(!confirm_digits(entry))return false;
+                result=world_.source_gate_try_code(
+                    gate_index,entry,source_gate_time_seconds());
+                return true;
+            };
+            if(hit(8.0f,198.0f,70.0f,32.0f)){
+                std::uint32_t entry{};
+                SourceGateDigitalTry result{};
+                if(!try_code(entry,result))return;
+                if(result.status==SourceGateTryStatus::ok ||
+                   result.status==SourceGateTryStatus::guest){
+                    const std::uint16_t animation=gate->source_animation;
+                    if(world_.open_source_gate(gate_index)){
+                        play_source_gate_cue(source_gate_open_cue(animation));
+                        set_source_codelock_feedback(
+                            kSourceGateUnlockedMessage);
+                    }else set_source_codelock_feedback(kSourceGateLockedMessage);
+                    close_source_codelock(false);
+                }else source_codelock_show_lock_result(result);
+            }else if(hit(82.0f,198.0f,86.0f,32.0f)){
+                std::uint32_t entry{};
+                SourceGateDigitalTry result{};
+                if(!try_code(entry,result))return;
+                if(result.status==SourceGateTryStatus::ok){
+                    if(world_.remove_source_gate_lock(gate_index))
+                        play_source_gate_cue(SourceGateCue::shotgunOpen);
+                    (void)add_source_flag_item(
+                        kSourceGateDigitalCodelockItem,1);
+                    set_source_codelock_feedback(kSourceGateRemovedMessage);
+                    close_source_codelock(false);
+                }else if(result.status==SourceGateTryStatus::guest){
+                    set_source_codelock_message(
+                        kSourceGateGuestRemoveRefusedMessage);
+                }else source_codelock_show_lock_result(result);
+            }else if(hit(172.0f,198.0f,80.0f,32.0f)){
+                std::uint32_t entry{};
+                SourceGateDigitalTry result{};
+                if(!try_code(entry,result))return;
+                if(result.status==SourceGateTryStatus::ok && locked){
+                    source_codelock_.mode=3u;
+                    source_codelock_.master_code=entry;
+                    source_codelock_.length=0;
+                    for(auto& d:source_codelock_.digits)d=0;
+                    set_source_codelock_message(
+                        kSourceGatePromptDigitalGuest);
+                }else if(result.status==SourceGateTryStatus::guest){
+                    set_source_codelock_message(
+                        kSourceGateGuestOwnerOnlyMessage);
+                }else source_codelock_show_lock_result(result);
+            }else if(hit(256.0f,198.0f,60.0f,32.0f))
+                close_source_codelock(false);
+            return;
+        }
+        if(source_codelock_.mode==3u){
+            if(hit(8.0f,198.0f,112.0f,32.0f)){
+                std::uint32_t guest_code{};
+                if(!confirm_digits(guest_code))return;
+                const auto* gate=world_.placement(gate_index);
+                if(gate && gate->source_variable_3==1u &&
+                   gate->source_variable_1==1u &&
+                   static_cast<std::uint32_t>(gate->source_variable_2)==
+                       source_codelock_.master_code &&
+                   world_.set_source_gate_guest(gate_index,guest_code)){
+                    play_source_gate_cue(SourceGateCue::sksClose1);
+                    set_source_codelock_feedback(kSourceGateGuestSetMessage);
+                    close_source_codelock(false);
+                }else set_source_codelock_message(
+                    kSourceGateGuestOwnerOnlyMessage);
+            }else if(hit(124.0f,198.0f,112.0f,32.0f)){
+                const auto* gate=world_.placement(gate_index);
+                if(gate && gate->source_variable_3==1u &&
+                   gate->source_variable_1==1u &&
+                   static_cast<std::uint32_t>(gate->source_variable_2)==
+                       source_codelock_.master_code &&
+                   world_.set_source_gate_guest(gate_index,0)){
+                    play_source_gate_cue(SourceGateCue::sksClose1);
+                    set_source_codelock_feedback(
+                        kSourceGateGuestRemovedMessage);
+                    close_source_codelock(false);
+                }else set_source_codelock_message(
+                    kSourceGateGuestOwnerOnlyMessage);
+            }else if(hit(240.0f,198.0f,72.0f,32.0f))
+                close_source_codelock(false);
+        }
+    }
+
+    void render_source_codelock(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::world_source;
+        const auto panel=C2D_Color32(35,31,27,255);
+        const auto box=C2D_Color32(78,59,41,255);
+        const auto edge=C2D_Color32(176,146,94,255);
+        const auto text=C2D_Color32(239,227,196,255);
+        const auto error=C2D_Color32(255,142,116,255);
+        renderer.draw_solid_rect(0.0f,0.0f,320.0f,240.0f,panel,0.05f);
+        const bool classic=source_codelock_.kind==SourceCodelockKind::classic;
+        renderer.draw_text(classic?kSourceGateClassicTitle:kSourceGateDigitalTitle,
+            classic?88.0f:75.0f,6.0f,0.40f,text);
+        const char* prompt=source_codelock_.mode==1u
+            ? (classic?kSourceGatePromptSet:kSourceGatePromptDigitalSet)
+            : (source_codelock_.mode==3u
+                ? kSourceGatePromptDigitalGuest
+                : (classic?kSourceGatePromptEnter:
+                            kSourceGatePromptEnter));
+        renderer.draw_text(prompt,18.0f,28.0f,0.24f,text);
+        if(classic){
+            for(std::size_t i=0;i<4u;++i){
+                const float x=36.0f+static_cast<float>(i)*64.0f;
+                renderer.draw_solid_rect(x,72.0f,52.0f,44.0f,box,0.30f);
+                renderer.draw_solid_rect(x,72.0f,52.0f,2.0f,edge,0.32f);
+                const char digit=static_cast<char>('0'+
+                    source_codelock_.digits[i]%10u);
+                const char label[2]={digit,'\0'};
+                renderer.draw_text(label,x+20.0f,82.0f,0.55f,text);
+            }
+            const auto button=[&](float x,const char* label,float tx){
+                renderer.draw_solid_rect(x,168.0f,
+                    x==40.0f?110.0f:(x==112.0f?112.0f:(x==232.0f?80.0f:110.0f)),
+                    40.0f,box,0.35f);
+                renderer.draw_solid_rect(x,168.0f,
+                    x==40.0f?110.0f:(x==112.0f?112.0f:(x==232.0f?80.0f:110.0f)),
+                    2.0f,edge,0.37f);
+                renderer.draw_text(label,tx,181.0f,0.23f,text);
+            };
+            if(source_codelock_.mode==1u){
+                button(40.0f,"Set code",76.0f);
+                button(170.0f,"Cancel",210.0f);
+            }else{
+                button(8.0f,"Unlock",28.0f);
+                button(112.0f,"Remove lock",132.0f);
+                button(232.0f,"Cancel",250.0f);
+            }
+            if(source_codelock_.message[0])
+                renderer.draw_text(source_codelock_.message,18.0f,132.0f,
+                    0.21f,error);
+            renderer.draw_text("TOUCH A DIGIT TO CHANGE IT",34.0f,220.0f,
+                0.18f,text);
+            return;
+        }
+        char display[8]{};
+        for(std::uint8_t i=0;i<source_codelock_.length;++i)
+            display[i]=static_cast<char>('0'+source_codelock_.digits[i]);
+        renderer.draw_solid_rect(58.0f,46.0f,204.0f,22.0f,
+            C2D_Color32(20,26,22,255),0.30f);
+        renderer.draw_text(display[0]?display:"----",72.0f,51.0f,0.30f,text);
+        static constexpr const char* key_labels[12]={
+            "1","2","3","4","5","6","7","8","9","C","0","<"
+        };
+        for(int i=0;i<12;++i){
+            const int row=i/3,col=i%3;
+            const float x=68.0f+static_cast<float>(col)*64.0f;
+            const float y=66.0f+static_cast<float>(row)*30.0f;
+            renderer.draw_solid_rect(x,y,56.0f,26.0f,box,0.32f);
+            renderer.draw_solid_rect(x,y,56.0f,2.0f,edge,0.34f);
+            renderer.draw_text(key_labels[i],x+22.0f,y+6.0f,0.26f,text);
+        }
+        const auto action=[&](float x,float w,const char* label,float tx){
+            renderer.draw_solid_rect(x,198.0f,w,32.0f,box,0.35f);
+            renderer.draw_solid_rect(x,198.0f,w,2.0f,edge,0.37f);
+            renderer.draw_text(label,tx,207.0f,0.19f,text);
+        };
+        if(source_codelock_.mode==1u){
+            action(20.0f,130.0f,"Set code",62.0f);
+            action(170.0f,130.0f,"Cancel",212.0f);
+        }else if(source_codelock_.mode==2u){
+            action(8.0f,70.0f,"Unlock",20.0f);
+            action(82.0f,86.0f,"Remove lock",90.0f);
+            action(172.0f,80.0f,"Guest code",180.0f);
+            action(256.0f,60.0f,"Cancel",266.0f);
+        }else{
+            action(8.0f,112.0f,"Set guest",22.0f);
+            action(124.0f,112.0f,"No guest",142.0f);
+            action(240.0f,72.0f,"Cancel",252.0f);
+        }
+        if(source_codelock_.message[0])
+            renderer.draw_text(source_codelock_.message,12.0f,182.0f,
+                0.17f,error);
+    }
+
     bool use_source_lockpick(std::size_t slot) noexcept {
         using namespace minidayz::world_source;
         const auto* item=inventory_.slot(slot);
@@ -11152,6 +11701,8 @@ private:
         source_furniture_indices_.clear();
         source_flag_wait_={};
         source_flag_cloth_elapsed_=0.0f;
+        source_codelock_=SourceCodelockUi{};
+        source_gate_battery_minute_=~std::uint64_t{0};
         source_pump_pending_={};
         source_terminal_={};
         source_terminal_index_=0xffffffffu;
@@ -11411,6 +11962,20 @@ private:
             if(placement->object==348 &&
                placement->linked_runtime_uid!=0 &&
                placement->opacity<=0.0f)continue;
+            if(placement->object==minidayz::world_source::kSourceGateObject){
+                // Closed gate uses the decoded linked Solid 348 footprint
+                // (22x6, angle+6). Open gates stay walkable.
+                if(placement->source_frame==0u){
+                    constexpr float radians=0.01745329251994329577f;
+                    const float angle=(placement->angle+6.0f)*radians;
+                    const float dx=x-placement->x;
+                    const float dy=y-placement->y;
+                    const float lx=dx*std::cos(angle)+dy*std::sin(angle);
+                    const float ly=-dx*std::sin(angle)+dy*std::cos(angle);
+                    if(std::fabs(lx)<=11.0f && std::fabs(ly)<=3.0f)return true;
+                }
+                continue;
+            }
             if(placement->object==349){
                 // A linked original Solid 348 owns this doorway's actual
                 // collision. Don't test its decorative door sheet twice.
@@ -11513,6 +12078,19 @@ private:
         std::uint64_t runtime_uid{};
     };
     SourceLockpickAction source_lockpick_{};
+    struct SourceCodelockUi {
+        bool active{};
+        SourceCodelockKind kind{SourceCodelockKind::none};
+        std::uint8_t mode{};
+        std::uint16_t item_id{};
+        std::uint32_t master_code{};
+        std::uint64_t gate_uid{};
+        std::uint8_t digits[6]{};
+        std::uint8_t length{};
+        char message[64]{};
+    };
+    SourceCodelockUi source_codelock_{};
+    std::uint64_t source_gate_battery_minute_{~std::uint64_t{0}};
     static constexpr std::size_t kMaxSavedHouseDoorLocks=512u;
     std::vector<std::uint64_t> source_locked_house_doors_{};
     std::vector<std::uint64_t> saved_house_door_locks_{};

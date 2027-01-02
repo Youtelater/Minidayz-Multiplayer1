@@ -1,5 +1,6 @@
 #include "minidayz/world_visual_save.hpp"
 #include "minidayz/source_flag_pole.hpp"
+#include "minidayz/source_gate_codelock.hpp"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -9,6 +10,7 @@
 namespace minidayz::persistence {
 namespace {
 constexpr std::uint32_t kMagic=0x5357444du; // "MDWS" little-endian
+constexpr std::uint32_t kGateVersion=8u; // gate 1527 and codelock state
 constexpr std::uint32_t kFlagVersion=7u; // placed flag pole journal
 constexpr std::uint32_t kVersion=6u; // exact fractional pump volume
 constexpr std::uint32_t kLootVersion=5u; // source loot consumption tombstones
@@ -19,6 +21,7 @@ constexpr std::uint32_t kLegacyVersion=1u;
 constexpr std::uint32_t kMaxChanges=100000u;
 constexpr std::uint32_t kMaxConstructedBeds=256u;
 constexpr std::uint32_t kMaxConstructedFlagPoles=256u;
+constexpr std::uint32_t kMaxSavedGates=512u;
 constexpr std::uint32_t kFnvBasis=2166136261u;
 constexpr std::uint32_t kFnvPrime=16777619u;
 
@@ -137,6 +140,64 @@ SourceFlagPole decode_flag_pole(const std::array<unsigned char,24>& row) noexcep
     pole.active=(flags&2u)!=0;
     return pole;
 }
+std::array<unsigned char,96> encode_gate(const SourceGate& gate) noexcept {
+    std::array<unsigned char,96> row{};
+    pack64(row.data(),gate.runtime_uid);
+    std::uint32_t x{},y{},battery{},opacity{};
+    std::memcpy(&x,&gate.x,4);
+    std::memcpy(&y,&gate.y,4);
+    std::memcpy(&battery,&gate.battery,4);
+    std::memcpy(&opacity,&gate.opacity,4);
+    pack32(row.data()+8,x);
+    pack32(row.data()+12,y);
+    pack32(row.data()+16,static_cast<std::uint32_t>(gate.layer)|
+        (static_cast<std::uint32_t>(gate.animation)<<16));
+    pack32(row.data()+20,gate.frame);
+    pack32(row.data()+24,opacity);
+    pack32(row.data()+28,static_cast<std::uint32_t>(gate.lock_state));
+    pack32(row.data()+32,static_cast<std::uint32_t>(gate.code));
+    pack32(row.data()+36,static_cast<std::uint32_t>(gate.digital));
+    pack32(row.data()+40,static_cast<std::uint32_t>(gate.window));
+    pack32(row.data()+44,static_cast<std::uint32_t>(
+        static_cast<std::int32_t>(gate.window_side)));
+    pack32(row.data()+48,battery);
+    pack32(row.data()+52,gate.guest_code);
+    pack32(row.data()+56,gate.wrong);
+    pack64(row.data()+60,gate.lockout_until);
+    pack64(row.data()+68,gate.last_wrong);
+    pack64(row.data()+76,gate.battery_timestamp);
+    pack64(row.data()+84,gate.linked_solid_uid);
+    pack32(row.data()+92,gate.constructed?1u:0u);
+    return row;
+}
+SourceGate decode_gate(const std::array<unsigned char,96>& row) noexcept {
+    SourceGate gate{};
+    gate.runtime_uid=unpack64(row.data());
+    const auto xb=unpack32(row.data()+8),yb=unpack32(row.data()+12);
+    std::memcpy(&gate.x,&xb,4);
+    std::memcpy(&gate.y,&yb,4);
+    const auto combined=unpack32(row.data()+16);
+    gate.layer=static_cast<std::uint16_t>(combined&0xffffu);
+    gate.animation=static_cast<std::uint16_t>(combined>>16);
+    gate.frame=unpack32(row.data()+20);
+    const auto opacity=unpack32(row.data()+24);
+    std::memcpy(&gate.opacity,&opacity,4);
+    gate.lock_state=unpack32(row.data()+28);
+    gate.code=unpack32(row.data()+32);
+    gate.digital=unpack32(row.data()+36);
+    gate.window=unpack32(row.data()+40);
+    gate.window_side=static_cast<std::int32_t>(unpack32(row.data()+44));
+    const auto battery=unpack32(row.data()+48);
+    std::memcpy(&gate.battery,&battery,4);
+    gate.guest_code=unpack32(row.data()+52);
+    gate.wrong=static_cast<std::uint8_t>(unpack32(row.data()+56));
+    gate.lockout_until=unpack64(row.data()+60);
+    gate.last_wrong=unpack64(row.data()+68);
+    gate.battery_timestamp=unpack64(row.data()+76);
+    gate.linked_solid_uid=unpack64(row.data()+84);
+    gate.constructed=unpack32(row.data()+92)!=0;
+    return gate;
+}
 }
 
 bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
@@ -147,18 +208,21 @@ bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
     const auto changes=world.capture_sprite_states();
     const auto beds=world.capture_source_constructed_beds();
     const auto poles=world.capture_source_flag_poles();
+    const auto gates=world.capture_source_gates();
     if(changes.size()>kMaxChanges ||
        (!world.source_static_map_locations_lazy() &&
         changes.size()>world.placement_count()) ||
        beds.size()>kMaxConstructedBeds ||
-       poles.size()>kMaxConstructedFlagPoles)return false;
+       poles.size()>kMaxConstructedFlagPoles ||
+       gates.size()>kMaxSavedGates)return false;
     auto* file=std::fopen(temporary,"wb");
     if(!file)return false;
-    bool ok=write32(file,kMagic) && write32(file,kFlagVersion) &&
+    bool ok=write32(file,kMagic) && write32(file,kGateVersion) &&
         write32(file,world.seed()) && write32(file,level) &&
         write32(file,static_cast<std::uint32_t>(changes.size())) &&
         write32(file,static_cast<std::uint32_t>(beds.size())) &&
-        write32(file,static_cast<std::uint32_t>(poles.size()));
+        write32(file,static_cast<std::uint32_t>(poles.size())) &&
+        write32(file,static_cast<std::uint32_t>(gates.size()));
     std::uint32_t checksum=kFnvBasis;
     for(const auto& state:changes) {
         const auto row=encode(state);
@@ -177,6 +241,11 @@ bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
         checksum=extend_hash(checksum,row.data(),row.size());
         if(ok)ok=std::fwrite(row.data(),1,row.size(),file)==row.size();
     }
+    for(const auto& gate:gates){
+        const auto row=encode_gate(gate);
+        checksum=extend_hash(checksum,row.data(),row.size());
+        if(ok)ok=std::fwrite(row.data(),1,row.size(),file)==row.size();
+    }
     if(ok)ok=write32(file,checksum);
     if(std::fclose(file)!=0)ok=false;
     if(!ok || std::rename(temporary,target)!=0) {
@@ -191,15 +260,19 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
     if(!world.generation_complete() || !path || !path[0]) return false;
     auto* file=std::fopen(path,"rb");
     if(!file)return false;
-    std::uint32_t magic{},version{},seed{},saved_level{},count{},bed_count{},flag_count{};
+    std::uint32_t magic{},version{},seed{},saved_level{},count{},bed_count{},flag_count{},gate_count{};
     bool ok=read32(file,magic)&&read32(file,version)&&
         read32(file,seed)&&read32(file,saved_level)&&read32(file,count);
-    if(ok && (version==kFlagVersion || version==kVersion ||
-              version==kLootVersion || version==kBedVersion))
+    if(ok && (version==kGateVersion || version==kFlagVersion ||
+              version==kVersion || version==kLootVersion ||
+              version==kBedVersion))
         ok=read32(file,bed_count);
-    if(ok && version==kFlagVersion)ok=read32(file,flag_count);
+    if(ok && (version==kGateVersion || version==kFlagVersion))
+        ok=read32(file,flag_count);
+    if(ok && version==kGateVersion)ok=read32(file,gate_count);
     if(!ok || magic!=kMagic ||
-       (version!=kFlagVersion && version!=kVersion && version!=kLootVersion &&
+       (version!=kGateVersion && version!=kFlagVersion &&
+        version!=kVersion && version!=kLootVersion &&
         version!=kBedVersion && version!=kPreviousVersion &&
         version!=kLayerVersion && version!=kLegacyVersion) ||
        seed!=world.seed() || saved_level!=level ||
@@ -207,7 +280,8 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
        (!world.source_static_map_locations_lazy() &&
         count>world.placement_count()) ||
        bed_count>kMaxConstructedBeds ||
-       flag_count>kMaxConstructedFlagPoles) {
+       flag_count>kMaxConstructedFlagPoles ||
+       gate_count>kMaxSavedGates) {
         std::fclose(file);
         return false;
     }
@@ -255,11 +329,36 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
         poles.push_back(decode_flag_pole(row));
         hash=extend_hash(hash,row.data(),row.size());
     }
+    std::vector<SourceGate> gates;
+    gates.reserve(gate_count);
+    for(std::uint32_t i=0;i<gate_count && ok;++i){
+        std::array<unsigned char,96> row{};
+        if(std::fread(row.data(),1,row.size(),file)!=row.size()){
+            ok=false;break;
+        }
+        const auto combined=unpack32(row.data()+16);
+        const auto animation=static_cast<std::uint16_t>(combined>>16);
+        const auto frame=unpack32(row.data()+20);
+        const auto flags=unpack32(row.data()+92);
+        const auto gate=decode_gate(row);
+        if(!world_source::source_gate_animation_frame_valid(animation,frame) ||
+           flags>1u || gate.lock_state>2u || gate.digital>1u ||
+           gate.window>1u || gate.window_side<-2 || gate.window_side>2 ||
+           !std::isfinite(gate.opacity) || gate.opacity<0.0f ||
+           gate.opacity>1.0f || !std::isfinite(gate.battery) ||
+           gate.battery<0.0f || gate.battery>100.0f) {
+            ok=false;break;
+        }
+        gates.push_back(gate);
+        hash=extend_hash(hash,row.data(),row.size());
+    }
     std::uint32_t expected{};
     if(ok)ok=read32(file,expected)&&expected==hash &&
               std::fgetc(file)==EOF && !std::ferror(file);
     if(std::fclose(file)!=0)ok=false;
     if(!ok || !world.restore_sprite_states(changes))return false;
+    if(version==kGateVersion)
+        return world.restore_source_constructed_state(beds,poles,gates);
     if(version==kFlagVersion)
         return world.restore_source_constructed_state(beds,poles);
     return world.restore_source_constructed_beds(beds);

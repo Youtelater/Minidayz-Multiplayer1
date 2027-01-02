@@ -10,6 +10,7 @@
 #include <vector>
 #include "minidayz/generated/location_template_source.hpp"
 #include "minidayz/source_unity_map_rules.hpp"
+#include "minidayz/source_gate_codelock.hpp"
 
 namespace minidayz {
 namespace items { class GroundLootSystem; }
@@ -81,6 +82,32 @@ struct SourceFlagPole {
     std::uint8_t dye{};
     bool raised{};
     bool active{true};
+};
+
+// Complete gate 1527 state record. The first six variables use the
+// decoded gate layout: var0 linked solid UID, var1 lock state, var2 code,
+// var3 digital, var4 window, var5 signed window side. The remaining
+// decoded variables are kept in dedicated fields for journal v8.
+struct SourceGate {
+    std::uint64_t runtime_uid{};
+    std::uint64_t linked_solid_uid{};
+    std::uint64_t lock_state{};
+    std::uint64_t code{};
+    std::uint64_t digital{};
+    std::uint64_t window{};
+    std::int32_t window_side{};
+    std::uint32_t guest_code{};
+    std::uint64_t lockout_until{};
+    std::uint64_t last_wrong{};
+    std::uint64_t battery_timestamp{};
+    float x{},y{};
+    float opacity{1.0f};
+    float battery{};
+    std::uint16_t layer{};
+    std::uint16_t animation{};
+    std::uint32_t frame{};
+    std::uint8_t wrong{};
+    bool constructed{};
 };
 
 struct WorldMapMarker {
@@ -207,6 +234,14 @@ struct WorldPlacement {
     bool source_initial_loot_trigger{};
     bool source_constructed_bed{};
     bool source_constructed_flag_pole{};
+    bool source_constructed_gate{};
+    // Decoded gate variables 6..11 and lockout attempt state.
+    std::uint64_t source_gate_guest_code{};
+    std::uint64_t source_gate_lockout_until{};
+    std::uint64_t source_gate_last_wrong{};
+    std::uint64_t source_gate_battery_timestamp{};
+    float source_gate_battery{};
+    std::uint8_t source_gate_wrong{};
     // Sprite785 var2 identifies the second-half bunker. Marker index is
     // native provenance, one-based; it is not a Construct instance variable.
     std::uint64_t source_variable_2{};
@@ -414,6 +449,22 @@ public:
     bool set_source_flag_pole_raised(std::size_t index,bool raised) noexcept;
     bool cycle_source_flag_pole_dye(std::size_t index) noexcept;
     bool dismantle_source_flag_pole(std::size_t index) noexcept;
+    // Unity 3.0.2 gate 1527 and codelocks 84/150.
+    bool add_source_gate(float x,float y,std::uint8_t animation=0,
+        bool window=false,std::int8_t window_side=0) noexcept;
+    bool open_source_gate(std::size_t index) noexcept;
+    bool close_source_gate(std::size_t index) noexcept;
+    bool set_source_gate_lock(std::size_t index,std::uint32_t code,
+        bool digital,std::uint64_t now_minutes=0) noexcept;
+    bool remove_source_gate_lock(std::size_t index) noexcept;
+    bool set_source_gate_guest(std::size_t index,
+        std::uint32_t guest_code) noexcept;
+    world_source::SourceGateDigitalTry source_gate_try_code(
+        std::size_t index,std::uint32_t entry,
+        std::uint64_t now_seconds) noexcept;
+    bool tick_source_gate_battery(std::size_t index,
+        std::uint64_t now_minutes,
+        std::uint32_t battery_days=world_source::kSourceGateBatteryDays) noexcept;
     bool open_source_picked_gate(std::size_t index,std::uint64_t uid) noexcept;
     bool add_source_constructed_bed(float x,float y,std::uint8_t bear_pi) noexcept;
     bool dismantle_source_bed(std::size_t index) noexcept;
@@ -423,10 +474,13 @@ public:
     std::vector<SourceFlagPole> capture_source_flag_poles() const;
     bool restore_source_flag_poles(
         const std::vector<SourceFlagPole>& poles) noexcept;
-    // Journal v7 restores beds and placed flag poles in shared UID order.
+    std::vector<SourceGate> capture_source_gates() const;
+    bool restore_source_gates(const std::vector<SourceGate>& gates) noexcept;
+    // Journal v7/v8 restores beds, flag poles and gates in shared UID order.
     bool restore_source_constructed_state(
         const std::vector<SourceConstructedBed>& beds,
-        const std::vector<SourceFlagPole>& poles) noexcept;
+        const std::vector<SourceFlagPole>& poles,
+        const std::vector<SourceGate>& gates={}) noexcept;
     // Capture only sprite states different from the generated original.
     // No 3DS rendering resources are needed; replay validates every frame.
     std::vector<WorldSpriteState> capture_sprite_states() const;
@@ -583,6 +637,9 @@ private:
         float x, float y, std::uint8_t bear_pi, std::uint64_t uid);
     std::size_t append_source_flag_pole(
         float x, float y, std::uint64_t uid);
+    std::size_t append_source_gate(
+        float x, float y, std::uint64_t uid, std::uint8_t animation,
+        bool window, std::int8_t window_side);
     void apply_sprite_state(
         WorldPlacement& placement, const WorldSpriteState& state) noexcept;
     bool add_source_secret_cache_placements(std::size_t marker_index);
