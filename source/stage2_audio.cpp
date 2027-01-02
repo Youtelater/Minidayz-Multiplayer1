@@ -263,6 +263,10 @@ void Stage2Audio::play(std::size_t which) noexcept {
         (source_car_open ||
          cue==static_cast<int>(OriginalWorldSound::c4Boom) ||
          cue==static_cast<int>(OriginalWorldSound::actionRepair));
+    // Compass 1091 activation action 187:81 plays pick_rifle at -8 dB.
+    // Existing non-compass pick_rifle callers keep their source gain.
+    const bool minus_eight=which==13u &&
+        cue==static_cast<int>(OriginalWorldSound::compassPickRifle);
     const float gain=static_cast<int>(which)==reload_voice_?reload_gain_:
                      which==16u?combat_gain_:
                      which==17u?0.56234133f:
@@ -270,6 +274,7 @@ void Stage2Audio::play(std::size_t which) noexcept {
                      which==13u &&
                        cue==static_cast<int>(OriginalWorldSound::f1Explode) ?
                          3.16227766f:
+                     minus_eight?0.39810717f:
                      (minus_five || (which>=7 && which<=10))?0.56234133f:
                      source_item_drink?0.31622777f:water_sip?0.56234133f:1.0f;
     if (csnd_ready_) {
@@ -357,7 +362,8 @@ void Stage2Audio::play_original_world_sound(OriginalWorldSound cue) noexcept {
         "romfs:/wav/zippero.wav",        // flag hang/dye/take events
         "romfs:/wav/trap_bear_0.wav",    // flag pole dismantle event
         "romfs:/wav/sks_close_1.wav",    // gate_set / gate_dguest events
-        "romfs:/wav/shotgun_open.wav"    // gate_rmlock event
+        "romfs:/wav/shotgun_open.wav",   // gate_rmlock event
+        "romfs:/wav/pick_rifle.wav"      // Compass 1091 activation, -8 dB
     };
     const auto index=static_cast<std::size_t>(cue);
     if (index>=sizeof(files)/sizeof(files[0])) return;

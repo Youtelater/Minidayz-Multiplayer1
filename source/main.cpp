@@ -20,6 +20,7 @@
 #include "minidayz/source_lockpick.hpp"
 #include "minidayz/source_flag_pole.hpp"
 #include "minidayz/source_gate_codelock.hpp"
+#include "minidayz/source_compass.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_box_simple_drops.hpp"
 #include "minidayz/source_world_event_effects.hpp"
@@ -232,11 +233,12 @@ public:
             source_adrenaline_.clear();
         if (restored && !source_stimulant_.restore(restored->source_stimulant_seconds))
             source_stimulant_.clear();
-        if (restored) {
+        if(restored) {
             source_fuel_pack_fuel_ = restored->source_fuel_pack_fuel;
             source_world_rule_wxnj_ = (restored->source_world_rules & 1u) != 0u;
             source_world_rule_xgzz_ = (restored->source_world_rules & 2u) != 0u;
             active_map_options_ = restored->source_map_options;
+            source_compass_active_ = restored->source_compass_active != 0u;
         }
         if (restored && !source_survival_.restore(restored->source_survival)) source_survival_.clear();
         if (restored && !perks_.restore(restored->perks)) perks_.clear();
@@ -282,6 +284,8 @@ public:
         minidayz::BridgePosition crossing{};
         if(!restored || !load_saved_game(*restored,&crossing,&world_visual_slot_)) {
             saved_house_door_locks_.clear();
+            source_compass_active_=false;
+            source_compass_remove_open_=false;
             has_saved_game_=false;
             menu_selection_=minidayz::menu::default_selection(false);
             return false;
@@ -319,6 +323,7 @@ public:
         source_world_rule_wxnj_=(restored->source_world_rules&1u)!=0u;
         source_world_rule_xgzz_=(restored->source_world_rules&2u)!=0u;
         active_map_options_=restored->source_map_options;
+        source_compass_active_=restored->source_compass_active!=0u;
         inventory_.bind_source_storage(equipment_.clothing_pockets());
         if(!ground_loot_.restore(restored->ground_loot))return false;
         if(!tents_.restore(restored->tents))return false;
@@ -360,6 +365,7 @@ public:
         inventory_page_=0;
         selected_inventory_slot_=-1;
         combine_popup_.clear();
+        source_compass_remove_open_=false;
         paused_=false;
         saved_house_door_locks_=restored->source_locked_house_doors;
         bridge_crossing_.resume(player_,crossing);
@@ -2313,6 +2319,76 @@ public:
         return true;
     }
 
+    bool use_source_compass(std::size_t slot) noexcept {
+        using namespace minidayz::source_compass;
+        if(slot>=minidayz::items::kMaximumInventorySlotCount)return false;
+        const auto* item=inventory_.slot(slot);
+        if(!item || item->empty() || item->item_id!=kItemId || item->count==0)
+            return false;
+        if(source_compass_active_){
+            step4b_feedback(kAlreadyUseMessage);
+            return true;
+        }
+        const int next_value=source_compass_activation_value(item->condition);
+        if(next_value>0){
+            if(!inventory_.remove(slot,1))return false;
+            if(!inventory_.add_to_slot(slot,kItemId,1,0,
+                    static_cast<std::uint8_t>(next_value)))return false;
+        }else if(!inventory_.remove(slot,1)){
+            return false;
+        }
+        source_compass_active_=true;
+        source_compass_remove_open_=false;
+        source_compass_tick_remaining_=0.0f;
+        source_compass_direction_=0;
+        source_compass_degrees_=0;
+        source_compass_text_[0]='\0';
+        step4b_feedback(kUseMessage);
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::compassPickRifle);
+        return true;
+    }
+
+    bool remove_source_compass() noexcept {
+        using namespace minidayz::source_compass;
+        if(!source_compass_active_)return false;
+        const auto& p=player_.state();
+        (void)ground_loot_.add(minidayz::items::GroundItem{kItemId,1,100},p.x,p.y);
+        source_compass_active_=false;
+        source_compass_remove_open_=false;
+        source_compass_tick_remaining_=0.0f;
+        source_compass_direction_=0;
+        source_compass_degrees_=0;
+        source_compass_text_[0]='\0';
+        step4b_feedback(kTakenOffMessage);
+        return true;
+    }
+
+    void update_source_compass(float dt) noexcept {
+        using namespace minidayz::source_compass;
+        if(!source_compass_active_){
+            source_compass_tick_remaining_=0.0f;
+            source_compass_text_[0]='\0';
+            return;
+        }
+        source_compass_tick_remaining_-=dt;
+        if(source_compass_tick_remaining_>0.0f)return;
+        const auto& p=player_.state();
+        constexpr double kPi=3.14159265358979323846;
+        double angle=0.0;
+        switch(p.facing){
+        case minidayz::PlayerFacing::down:angle=kPi*0.5;break;
+        case minidayz::PlayerFacing::up:angle=-kPi*0.5;break;
+        case minidayz::PlayerFacing::left:angle=kPi;break;
+        case minidayz::PlayerFacing::right:angle=0.0;break;
+        }
+        const double heading=source_compass_heading_degrees(angle);
+        source_compass_direction_=source_compass_direction(heading);
+        source_compass_degrees_=source_compass_rounded_degrees(heading);
+        source_compass_text(heading,source_compass_text_,sizeof(source_compass_text_));
+        source_compass_tick_remaining_=kTickSeconds;
+    }
+
     bool use_source_rope_item(std::size_t slot) noexcept {
         using namespace minidayz::items;
         if(item_use_runtime_.busy() || step4b_lock_seconds_>0.0f)return false;
@@ -3275,6 +3351,8 @@ public:
             return equipment_.equip_from_inventory(inventory_,slot,minidayz::items::EquipmentSlot::underlayer);
         }
         if(!secondary && item_id==120)return use_cigarettes(slot);
+        if(!secondary && item_id==minidayz::source_compass::kItemId)
+            return use_source_compass(slot);
         if(!secondary && minidayz::items::source_ground_place_item(item_id))
             return use_source_ground_place_item(slot);
         if(!secondary && minidayz::items::source_face_shield_item(item_id))
@@ -4138,7 +4216,7 @@ public:
             !source_locked_house_doors_.empty() ? &source_locked_house_doors_ : nullptr;
         if(!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u)),&world.source_map_options(),door_locks))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u)),&world.source_map_options(),door_locks,source_compass_active_))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -4812,8 +4890,17 @@ public:
         const bool throw_aim_touch=source_throwable_.armed() || throw_drag_active_;
         const bool nearby_consumed=!crafting_open_ && !storage_open_ &&
             !perks_open_ && !details_open_ && update_live_nearby(input);
-        const bool touch_pressed = !throw_aim_touch && !nearby_consumed &&
+        const bool raw_touch_pressed = !throw_aim_touch && !nearby_consumed &&
             input.touching && !touch_down_;
+        bool compass_touch_consumed=false;
+        if(raw_touch_pressed && source_compass_remove_open_){
+            compass_touch_consumed=true;
+            const bool hit=minidayz::items::ui::kCompassRemovePopup.contains(
+                input.touch.px,input.touch.py);
+            source_compass_remove_open_=false;
+            if(hit)(void)remove_source_compass();
+        }
+        const bool touch_pressed=raw_touch_pressed && !compass_touch_consumed;
         const auto popup = selected_item_popup();
         int popup_action=-1;
         if(touch_pressed && !crafting_open_ && !storage_open_ && !perks_open_ && !details_open_ &&
@@ -4857,6 +4944,7 @@ public:
             const int px=input.touch.px, py=input.touch.py;
             const auto reset_panel_state=[&](){
                 combine_popup_.clear();
+                source_compass_remove_open_=false;
                 selected_inventory_slot_=-1;
                 drag_source_slot_=-1;
                 drag_target_slot_=-1;
@@ -4887,6 +4975,12 @@ public:
                 crafting_open_=storage_open_=perks_open_=details_open_=false;
                 storage_open_=open;
                 reset_panel_state();
+                nav_consumed=true;
+            }else if(source_compass_active_ && !minimap_open_ &&
+                     kNavCompass.contains(px,py) && !crafting_open_ &&
+                     !storage_open_ && !perks_open_ && !details_open_){
+                reset_panel_state();
+                source_compass_remove_open_=true;
                 nav_consumed=true;
             }else if(in_bag && kNavPrevious.contains(px,py) && inventory_page_>0){
                 --inventory_page_;
@@ -5674,6 +5768,7 @@ public:
         update_source_house_roofs(dt);
         update_source_furniture_bed_frame();
         update_source_interior_containers(dt);
+        update_source_compass(std::max(0.0f,dt));
         source_furniture_feedback_seconds_=
             std::max(0.0f,source_furniture_feedback_seconds_-std::max(0.0f,dt));
         // Play the original material-specific WAV only after moving.
@@ -6392,6 +6487,22 @@ public:
             if(nearest_source_storage().found)
                 (void)ui_art({512,0,1},kNavStorage.x,kNavStorage.y,
                              kNavStorage.w,kNavStorage.h,0.86f);
+            if(source_compass_active_){
+                renderer.draw_solid_rect(kNavCompass.x,kNavCompass.y,
+                    kNavCompass.w,kNavCompass.h,
+                    C2D_Color32(minidayz::source_compass::kDarkRed,
+                        minidayz::source_compass::kDarkGreen,
+                        minidayz::source_compass::kDarkBlue,235),0.87f);
+                const char* direction=minidayz::source_compass::kDirectionNames[
+                    source_compass_direction_&7];
+                const float width=renderer.measure_text(direction,0.17f);
+                renderer.draw_text(direction,
+                    kNavCompass.x+(kNavCompass.w-width)*0.5f,
+                    kNavCompass.y+5.0f,0.17f,
+                    C2D_Color32(minidayz::source_compass::kLightRed,
+                        minidayz::source_compass::kLightGreen,
+                        minidayz::source_compass::kLightBlue,255));
+            }
             if(standard_inventory){
                 const std::size_t pages=inventory_bag_pages().count;
                 if(pages>1){
@@ -6961,6 +7072,8 @@ public:
             }else if(combine_popup_.count)render_craft_combine_popup(renderer);
             else render_selected_item_popup(renderer);
         }
+        if(source_compass_remove_open_)
+            render_source_compass_remove_popup(renderer);
     }
 
     void render(minidayz::Renderer& renderer) noexcept override {
@@ -8162,6 +8275,7 @@ private:
         // Original temperature trend frames: 0 cooling, 1 warming.
         if(p.temperature>0.0f && source_weather_exposure_!=0.0f)
             art(16,source_weather_exposure_>0.0f?1u:0u,754,42,24,26,0.95f);
+        render_source_compass(renderer);
         draw_world_clock(renderer);
         // The active firearm's loaded count is available during play too.
         if (const auto* rule=equipped_reload_rule(active_quick_pistol_)) {
@@ -8670,6 +8784,7 @@ private:
                     if(id==minidayz::world_source::kSourceLockpickItem ||
                        id==minidayz::world_source::kSourceFlagPoleKitItem)label="Use";
                     if(id==120)label="Use";
+                    if(id==minidayz::source_compass::kItemId)label="Use";
                     // Root item 45 has no stat row but a verified activation.
                     if(id==45)label="Use";
                     if(id==49 || id==82 || id==116 || id==749)label="Use";
@@ -8772,6 +8887,59 @@ private:
         if(menu.id)menu.rect=item_popup(anchor,menu.count);
         return menu;
     }
+    void render_source_compass_remove_popup(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::items::ui;
+        const auto box=kCompassRemovePopup;
+        const auto light=C2D_Color32(236,226,200,255);
+        const auto dark=C2D_Color32(34,30,24,240);
+        renderer.draw_solid_rect(box.x,box.y,box.w,box.h,dark,0.93f);
+        renderer.draw_solid_rect(box.x,box.y,box.w,1.0f,light,0.94f);
+        renderer.draw_solid_rect(box.x,box.y+box.h-1.0f,box.w,1.0f,light,0.94f);
+        renderer.draw_solid_rect(box.x,box.y,1.0f,box.h,light,0.94f);
+        renderer.draw_solid_rect(box.x+box.w-1.0f,box.y,1.0f,box.h,light,0.94f);
+        renderer.draw_text(minidayz::source_compass::kRemoveRowMessage,
+            static_cast<float>(box.x)+5.0f,static_cast<float>(box.y)+5.0f,
+            0.17f,light);
+    }
+
+    void render_source_compass(minidayz::Renderer& renderer) noexcept {
+        using namespace minidayz::source_compass;
+        if(!source_compass_active_)return;
+        const auto& p=player_.state();
+        const auto x=[](float source){return 60.0f+(source-261.0f)*0.5f;};
+        const auto y=[](float source){return 3.0f+(source-9.0f)*0.5f;};
+        constexpr float kBarLeft=304.0f,kBarTop=23.0f,kBarBottom=33.0f;
+        const float bar_right=kBarLeft+
+            std::clamp(p.health,0.0f,100.0f)*0.72f;
+        const float icon_cx=x(source_compass_icon_center_x(bar_right));
+        const float icon_cy=y(source_compass_icon_center_y(kBarTop,kBarBottom));
+        const auto light=C2D_Color32(kLightRed,kLightGreen,kLightBlue,255);
+        const auto dark=C2D_Color32(kDarkRed,kDarkGreen,kDarkBlue,225);
+        renderer.draw_solid_rect(icon_cx-6.5f,icon_cy-6.5f,13.0f,13.0f,dark,0.94f);
+        const char* direction=kDirectionNames[source_compass_direction_&7];
+        const float direction_width=renderer.measure_text(direction,0.18f);
+        renderer.draw_text(direction,icon_cx-direction_width*0.5f,
+            icon_cy-3.5f,0.18f,light);
+        if(source_compass_text_[0]){
+            constexpr float kTextScale=0.21f;
+            const float text_width=renderer.measure_text(
+                source_compass_text_,kTextScale);
+            const float panel_width=text_width+8.0f;
+            const float anchor_center=x((kBarLeft+bar_right)*0.5f);
+            const float panel_left=anchor_center-panel_width*0.5f;
+            const float panel_center_y=y(source_compass_panel_center_y(kBarBottom));
+            const float panel_top=panel_center_y-kPanelHeight*0.25f;
+            renderer.draw_solid_rect(panel_left,panel_top,panel_width,
+                kPanelHeight*0.5f,dark,0.93f);
+            const float text_x=panel_left+4.0f;
+            const float text_y=y(source_compass_panel_text_y(kBarBottom));
+            renderer.draw_text(source_compass_text_,text_x+1.0f,text_y+1.0f,
+                kTextScale,C2D_Color32(kDarkRed,kDarkGreen,kDarkBlue,255));
+            renderer.draw_text(source_compass_text_,text_x,text_y,
+                kTextScale,light);
+        }
+    }
+
     void render_selected_item_popup(minidayz::Renderer& renderer) noexcept {
         using namespace minidayz::items;
         using namespace minidayz::items::ui;
@@ -11745,6 +11913,12 @@ private:
         drag_target_equipment_slot_=-1;
         combine_popup_.clear();
         saved_house_door_locks_.clear();
+        source_compass_active_=false;
+        source_compass_remove_open_=false;
+        source_compass_tick_remaining_=0.0f;
+        source_compass_direction_=0;
+        source_compass_degrees_=0;
+        source_compass_text_[0]='\0';
         autosave_.reset();
         new_game_generation_ = true;
         death_saved_ = false;
@@ -12094,6 +12268,12 @@ private:
     static constexpr std::size_t kMaxSavedHouseDoorLocks=512u;
     std::vector<std::uint64_t> source_locked_house_doors_{};
     std::vector<std::uint64_t> saved_house_door_locks_{};
+    bool source_compass_active_{};
+    bool source_compass_remove_open_{};
+    float source_compass_tick_remaining_{};
+    int source_compass_direction_{};
+    int source_compass_degrees_{};
+    char source_compass_text_[64]{};
     struct SourceSleepWait {
         std::uint64_t runtime_uid{};
         float remaining{};

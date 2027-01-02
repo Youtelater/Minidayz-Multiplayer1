@@ -109,6 +109,9 @@ struct BasicSavedGame {
     // Unity 3.0.2 lockpick house-door locks (object 349). Optional trailer
     // stores sorted native runtime UIDs; older saves have no locked doors.
     std::vector<std::uint64_t> source_locked_house_doors{};
+    // Unity 3.0.2 Compass HUD active state (mdz_compass). Optional trailer
+    // prefix 0x3d stores one byte; older saves start with no compass active.
+    std::uint8_t source_compass_active{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -145,6 +148,7 @@ struct BasicSavedGame {
         source_world_rules=b.source_world_rules;
         source_map_options=b.source_map_options;
         source_locked_house_doors=b.source_locked_house_doors;
+        source_compass_active=b.source_compass_active;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -199,7 +203,8 @@ bool write_saved_game(std::uint32_t seed,
                       const float* fuel_pack_fuel = nullptr,
                       std::uint8_t world_rules = 0,
                       const SourceMapOptions* source_map_options = nullptr,
-                      const std::vector<std::uint64_t>* source_locked_house_doors = nullptr) noexcept;
+                      const std::vector<std::uint64_t>* source_locked_house_doors = nullptr,
+                      bool source_compass_active = false) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -242,5 +247,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                const float* fuel_pack_fuel = nullptr,
                                std::uint8_t world_rules = 0,
                                const SourceMapOptions* source_map_options = nullptr,
-                               const std::vector<std::uint64_t>* source_locked_house_doors = nullptr) noexcept;
+                               const std::vector<std::uint64_t>* source_locked_house_doors = nullptr,
+                               bool source_compass_active = false) noexcept;
 } // namespace minidayz::persistence

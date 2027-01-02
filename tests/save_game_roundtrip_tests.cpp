@@ -1563,6 +1563,20 @@ int main() {
             ground, tents, kFile, kTemp));
         assert(load_saved_game_from_path(restored, kFile));
         assert(restored.source_locked_house_doors.empty());
+        // Batch 23 Compass HUD active trailer stores one byte and old saves
+        // without the trailer start with no compass active.
+        assert(write_saved_game_to_paths(127, player, inventory, equipment,
+            ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+            false, false, false, false, false, false, false, nullptr, false,
+            WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, nullptr, 0, nullptr, nullptr, true));
+        assert(load_saved_game_from_path(restored, kFile));
+        assert(restored.seed == 127 && restored.source_compass_active == 1u);
+        assert(write_saved_game_to_paths(127, player, inventory, equipment,
+            ground, tents, kFile, kTemp));
+        assert(load_saved_game_from_path(restored, kFile));
+        assert(restored.seed == 127 && restored.source_compass_active == 0u);
         std::vector<std::uint64_t> unsorted_doors{9, 4};
         assert(!write_saved_game_to_paths(126, player, inventory, equipment,
             ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,

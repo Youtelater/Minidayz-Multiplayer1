@@ -198,6 +198,24 @@ void Renderer::draw_text(const char* value,float x,float y,float scale,u32 color
   at_x+=pixel*6.0f;
  }
 }
+float Renderer::measure_text(const char* value,float scale) noexcept {
+ if(!value||!value[0]||!(scale>0.0f))return 0.0f;
+ if(debug_ready_) {
+  C2D_TextBufClear(debug_buffer_);
+  C2D_TextParse(&debug_text_,debug_buffer_,value);
+  C2D_TextOptimize(&debug_text_);
+  float width=0.0f,height=0.0f;
+  C2D_TextGetDimensions(&debug_text_,scale,scale,&width,&height);
+  return width;
+ }
+ const float pixel=std::max(1.0f,std::round(scale*2.1f));
+ float widest=0.0f,line=0.0f;
+ for(const char* p=value;*p;++p){
+  if(*p=='\n'){if(line>widest)widest=line;line=0.0f;continue;}
+  line+=pixel*6.0f;
+ }
+ return line>widest?line:widest;
+}
 bool Renderer::load_sheet(std::size_t slot,const char* path) noexcept {
  if(!initialized_||slot>=kMaxSheets||!path||!path[0]) return false;
  C2D_SpriteSheet fresh=C2D_SpriteSheetLoad(path); if(!fresh) return false;

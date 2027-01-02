@@ -105,6 +105,12 @@ inline constexpr Rect kNavPerks{279,216,20,22};
 inline constexpr Rect kNavStorage{299,220,18,18};
 inline constexpr Rect kNavPrevious{2,218,18,18};
 inline constexpr Rect kNavNext{22,218,18,18};
+// Compass HUD icon touch stand-in. The original top-screen HUD icon opens
+// the "Remove compass" submenu when tapped; the 3DS touchscreen is the
+// bottom screen, so the compass button sits beside the other HUD buttons.
+inline constexpr Rect kNavCompass{220,220,18,18};
+// Decoded submenu row label; simple labeled rectangle when source art is absent.
+inline constexpr Rect kCompassRemovePopup{211,196,105,20};
 // Original Info_popup t914 (400x500) centered on the 320x240 display.
 // Title at 0.175, icon at 0.40 and description at 0.60 from source imagepoints.
 inline constexpr Rect kInfoPopup{80,20,160,200};

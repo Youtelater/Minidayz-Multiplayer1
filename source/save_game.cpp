@@ -417,6 +417,9 @@ constexpr int kInventoryOverflowPrefix=0x3b;
 // Unity 3.0.2 lockpick house-door locks (object 349). Optional trailer after
 // inventory overflow stores sorted native runtime UIDs.
 constexpr int kHouseDoorLocksPrefix=0x3c;
+// Unity 3.0.2 Compass HUD active state (mdz_compass). Optional trailer after
+// house-door locks stores one byte (0 inactive, 1 active).
+constexpr int kCompassPrefix=0x3d;
 constexpr std::size_t kMaxHouseDoorLocks=512u;
 bool map_options_are_default(const SourceMapOptions& o) noexcept {
     return o.map_big==0 && o.map_loc_mult==2 &&
@@ -531,6 +534,13 @@ bool write_house_door_lock_trailer(std::FILE* f,const Save& save) noexcept {
     for(const auto uid:locks)
         if(std::fwrite(&uid,sizeof(uid),1,f)!=1)return false;
     return true;
+}
+template<class Save>
+bool write_compass_trailer(std::FILE* f,const Save& save) noexcept {
+    if(save.source_compass_active==0u)return true;
+    if(save.source_compass_active>1u)return false;
+    return std::fputc(kCompassPrefix,f)!=EOF &&
+           std::fputc(static_cast<int>(save.source_compass_active),f)!=EOF;
 }
 template<class Save>
 bool write_weapon_var_trailer(std::FILE* f,const Save& save) noexcept {
@@ -1122,6 +1132,14 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         }
         if(body_ok)next=std::fgetc(file);
     }
+    if(body_ok && next==kCompassPrefix){
+        const int active=std::fgetc(file);
+        body_ok=active==0 || active==1;
+        if(body_ok){
+            candidate.source_compass_active=static_cast<std::uint8_t>(active);
+            next=std::fgetc(file);
+        }
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1135,6 +1153,7 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         candidate.player.y <= static_cast<float>(
             minidayz::source_unity_map_layout_height(
                 candidate.source_map_options)) &&
+        candidate.source_compass_active <= 1u &&
         minidayz::stage1::SourceEnergyDrinkBoost::valid(
             candidate.source_energy_seconds) &&
         minidayz::stage1::SourceAdrenaline::valid(
@@ -1266,7 +1285,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       const float* fuel_pack_fuel,
                       std::uint8_t world_rules,
                       const SourceMapOptions* source_map_options,
-                      const std::vector<std::uint64_t>* source_locked_house_doors) noexcept {
+                      const std::vector<std::uint64_t>* source_locked_house_doors,
+                      bool source_compass_active) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -1292,6 +1312,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
         SourceMapOptions{};
     if(source_locked_house_doors)save.source_locked_house_doors=*source_locked_house_doors;
     if(!house_door_locks_valid(save))return false;
+    save.source_compass_active=source_compass_active?1u:0u;
+    if(save.source_compass_active>1u)return false;
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
@@ -1461,6 +1483,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                          write_weapon_var_trailer(file,save) &&
                          write_inventory_overflow_trailer(file,save) &&
                          write_house_door_lock_trailer(file,save) &&
+                         write_compass_trailer(file,save) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1518,13 +1541,14 @@ bool write_saved_game(std::uint32_t seed,
                       const float* fuel_pack_fuel,
                       std::uint8_t world_rules,
                       const SourceMapOptions* source_map_options,
-                      const std::vector<std::uint64_t>* source_locked_house_doors) noexcept {
+                      const std::vector<std::uint64_t>* source_locked_house_doors,
+                      bool source_compass_active) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules,source_map_options,source_locked_house_doors);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules,source_map_options,source_locked_house_doors,source_compass_active);
 }
 
 } // namespace minidayz::persistence

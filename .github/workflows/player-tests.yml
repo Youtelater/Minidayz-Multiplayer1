@@ -874,3 +874,12 @@ jobs:
 
       - name: Run Original NPC AI Source Tests
         run: ./npc_ai_source_tests
+
+      - name: Verify Unity 3.0.2 Compass 1091 HUD source
+        run: python3 tests/test_original_compass_source.py
+
+      - name: Compile and Run Compass 1091 Host Tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/source_compass_tests.cpp -o /tmp/source_compass_tests
+          /tmp/source_compass_tests
