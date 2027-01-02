@@ -106,5 +106,55 @@ int main() {
     assert(source_flag_dismantle_tool_ok(201));
     assert(source_flag_dismantle_tool_ok(206));
     assert(!source_flag_dismantle_tool_ok(202));
+    assert(std::strcmp(kSourceFlagClothAnimation,"wave")==0);
+    assert(kSourceFlagPoleAnimationIndex==0);
+    assert(kSourceFlagRaisedAnimationIndex==1);
+    assert(kSourceFlagClothFrames==3);
+    assert(kSourceFlagClothFps==4.0f);
+    assert(kSourceFlagHangRange==60.0f);
+    assert(kSourceFlagToolRange==80.0f);
+    assert(kSourceFlagMaxDye==13);
+    assert(kSourceFlagHangDelay==3.0f);
+    assert(kSourceFlagTakeDelay==2.0f);
+    assert(kSourceFlagDismantleDelay==5.0f);
+    assert(std::strcmp(kSourceFlagHangHintMessage,
+        "Hang a flag: use 3 rags at the pole. Take the pole down with a shovel or a pickaxe.")==0);
+    assert(std::strcmp(kSourceFlagTakeHintMessage,
+        "Long press the button to take the flag down.")==0);
+    assert(std::strcmp(kSourceFlagToolHintMessage,
+        "Long press the button to take the pole down.")==0);
+    assert(std::strcmp(kSourceFlagDyeHintMessage,
+        "Stand at a flag pole with a flag to dye it.")==0);
+    assert(std::strcmp(kSourceFlagTakenMessage,"Flag taken down.")==0);
+    assert(std::strcmp(kSourceFlagPoleTakenMessage,"Flag pole taken down.")==0);
+    assert(kSourceFlagClothSyncEvent==7013934960280697ULL);
+    assert(kSourceFlagToolCheckEvent==4075344300850402ULL);
+    assert(kSourceFlagDyeSubmenuEvent==502757236571405ULL);
+    assert(kSourceFlagHangSubmenuEvent==3107532927280261ULL);
+    assert(kSourceFlagTakeFlowEvent==2512317779226554ULL);
+    assert(kSourceFlagLongEvent==7859796480357922ULL);
+    assert(kSourceFlagShortEvent==2794309938204872ULL);
+    assert(kSourceFlagDismantleFlowEvent==487422144529602ULL);
+    assert(source_flag_range_ok(0,0,60,0,60));
+    assert(!source_flag_range_ok(0,0,60.01f,0,60));
+    assert(source_flag_range_ok(0,0,80,0,80));
+    assert(!source_flag_range_ok(std::numeric_limits<float>::quiet_NaN(),0,0,0,80));
+    assert(source_flag_dye_next(0)==1);
+    assert(source_flag_dye_next(12)==13);
+    assert(source_flag_dye_next(13)==0);
+    const auto color0=source_flag_cloth_color(0);
+    assert(color0.hue_rotate==0.0f && color0.saturation==0.0f && color0.luminosity==160.0f);
+    const auto color1=source_flag_cloth_color(1);
+    assert(color1.hue_rotate==0.0f && color1.saturation==100.0f && color1.luminosity==100.0f);
+    const auto color7=source_flag_cloth_color(7);
+    assert(std::fabs(color7.hue_rotate-50.0f)<0.001f);
+    assert(color7.saturation==100.0f && color7.luminosity==100.0f);
+    const auto color13=source_flag_cloth_color(13);
+    assert(color13.hue_rotate==0.0f && color13.saturation==0.0f && color13.luminosity==45.0f);
+    assert(source_flag_cloth_frame(0.0f)==0);
+    assert(source_flag_cloth_frame(0.25f)==1);
+    assert(source_flag_cloth_frame(0.5f)==2);
+    assert(source_flag_cloth_frame(0.75f)==0);
+    assert(source_flag_cloth_frame(-1.0f)==0);
     return 0;
 }

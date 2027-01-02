@@ -73,6 +73,16 @@ struct SourceConstructedBed {
     bool active{true};
 };
 
+// Exact placed flag pole 1539 record. var0 is flag hung (0/1), var4 is
+// decoded dye index 0..13; object 1540 cloth is derived from this state.
+struct SourceFlagPole {
+    std::uint64_t runtime_uid{};
+    float x{},y{};
+    std::uint8_t dye{};
+    bool raised{};
+    bool active{true};
+};
+
 struct WorldMapMarker {
     std::uint8_t cell_x{};
     std::uint8_t cell_y{};
@@ -196,6 +206,7 @@ struct WorldPlacement {
     // Source Trigger_spawn was called immediately after setting this marker.
     bool source_initial_loot_trigger{};
     bool source_constructed_bed{};
+    bool source_constructed_flag_pole{};
     // Sprite785 var2 identifies the second-half bunker. Marker index is
     // native provenance, one-based; it is not a Construct instance variable.
     std::uint64_t source_variable_2{};
@@ -204,7 +215,8 @@ struct WorldPlacement {
     // zero means persistent/authored or otherwise not a streamed element.
     std::size_t source_reload_marker{};
     // Root house creation also sets wall var3 and foundation var5.
-    std::uint64_t source_variable_3{}, source_variable_5{};
+    // Flag pole object 1539 var4 stores decoded dye index 0..13.
+    std::uint64_t source_variable_3{}, source_variable_4{}, source_variable_5{};
     bool source_secret_house_drop{};
     // Original Array525 element var3==0 berry/pump recreation guards.
     bool source_reload_randomize{};
@@ -398,12 +410,23 @@ public:
     bool add_source_deployed_wire(float x,float y,bool vertical) noexcept;
     bool add_source_build_placement(float x,float y,std::uint8_t variant) noexcept;
     bool add_source_flag_pole(float x,float y) noexcept;
+    // Original flag_hang/flag_dye/flag_take/flag_dismantle actions on 1539.
+    bool set_source_flag_pole_raised(std::size_t index,bool raised) noexcept;
+    bool cycle_source_flag_pole_dye(std::size_t index) noexcept;
+    bool dismantle_source_flag_pole(std::size_t index) noexcept;
     bool open_source_picked_gate(std::size_t index,std::uint64_t uid) noexcept;
     bool add_source_constructed_bed(float x,float y,std::uint8_t bear_pi) noexcept;
     bool dismantle_source_bed(std::size_t index) noexcept;
     std::vector<SourceConstructedBed> capture_source_constructed_beds() const;
     bool restore_source_constructed_beds(
         const std::vector<SourceConstructedBed>& beds) noexcept;
+    std::vector<SourceFlagPole> capture_source_flag_poles() const;
+    bool restore_source_flag_poles(
+        const std::vector<SourceFlagPole>& poles) noexcept;
+    // Journal v7 restores beds and placed flag poles in shared UID order.
+    bool restore_source_constructed_state(
+        const std::vector<SourceConstructedBed>& beds,
+        const std::vector<SourceFlagPole>& poles) noexcept;
     // Capture only sprite states different from the generated original.
     // No 3DS rendering resources are needed; replay validates every frame.
     std::vector<WorldSpriteState> capture_sprite_states() const;
@@ -558,6 +581,8 @@ private:
     std::size_t placement_index_by_runtime_uid(std::uint64_t uid) const noexcept;
     std::size_t append_source_build_placement(
         float x, float y, std::uint8_t bear_pi, std::uint64_t uid);
+    std::size_t append_source_flag_pole(
+        float x, float y, std::uint64_t uid);
     void apply_sprite_state(
         WorldPlacement& placement, const WorldSpriteState& state) noexcept;
     bool add_source_secret_cache_placements(std::size_t marker_index);

@@ -1,4 +1,5 @@
 #include "minidayz/world_visual_save.hpp"
+#include "minidayz/source_flag_pole.hpp"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -8,6 +9,7 @@
 namespace minidayz::persistence {
 namespace {
 constexpr std::uint32_t kMagic=0x5357444du; // "MDWS" little-endian
+constexpr std::uint32_t kFlagVersion=7u; // placed flag pole journal
 constexpr std::uint32_t kVersion=6u; // exact fractional pump volume
 constexpr std::uint32_t kLootVersion=5u; // source loot consumption tombstones
 constexpr std::uint32_t kBedVersion=4u; // source-constructed Sprite951 bed journal
@@ -16,6 +18,7 @@ constexpr std::uint32_t kLayerVersion=2u; // source layer
 constexpr std::uint32_t kLegacyVersion=1u;
 constexpr std::uint32_t kMaxChanges=100000u;
 constexpr std::uint32_t kMaxConstructedBeds=256u;
+constexpr std::uint32_t kMaxConstructedFlagPoles=256u;
 constexpr std::uint32_t kFnvBasis=2166136261u;
 constexpr std::uint32_t kFnvPrime=16777619u;
 
@@ -110,6 +113,30 @@ SourceConstructedBed decode_bed(const std::array<unsigned char,24>& row) noexcep
     bed.active=unpack32(row.data()+20)!=0;
     return bed;
 }
+std::array<unsigned char,24> encode_flag_pole(const SourceFlagPole& pole) noexcept {
+    std::array<unsigned char,24> row{};
+    pack64(row.data(),pole.runtime_uid);
+    std::uint32_t x{},y{};
+    std::memcpy(&x,&pole.x,4);
+    std::memcpy(&y,&pole.y,4);
+    pack32(row.data()+8,x);
+    pack32(row.data()+12,y);
+    pack32(row.data()+16,pole.dye);
+    pack32(row.data()+20,(pole.raised?1u:0u)|(pole.active?2u:0u));
+    return row;
+}
+SourceFlagPole decode_flag_pole(const std::array<unsigned char,24>& row) noexcept {
+    SourceFlagPole pole{};
+    pole.runtime_uid=unpack64(row.data());
+    const auto xb=unpack32(row.data()+8),yb=unpack32(row.data()+12);
+    std::memcpy(&pole.x,&xb,4);
+    std::memcpy(&pole.y,&yb,4);
+    pole.dye=static_cast<std::uint8_t>(unpack32(row.data()+16));
+    const auto flags=unpack32(row.data()+20);
+    pole.raised=(flags&1u)!=0;
+    pole.active=(flags&2u)!=0;
+    return pole;
+}
 }
 
 bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
@@ -119,16 +146,19 @@ bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
         return false;
     const auto changes=world.capture_sprite_states();
     const auto beds=world.capture_source_constructed_beds();
+    const auto poles=world.capture_source_flag_poles();
     if(changes.size()>kMaxChanges ||
        (!world.source_static_map_locations_lazy() &&
         changes.size()>world.placement_count()) ||
-       beds.size()>kMaxConstructedBeds)return false;
+       beds.size()>kMaxConstructedBeds ||
+       poles.size()>kMaxConstructedFlagPoles)return false;
     auto* file=std::fopen(temporary,"wb");
     if(!file)return false;
-    bool ok=write32(file,kMagic) && write32(file,kVersion) &&
+    bool ok=write32(file,kMagic) && write32(file,kFlagVersion) &&
         write32(file,world.seed()) && write32(file,level) &&
         write32(file,static_cast<std::uint32_t>(changes.size())) &&
-        write32(file,static_cast<std::uint32_t>(beds.size()));
+        write32(file,static_cast<std::uint32_t>(beds.size())) &&
+        write32(file,static_cast<std::uint32_t>(poles.size()));
     std::uint32_t checksum=kFnvBasis;
     for(const auto& state:changes) {
         const auto row=encode(state);
@@ -139,6 +169,11 @@ bool write_world_visual_state(const WorldSystem& world, std::uint8_t level,
     // player dismantled it; the tombstone preserves stable native UIDs.
     for(const auto& bed:beds){
         const auto row=encode_bed(bed);
+        checksum=extend_hash(checksum,row.data(),row.size());
+        if(ok)ok=std::fwrite(row.data(),1,row.size(),file)==row.size();
+    }
+    for(const auto& pole:poles){
+        const auto row=encode_flag_pole(pole);
         checksum=extend_hash(checksum,row.data(),row.size());
         if(ok)ok=std::fwrite(row.data(),1,row.size(),file)==row.size();
     }
@@ -156,18 +191,23 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
     if(!world.generation_complete() || !path || !path[0]) return false;
     auto* file=std::fopen(path,"rb");
     if(!file)return false;
-    std::uint32_t magic{},version{},seed{},saved_level{},count{},bed_count{};
+    std::uint32_t magic{},version{},seed{},saved_level{},count{},bed_count{},flag_count{};
     bool ok=read32(file,magic)&&read32(file,version)&&
         read32(file,seed)&&read32(file,saved_level)&&read32(file,count);
-    if(ok && (version==kVersion || version==kLootVersion || version==kBedVersion))ok=read32(file,bed_count);
+    if(ok && (version==kFlagVersion || version==kVersion ||
+              version==kLootVersion || version==kBedVersion))
+        ok=read32(file,bed_count);
+    if(ok && version==kFlagVersion)ok=read32(file,flag_count);
     if(!ok || magic!=kMagic ||
-       (version!=kVersion && version!=kLootVersion && version!=kBedVersion && version!=kPreviousVersion &&
+       (version!=kFlagVersion && version!=kVersion && version!=kLootVersion &&
+        version!=kBedVersion && version!=kPreviousVersion &&
         version!=kLayerVersion && version!=kLegacyVersion) ||
        seed!=world.seed() || saved_level!=level ||
        count>kMaxChanges ||
        (!world.source_static_map_locations_lazy() &&
         count>world.placement_count()) ||
-       bed_count>kMaxConstructedBeds) {
+       bed_count>kMaxConstructedBeds ||
+       flag_count>kMaxConstructedFlagPoles) {
         std::fclose(file);
         return false;
     }
@@ -181,7 +221,7 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
         if(std::fread(row.data(),1,bytes,file)!=bytes) {
             ok=false;break;
         }
-        if((version==kVersion && (unpack32(row.data()+20)&~0x1ffffffu)!=0) ||
+        if(((version>=kVersion) && (unpack32(row.data()+20)&~0x1ffffffu)!=0) ||
            (version==kLootVersion && (unpack32(row.data()+20)&~0x1ffffu)!=0)){ok=false;break;}
         hash=extend_hash(hash,row.data(),bytes);
         changes.push_back(decode(row,version));
@@ -199,11 +239,29 @@ bool read_world_visual_state(WorldSystem& world,std::uint8_t level,
         beds.push_back(decode_bed(row));
         hash=extend_hash(hash,row.data(),row.size());
     }
+    std::vector<SourceFlagPole> poles;
+    poles.reserve(flag_count);
+    for(std::uint32_t i=0;i<flag_count && ok;++i){
+        std::array<unsigned char,24> row{};
+        if(std::fread(row.data(),1,row.size(),file)!=row.size()){
+            ok=false;break;
+        }
+        const auto dye=unpack32(row.data()+16);
+        const auto flags=unpack32(row.data()+20);
+        if(dye>world_source::kSourceFlagMaxDye || flags>3u ||
+           (flags&1u && !(flags&2u))) {
+            ok=false;break;
+        }
+        poles.push_back(decode_flag_pole(row));
+        hash=extend_hash(hash,row.data(),row.size());
+    }
     std::uint32_t expected{};
     if(ok)ok=read32(file,expected)&&expected==hash &&
               std::fgetc(file)==EOF && !std::ferror(file);
     if(std::fclose(file)!=0)ok=false;
     if(!ok || !world.restore_sprite_states(changes))return false;
+    if(version==kFlagVersion)
+        return world.restore_source_constructed_state(beds,poles);
     return world.restore_source_constructed_beds(beds);
 }
 } // namespace minidayz::persistence

@@ -8,6 +8,7 @@
 #include "minidayz/source_door_auto.hpp"
 #include "minidayz/source_roof_interaction.hpp"
 #include "minidayz/source_furniture_interaction.hpp"
+#include "minidayz/source_flag_pole.hpp"
 #include "minidayz/source_interior_container.hpp"
 #include "minidayz/source_box_simple_drops.hpp"
 #include "minidayz/original_initial_building_loot.hpp"
@@ -3397,6 +3398,44 @@ void test_original_constructed_bed_journal_v4() {
     assert(persistence::read_world_visual_state(with_wire,0,path));
     assert(with_wire.placement(before)->object==572 && with_wire.placement(before)->width==65);
     assert(with_wire.placement(before+1)->source_frame==1 && with_wire.placement(before+1)->height==57);
+    // Journal v7 adds placed flag poles (var0 raised, var4 dye 0..13)
+    // next to beds/wires with shared contiguous runtime UIDs.
+    const auto first_pole=with_wire.placement_count();
+    assert(with_wire.add_source_flag_pole(8100.0f,6000.0f));
+    assert(with_wire.add_source_flag_pole(8120.0f,6000.0f));
+    assert(with_wire.placement(first_pole)->object==world_source::kSourceFlagPoleObject);
+    assert(with_wire.placement(first_pole)->source_constructed_flag_pole);
+    assert(with_wire.placement(first_pole)->source_variable_0==0);
+    assert(with_wire.placement(first_pole)->source_variable_4==0);
+    assert(with_wire.set_source_flag_pole_raised(first_pole,true));
+    assert(with_wire.placement(first_pole)->source_animation==1);
+    assert(with_wire.placement(first_pole)->source_frame==0);
+    assert(with_wire.placement(first_pole)->source_variable_0==1);
+    assert(with_wire.cycle_source_flag_pole_dye(first_pole));
+    assert(with_wire.cycle_source_flag_pole_dye(first_pole));
+    assert(with_wire.placement(first_pole)->source_variable_4==2);
+    assert(with_wire.dismantle_source_flag_pole(first_pole+1));
+    assert(with_wire.placement(first_pole+1)->opacity==0.0f);
+    const auto poles=with_wire.capture_source_flag_poles();
+    assert(poles.size()==2);
+    assert(poles[0].active && poles[0].raised && poles[0].dye==2);
+    assert(!poles[1].active && !poles[1].raised);
+    assert(with_wire.capture_sprite_states().empty());
+    const auto pole_uid=poles[0].runtime_uid;
+    assert(persistence::write_world_visual_state(with_wire,0,path,temp));
+    WorldSystem flag_restored;
+    assert(flag_restored.generate_from_source(0x20261122u,"Map",0));
+    assert(persistence::read_world_visual_state(flag_restored,0,path));
+    assert(flag_restored.placement_count()==first_pole+2);
+    const auto restored_poles=flag_restored.capture_source_flag_poles();
+    assert(restored_poles.size()==2 && restored_poles[0].runtime_uid==pole_uid);
+    assert(restored_poles[0].active && restored_poles[0].raised && restored_poles[0].dye==2);
+    assert(!restored_poles[1].active);
+    assert(flag_restored.placement(first_pole)->source_animation==1);
+    assert(flag_restored.placement(first_pole)->source_variable_0==1);
+    assert(flag_restored.placement(first_pole)->source_variable_4==2);
+    assert(flag_restored.placement(first_pole+1)->opacity==0.0f);
+    assert(!flag_restored.restore_source_flag_poles(poles)); // no duplicates
     std::remove(path);
     std::remove(temp);
 }

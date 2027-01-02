@@ -13,7 +13,8 @@ enum class OriginalWorldSound : std::uint8_t {
     doorOpen, doorClose, doorMetalOpen, doorMetalClose,
     carTrunkOpen, drinkSoda0, eatingSoft0, eatingCrunchy0, waterSip, canteenFill, bandage, whiskeyUse, vitaminsUse, nuko, tearFabric, matchStrike, lighter, smoking1, smoking2, plaster, refuel, carEngineStart, carEngineStop,
     radioNoise, flaregunShot, flareThrow, shengdan, pickRifle, pickPistol,
-    adrenalineUse, matchBurn, c4Boom, f1Explode, actionRepair
+    adrenalineUse, matchBurn, c4Boom, f1Explode, actionRepair,
+    zippero, trapBear0
 };
 
 // The original Construct drop actions choose drop1/drop2; successful

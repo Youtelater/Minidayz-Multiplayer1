@@ -3213,7 +3213,7 @@ public:
         if(!item || item->empty())return false;
         const auto item_id=item->item_id;
         if(reload_timeline_.busy())return false;
-        if(source_lockpick_.active)return false;
+        if(source_lockpick_.active || source_flag_wait_.runtime_uid)return false;
         // Root 232516318587852 / 756145068997474 / 137428321251603: a CBRN
         // Suit 415 supplies the reinforced suit's independent liner var20
         // from its own var6. The decoded event contains no removal of
@@ -3230,6 +3230,18 @@ public:
             return use_source_lockpick(slot);
         if(item_id==minidayz::world_source::kSourceFlagPoleKitItem)
             return use_source_flag_pole_kit(slot);
+        // Root item 26 submenu "Hang a flag" and item 705 submenu "Dye the
+        // flag". Native uses X/secondary on rags for the submenu action.
+        if(item_id==minidayz::world_source::kSourceFlagRagItem && secondary){
+            const auto flag=nearest_source_flag_pole(
+                minidayz::world_source::kSourceFlagHangRange);
+            const auto* pole=world_.placement(flag);
+            if(pole && world_.source_placement_active(*pole) &&
+               pole->source_variable_0==0)
+                return use_source_flag_rags_hang(slot);
+        }
+        if(!secondary && item_id==minidayz::world_source::kSourceFlagDyeItem)
+            return use_source_flag_dye(slot);
         if(item_id==70 && !secondary){
             if(!world_ready_ || source_bed_build_.active || bridge_crossing_.active() ||
                item_use_runtime_.busy() || !player_.state().alive)return false;
@@ -5540,12 +5552,16 @@ public:
         advance_source_radiation_terminal(dt);
         advance_source_sleep_wait(dt);
         advance_source_bed_dismantle(dt);
+        advance_source_flag_wait(dt);
+        source_flag_cloth_elapsed_+=std::max(0.0f,dt);
+        if(source_flag_cloth_elapsed_>=3000.0f)source_flag_cloth_elapsed_-=3000.0f;
         advance_source_bed_build(input,dt);
         // Native A adapts original mobile marker506 interactions, without
         // inventing full Construct touchscreen pathfinding. A selected item
         // retains its own independent inventory-use action above.
         if ((input.pressed & KEY_A) && !inventory_a && selected_inventory_slot_ < 0 &&
             !source_bed_build_.active && !source_lockpick_.active &&
+            !source_flag_wait_.runtime_uid &&
             !source_pump_pending_.runtime_uid &&
             !request_source_manual_door() &&
             !request_source_car_trunk() &&
@@ -5553,11 +5569,14 @@ public:
             request_source_furniture();
         if ((input.pressed & KEY_X) && !inventory_x && selected_inventory_slot_ < 0 &&
             !source_bed_build_.active && !source_lockpick_.active &&
+            !source_flag_wait_.runtime_uid &&
+            !request_source_flag_interaction() &&
             !request_source_bed_dismantle() &&
             !source_pump_pending_.runtime_uid)
             chop_facing_tree();
         update_source_automatic_doors();
         if(source_bed_build_.active || source_lockpick_.active ||
+           source_flag_wait_.runtime_uid ||
            source_pump_pending_.runtime_uid ||
            source_terminal_wait_.active || source_refuel_wait_>0.0f ||
            item_use_runtime_.using_item_animation() ||
@@ -7586,6 +7605,20 @@ public:
                             0.5f:1.0f)) {
                     ++world_source_drawn;
                 }
+                // Original object 1540 flag cloth is derived from pole 1539
+                // var0/var4; wave loops 3 frames at 4 fps at x+1.5, y-41.
+                if(placement->object==minidayz::world_source::kSourceFlagPoleObject &&
+                   placement->source_variable_0!=0){
+                    const auto wave=minidayz::world_source::source_flag_cloth_frame(
+                        source_flag_cloth_elapsed_);
+                    (void)renderer.draw_source_sprite(
+                        minidayz::world_source::kSourceFlagClothObject,0,wave,
+                        px+minidayz::world_source::kSourceFlagClothOffsetX,
+                        py-minidayz::world_source::kSourceFlagClothOffsetY,
+                        1.0f,1.0f,layer_depth,0.0f,
+                        tree_over_player ? std::min(placement->opacity,0.36f)
+                                         : placement->opacity);
+                }
             }
 
         };
@@ -9514,6 +9547,7 @@ private:
         source_fire_indices_.clear();
         source_bed_build_={};
         source_bed_dismantle_={};
+        source_flag_wait_={};
         source_sleep_={};
         source_pump_pending_={};
         source_bed_selected_uid_=0;
@@ -9617,7 +9651,8 @@ private:
         guards.item_lock=item_use_runtime_.busy() || source_refuel_wait_>0.0f;
         guards.inventory_reloader=reload_timeline_.busy();
         guards.building_mode=source_bed_build_.active ||
-            source_lockpick_.active || source_bed_dismantle_.runtime_uid!=0;
+            source_lockpick_.active || source_bed_dismantle_.runtime_uid!=0 ||
+            source_flag_wait_.runtime_uid!=0;
         return guards.clear();
     }
     minidayz::items::SourceRadiationTerminal::Snapshot
@@ -9812,6 +9847,20 @@ private:
         if(try_detonate_source_c4())return;
         const auto chosen=nearest_overlapping_furniture();
         if(chosen==world_.placement_count()){
+            const auto flag_index=nearest_source_flag_pole(kSourceFlagToolRange);
+            const auto* flag_pole=world_.placement(flag_index);
+            if(flag_pole && !source_flag_wait_.runtime_uid){
+                const std::uint16_t held=equipment_.equipped(
+                    minidayz::items::EquipmentSlot::hands);
+                if(source_flag_dismantle_tool_ok(held))
+                    source_furniture_feedback_=kSourceFlagToolHintMessage;
+                else if(flag_pole->source_variable_0!=0)
+                    source_furniture_feedback_=kSourceFlagTakeHintMessage;
+                else
+                    source_furniture_feedback_=kSourceFlagHangHintMessage;
+                source_furniture_feedback_seconds_=3.0f;
+                return;
+            }
             const auto& p=player_.state();
             if(step4b_.dog.perk_dog &&
                std::hypot(step4b_.dog_x-p.x,step4b_.dog_y-p.y)<=60.0f){
@@ -10202,6 +10251,185 @@ private:
         }
     }
 
+    std::size_t nearest_source_flag_pole(float range) const noexcept {
+        using namespace minidayz::world_source;
+        if(!world_ready_ || !std::isfinite(range) || range<0.0f)
+            return world_.placement_count();
+        const auto& actor=player_.state();
+        std::size_t chosen=world_.placement_count();
+        float best=std::numeric_limits<float>::max();
+        for(std::size_t i=0;i<world_.placement_count();++i){
+            const auto* p=world_.placement(i);
+            if(!p || p->object!=kSourceFlagPoleObject ||
+               p->opacity<=0.0f || p->runtime_uid==0 ||
+               !world_.source_placement_active(*p))continue;
+            if(!source_flag_range_ok(
+                   actor.x,actor.y,p->x,p->y,range))continue;
+            const float d=std::hypot(p->x-actor.x,p->y-actor.y);
+            if(d<best){best=d;chosen=i;}
+        }
+        return chosen;
+    }
+
+    bool remove_source_flag_rags() noexcept {
+        using namespace minidayz::world_source;
+        std::size_t total=0;
+        for(std::size_t i=0;i<inventory_.capacity();++i){
+            const auto* slot=inventory_.slot(i);
+            if(slot && !slot->empty() && slot->item_id==kSourceFlagRagItem)
+                total+=slot->count;
+        }
+        if(total<kSourceFlagRagsRequired)return false;
+        auto next=inventory_;
+        std::size_t left=kSourceFlagRagsRequired;
+        for(std::size_t i=0;i<next.capacity() && left;++i){
+            const auto* slot=next.slot(i);
+            if(!slot || slot->empty() || slot->item_id!=kSourceFlagRagItem)
+                continue;
+            const std::size_t take=std::min<std::size_t>(left,slot->count);
+            if(!next.remove(i,static_cast<std::uint16_t>(take)))return false;
+            left-=take;
+        }
+        if(left)return false;
+        inventory_=next;
+        return true;
+    }
+
+    bool add_source_flag_item(std::uint16_t id,std::uint32_t count) noexcept {
+        for(std::uint32_t i=0;i<count;++i){
+            if(inventory_.add(id,1))continue;
+            if(!ground_loot_.add({id,1,
+                   minidayz::items::kUseSourceItemCondition,0},
+                   player_.state().x,player_.state().y))return false;
+        }
+        return true;
+    }
+
+    bool use_source_flag_rags_hang(std::size_t slot) noexcept {
+        using namespace minidayz::world_source;
+        if(!world_ready_ || !player_.state().alive ||
+           source_bed_build_.active || source_bed_dismantle_.runtime_uid ||
+           source_lockpick_.active || bridge_crossing_.active() ||
+           source_flag_wait_.runtime_uid || item_use_runtime_.busy() ||
+           reload_timeline_.busy() || step4b_lock_seconds_>0.0f)return false;
+        const auto index=nearest_source_flag_pole(kSourceFlagHangRange);
+        const auto* pole=world_.placement(index);
+        if(!pole || pole->source_variable_0!=0)return false;
+        (void)slot;
+        if(!remove_source_flag_rags()){
+            source_furniture_feedback_=kSourceFlagHangHintMessage;
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        source_flag_wait_={pole->runtime_uid,index,kSourceFlagHangDelay,
+            SourceFlagWaitKind::hang};
+        selected_inventory_slot_=-1;
+        source_furniture_feedback_="HANGING FLAG - ORIGINAL 3S";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+
+    bool use_source_flag_dye(std::size_t slot) noexcept {
+        using namespace minidayz::world_source;
+        if(!world_ready_ || !player_.state().alive)return false;
+        if(source_bed_build_.active || source_bed_dismantle_.runtime_uid ||
+           source_lockpick_.active || bridge_crossing_.active() ||
+           source_flag_wait_.runtime_uid || item_use_runtime_.busy() ||
+           reload_timeline_.busy() || step4b_lock_seconds_>0.0f)return false;
+        (void)slot;
+        const auto index=nearest_source_flag_pole(kSourceFlagHangRange);
+        const auto* pole=world_.placement(index);
+        if(!pole || pole->source_variable_0==0){
+            source_furniture_feedback_=kSourceFlagDyeHintMessage;
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        if(!world_.cycle_source_flag_pole_dye(index))return false;
+        stage2_audio_.play_original_world_sound(
+            minidayz::OriginalWorldSound::zippero);
+        source_furniture_feedback_="FLAG DYED";
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+
+    bool request_source_flag_interaction() noexcept {
+        using namespace minidayz::world_source;
+        if(source_flag_wait_.runtime_uid)return true;
+        if(!world_ready_ || !player_.state().alive)return false;
+        const auto index=nearest_source_flag_pole(kSourceFlagToolRange);
+        const auto* pole=world_.placement(index);
+        if(!pole)return false;
+        const std::uint16_t held=equipment_.equipped(
+            minidayz::items::EquipmentSlot::hands);
+        if(source_flag_dismantle_tool_ok(held)){
+            source_flag_wait_={pole->runtime_uid,index,
+                kSourceFlagDismantleDelay,SourceFlagWaitKind::dismantle};
+            source_furniture_feedback_="DISMANTLING FLAG POLE - ORIGINAL 5S";
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        if(pole->source_variable_0!=0){
+            source_flag_wait_={pole->runtime_uid,index,
+                kSourceFlagTakeDelay,SourceFlagWaitKind::take};
+            source_furniture_feedback_="TAKING FLAG DOWN - ORIGINAL 2S";
+            source_furniture_feedback_seconds_=3.0f;
+            return true;
+        }
+        source_furniture_feedback_=kSourceFlagHangHintMessage;
+        source_furniture_feedback_seconds_=3.0f;
+        return true;
+    }
+
+    void advance_source_flag_wait(float dt) noexcept {
+        using namespace minidayz::world_source;
+        if(!source_flag_wait_.runtime_uid)return;
+        source_flag_wait_.remaining-=std::max(0.0f,dt);
+        if(source_flag_wait_.remaining>0.0f)return;
+        const auto pending=source_flag_wait_;
+        source_flag_wait_={};
+        if(!world_ready_ || !player_.state().alive)return;
+        const auto* pole=world_.placement(pending.index);
+        if(!pole || pole->runtime_uid!=pending.runtime_uid ||
+           pole->object!=kSourceFlagPoleObject || pole->opacity<=0.0f ||
+           !world_.source_placement_active(*pole))return;
+        if(pending.kind==SourceFlagWaitKind::hang){
+            if(pole->source_variable_0!=0)return;
+            if(!source_flag_range_ok(player_.state().x,player_.state().y,
+                   pole->x,pole->y,kSourceFlagHangRange))return;
+            if(world_.set_source_flag_pole_raised(pending.index,true)){
+                stage2_audio_.play_original_world_sound(
+                    minidayz::OriginalWorldSound::zippero);
+                source_furniture_feedback_="FLAG HUNG";
+                source_furniture_feedback_seconds_=3.0f;
+            }
+            return;
+        }
+        if(pending.kind==SourceFlagWaitKind::take){
+            if(pole->source_variable_0==0)return;
+            (void)add_source_flag_item(kSourceFlagRagItem,
+                kSourceFlagRagsRequired);
+            if(world_.set_source_flag_pole_raised(pending.index,false))
+                stage2_audio_.play_original_world_sound(
+                    minidayz::OriginalWorldSound::zippero);
+            source_furniture_feedback_=kSourceFlagTakenMessage;
+            source_furniture_feedback_seconds_=3.0f;
+            return;
+        }
+        if(pending.kind==SourceFlagWaitKind::dismantle){
+            (void)add_source_flag_item(kSourceFlagRagItem,
+                kSourceFlagRagsRequired);
+            (void)add_source_flag_item(kSourceFlagPoleKitItem,1);
+            if(world_.dismantle_source_flag_pole(pending.index)){
+                stage2_audio_.play_original_world_sound(
+                    minidayz::OriginalWorldSound::trapBear0);
+                source_furniture_feedback_=kSourceFlagPoleTakenMessage;
+                source_furniture_feedback_seconds_=3.0f;
+                rebuild_source_furniture();
+                visibility_index_.rebuild(world_);
+            }
+        }
+    }
+
     bool use_source_flag_pole_kit(std::size_t slot) noexcept {
         using namespace minidayz::world_source;
         const auto* item=inventory_.slot(slot);
@@ -10209,6 +10437,7 @@ private:
             return false;
         if(!world_ready_ || !player_.state().alive ||
            source_bed_build_.active || source_bed_dismantle_.runtime_uid ||
+           source_flag_wait_.runtime_uid ||
            source_lockpick_.active || bridge_crossing_.active() ||
            item_use_runtime_.busy() || reload_timeline_.busy())return false;
         const auto& actor=player_.state();
@@ -10281,6 +10510,7 @@ private:
         using namespace minidayz::world_source;
         if(source_bed_build_.active ||
            source_bed_dismantle_.runtime_uid ||
+           source_flag_wait_.runtime_uid ||
            pending_craft_recipe_<minidayz::items::kSourceCraftRecipeCount ||
            !source_bed_materials_available(inventory_,variant) ||
            world_.capture_source_constructed_beds().size()>=kSourceMaxBeds)
@@ -10395,6 +10625,7 @@ private:
 
     bool request_source_bed_dismantle() noexcept {
         if(source_bed_dismantle_.runtime_uid)return true;
+        if(source_flag_wait_.runtime_uid)return true;
         const minidayz::WorldPoint actor{player_.state().x,player_.state().y};
         std::size_t chosen=world_.placement_count();
         float distance=std::numeric_limits<float>::max();
@@ -10919,6 +11150,8 @@ private:
         source_bleeding_tick_elapsed_=0.0f;
         source_bleed_flash_started_=false;
         source_furniture_indices_.clear();
+        source_flag_wait_={};
+        source_flag_cloth_elapsed_=0.0f;
         source_pump_pending_={};
         source_terminal_={};
         source_terminal_index_=0xffffffffu;
@@ -11264,6 +11497,15 @@ private:
     };
     SourceBedBuild source_bed_build_{};
     SourceBedDismantle source_bed_dismantle_{};
+    enum class SourceFlagWaitKind : std::uint8_t {none,hang,take,dismantle};
+    struct SourceFlagWait {
+        std::uint64_t runtime_uid{};
+        std::size_t index{};
+        float remaining{};
+        SourceFlagWaitKind kind{SourceFlagWaitKind::none};
+    };
+    SourceFlagWait source_flag_wait_{};
+    float source_flag_cloth_elapsed_{};
     struct SourceLockpickAction {
         bool active{};
         float remaining{};
