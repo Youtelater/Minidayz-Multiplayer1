@@ -95,6 +95,23 @@ require(ROOT / "source/world.cpp", (
     "world_source::kSourceLockpickGate",
     "bool WorldSystem::open_source_picked_gate(",
 ))
+require(ROOT / "include/minidayz/save_game.hpp", (
+    "source_locked_house_doors",
+    "const std::vector<std::uint64_t>* source_locked_house_doors",
+))
+require(ROOT / "source/save_game.cpp", (
+    "constexpr int kHouseDoorLocksPrefix=0x3c;",
+    "house_door_locks_valid(",
+    "write_house_door_lock_trailer(file,save)",
+    "next==kHouseDoorLocksPrefix",
+    "candidate.source_locked_house_doors",
+))
+require(ROOT / "source/main.cpp", (
+    "source_locked_house_doors",
+    "saved_house_door_locks_",
+    "restore_source_house_door_locks();",
+    "&world.source_map_options(),door_locks",
+))
 
 payload = json.loads((ROOT / "data/stage1/unity_302_sprite_objects.json").read_text(encoding="utf-8"))
 objects = {int(row["object"]): row for row in payload["objects"]}

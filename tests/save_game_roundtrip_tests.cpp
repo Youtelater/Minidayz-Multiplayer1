@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <limits>
+#include <vector>
 using namespace minidayz;
 using namespace minidayz::items;
 using namespace minidayz::persistence;
@@ -1543,6 +1544,39 @@ int main() {
         assert(load_saved_game_from_path(restored, kFile));
         assert(restored.inventory.capacity == 20);
         assert(restored.inventory.slots[32].empty());
+    }
+    {
+        // Batch 19 lockpick house-door lock trailer preserves locked door
+        // runtime IDs across Continue, and old saves stay unlocked.
+        std::vector<std::uint64_t> locked_doors{
+            0x8000000000000123ULL, 0x8000000000000456ULL};
+        assert(write_saved_game_to_paths(126, player, inventory, equipment,
+            ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+            false, false, false, false, false, false, false, nullptr, false,
+            WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, nullptr, 0, nullptr, &locked_doors));
+        assert(load_saved_game_from_path(restored, kFile));
+        assert(restored.seed == 126 &&
+               restored.source_locked_house_doors == locked_doors);
+        assert(write_saved_game_to_paths(126, player, inventory, equipment,
+            ground, tents, kFile, kTemp));
+        assert(load_saved_game_from_path(restored, kFile));
+        assert(restored.source_locked_house_doors.empty());
+        std::vector<std::uint64_t> unsorted_doors{9, 4};
+        assert(!write_saved_game_to_paths(126, player, inventory, equipment,
+            ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+            false, false, false, false, false, false, false, nullptr, false,
+            WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, nullptr, 0, nullptr, &unsorted_doors));
+        std::vector<std::uint64_t> zero_door{0};
+        assert(!write_saved_game_to_paths(126, player, inventory, equipment,
+            ground, tents, kFile, kTemp, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, 0, nullptr, false, false, false, false,
+            false, false, false, false, false, false, false, nullptr, false,
+            WorldVisualSlot::legacy, false, nullptr, nullptr, nullptr, nullptr,
+            nullptr, nullptr, nullptr, nullptr, 0, nullptr, &zero_door));
     }
     std::remove(kFile);
     std::remove(kTemp);

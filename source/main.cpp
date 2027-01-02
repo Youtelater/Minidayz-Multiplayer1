@@ -280,6 +280,7 @@ public:
         std::unique_ptr<SavedGame> restored(new(std::nothrow) SavedGame{});
         minidayz::BridgePosition crossing{};
         if(!restored || !load_saved_game(*restored,&crossing,&world_visual_slot_)) {
+            saved_house_door_locks_.clear();
             has_saved_game_=false;
             menu_selection_=minidayz::menu::default_selection(false);
             return false;
@@ -359,6 +360,7 @@ public:
         selected_inventory_slot_=-1;
         combine_popup_.clear();
         paused_=false;
+        saved_house_door_locks_=restored->source_locked_house_doors;
         bridge_crossing_.resume(player_,crossing);
         start_passage_encounters();
         return true;
@@ -4115,9 +4117,11 @@ public:
             progress_snapshot.karma_points=step4b_progress_.karma_points;
             progress_snapshot.q_status=step4b_progress_.q_status;
         }
-        if (!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
+        const std::vector<std::uint64_t>* door_locks = &world==&world_ &&
+            !source_locked_house_doors_.empty() ? &source_locked_house_doors_ : nullptr;
+        if(!write_saved_game(world.seed(), survivor, inventory_, equipment_, loot,
             tents, &item_use_runtime_, &perks_, stashes, &day_night_,
-            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u)),&world.source_map_options()))
+            &rain_timer_, &loot_timer_, &craft, level, &source_energy_drink_, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,next_slot,legacy_service_locations,&source_survival_,has_terminal?&terminal_snapshot:nullptr,&source_adrenaline_,&source_stimulant_,step4b_snapshot.get(),&campfires_snapshot,&progress_snapshot,&source_fuel_pack_fuel_,static_cast<std::uint8_t>((source_world_rule_wxnj_?1u:0u)|(source_world_rule_xgzz_?2u:0u)),&world.source_map_options(),door_locks))
             return false;
         world_visual_slot_=next_slot;
         return true;
@@ -4289,6 +4293,7 @@ public:
                 collision_index_.rebuild(world_);
                 visibility_index_.rebuild(world_);
                 rebuild_source_automatic_doors();
+                restore_source_house_door_locks();
                 rebuild_source_house_roofs();
                 rebuild_source_contamination_zones();
                 wire_placements_.clear();
@@ -10015,16 +10020,16 @@ private:
     }
 
     bool source_house_door_locked(std::uint64_t uid) const noexcept {
-        return uid!=0 && std::find(source_locked_house_doors_.begin(),
-            source_locked_house_doors_.end(),uid)!=source_locked_house_doors_.end();
+        return uid!=0 && std::binary_search(source_locked_house_doors_.begin(),
+            source_locked_house_doors_.end(),uid);
     }
 
     void toggle_source_house_door_lock(std::uint64_t uid) noexcept {
         if(!uid)return;
-        const auto it=std::find(source_locked_house_doors_.begin(),
-                                source_locked_house_doors_.end(),uid);
-        if(it==source_locked_house_doors_.end())
-            source_locked_house_doors_.push_back(uid);
+        const auto it=std::lower_bound(source_locked_house_doors_.begin(),
+                                       source_locked_house_doors_.end(),uid);
+        if(it==source_locked_house_doors_.end() || *it!=uid)
+            source_locked_house_doors_.insert(it,uid);
         else source_locked_house_doors_.erase(it);
     }
 
@@ -10650,6 +10655,22 @@ private:
         step4b_scan_lazy_static_entities();
     }
 
+    void restore_source_house_door_locks() noexcept {
+        if(saved_house_door_locks_.empty())return;
+        for(const auto uid:saved_house_door_locks_){
+            if(source_locked_house_doors_.size()>=kMaxSavedHouseDoorLocks)break;
+            for(std::size_t i=0;i<world_.placement_count();++i){
+                const auto* p=world_.placement(i);
+                if(p && p->object==349 && p->runtime_uid==uid &&
+                   p->source_frame==0u && world_.source_placement_active(*p)){
+                    source_locked_house_doors_.push_back(uid);
+                    break;
+                }
+            }
+        }
+        saved_house_door_locks_.clear();
+    }
+
     void rebuild_source_automatic_doors() {
         source_door_indices_.clear();
         source_locked_house_doors_.clear();
@@ -10939,6 +10960,7 @@ private:
         drag_target_slot_=-1;
         drag_target_equipment_slot_=-1;
         combine_popup_.clear();
+        saved_house_door_locks_.clear();
         autosave_.reset();
         new_game_generation_ = true;
         death_saved_ = false;
@@ -11249,7 +11271,9 @@ private:
         std::uint64_t runtime_uid{};
     };
     SourceLockpickAction source_lockpick_{};
+    static constexpr std::size_t kMaxSavedHouseDoorLocks=512u;
     std::vector<std::uint64_t> source_locked_house_doors_{};
+    std::vector<std::uint64_t> saved_house_door_locks_{};
     struct SourceSleepWait {
         std::uint64_t runtime_uid{};
         float remaining{};

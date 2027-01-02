@@ -3,6 +3,8 @@
 #include "minidayz/world.hpp"
 #include "minidayz/crafting.hpp"
 #include <array>
+#include <algorithm>
+#include <vector>
 #include <cstddef>
 #include <cmath>
 #include <cstdio>
@@ -412,6 +414,10 @@ constexpr int kWeaponVarPrefix=0x3a;
 // 32-slot snapshot. Optional trailer after weapon variables carries the
 // item fields for slots 32..55; the legacy body stays byte-compatible.
 constexpr int kInventoryOverflowPrefix=0x3b;
+// Unity 3.0.2 lockpick house-door locks (object 349). Optional trailer after
+// inventory overflow stores sorted native runtime UIDs.
+constexpr int kHouseDoorLocksPrefix=0x3c;
+constexpr std::size_t kMaxHouseDoorLocks=512u;
 bool map_options_are_default(const SourceMapOptions& o) noexcept {
     return o.map_big==0 && o.map_loc_mult==2 &&
         o.map_static==kSourceMapStaticNone && !o.seed_pubg && !o.map_fs;
@@ -503,6 +509,27 @@ bool write_inventory_overflow_trailer(std::FILE* f,const Save& save) noexcept {
            std::fputc(slot.condition,f)==EOF ||
            std::fputc(slot.fractional_loss,f)==EOF)return false;
     }
+    return true;
+}
+template<class Save>
+bool house_door_locks_valid(const Save& save) noexcept {
+    if(save.source_locked_house_doors.size()>kMaxHouseDoorLocks)return false;
+    std::uint64_t previous=0;
+    for(const auto uid:save.source_locked_house_doors){
+        if(uid==0 || (previous!=0 && uid<=previous))return false;
+        previous=uid;
+    }
+    return true;
+}
+template<class Save>
+bool write_house_door_lock_trailer(std::FILE* f,const Save& save) noexcept {
+    const auto& locks=save.source_locked_house_doors;
+    if(locks.empty())return true;
+    const std::uint32_t count=static_cast<std::uint32_t>(locks.size());
+    if(std::fputc(kHouseDoorLocksPrefix,f)==EOF ||
+       std::fwrite(&count,sizeof(count),1,f)!=1)return false;
+    for(const auto uid:locks)
+        if(std::fwrite(&uid,sizeof(uid),1,f)!=1)return false;
     return true;
 }
 template<class Save>
@@ -1076,6 +1103,25 @@ bool load_saved_game_from_path(SavedGame& save, const char* path, BridgePosition
         }
         if(body_ok)next=std::fgetc(file);
     }
+    if(body_ok && next==kHouseDoorLocksPrefix){
+        std::uint32_t count=0;
+        body_ok=std::fread(&count,sizeof(count),1,file)==1 &&
+            count<=kMaxHouseDoorLocks;
+        if(body_ok){
+            candidate.source_locked_house_doors.clear();
+            candidate.source_locked_house_doors.reserve(count);
+            std::uint64_t previous=0;
+            for(std::uint32_t i=0;body_ok && i<count;++i){
+                std::uint64_t uid=0;
+                body_ok=std::fread(&uid,sizeof(uid),1,file)==1 &&
+                    uid!=0 && (previous==0 || uid>previous);
+                if(!body_ok)break;
+                previous=uid;
+                candidate.source_locked_house_doors.push_back(uid);
+            }
+        }
+        if(body_ok)next=std::fgetc(file);
+    }
     const bool no_extra_data = next==EOF && !std::ferror(file);
     std::fclose(file);
     const bool header_and_body_valid =
@@ -1219,7 +1265,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                       const items::Step4bProgressSnapshot* progress,
                       const float* fuel_pack_fuel,
                       std::uint8_t world_rules,
-                      const SourceMapOptions* source_map_options) noexcept {
+                      const SourceMapOptions* source_map_options,
+                      const std::vector<std::uint64_t>* source_locked_house_doors) noexcept {
     if (!target_path || !temporary_path || !target_path[0] || !temporary_path[0] ||
         std::strcmp(target_path, temporary_path) == 0 || seed == 0 ||
         world_level > 5u || (visual_slot!=WorldVisualSlot::legacy &&
@@ -1243,6 +1290,8 @@ bool write_saved_game_to_paths(std::uint32_t seed,
     save.source_world_rules=world_rules;
     save.source_map_options=source_map_options?*source_map_options:
         SourceMapOptions{};
+    if(source_locked_house_doors)save.source_locked_house_doors=*source_locked_house_doors;
+    if(!house_door_locks_valid(save))return false;
     save.source_survival=survival?survival->snapshot():items::SourceSurvivalSnapshot{};
     save.player = player;
     save.inventory = inventory.snapshot();
@@ -1411,6 +1460,7 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                              std::fwrite(&map_flags,sizeof(std::uint8_t),1,file)==1)) &&
                          write_weapon_var_trailer(file,save) &&
                          write_inventory_overflow_trailer(file,save) &&
+                         write_house_door_lock_trailer(file,save) &&
                          std::fflush(file) == 0;
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
@@ -1467,13 +1517,14 @@ bool write_saved_game(std::uint32_t seed,
                       const items::Step4bProgressSnapshot* progress,
                       const float* fuel_pack_fuel,
                       std::uint8_t world_rules,
-                      const SourceMapOptions* source_map_options) noexcept {
+                      const SourceMapOptions* source_map_options,
+                      const std::vector<std::uint64_t>* source_locked_house_doors) noexcept {
     (void)::mkdir("sdmc:/3ds", 0777);
     (void)::mkdir("sdmc:/3ds/Minidayz", 0777);
     return write_saved_game_to_paths(seed, player, inventory, equipment,
                                     ground_loot, tents, kSavePath, kSaveTempPath,
                                     item_use, perks, stashes, source_time, source_rain, source_loot,
-                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules,source_map_options);
+                                    pending_craft, world_level,source_energy, legacy_world_generation, legacy_split_roads, legacy_crash_coordinates, legacy_site_generation, legacy_start_order, legacy_category3_events, legacy_category5_events, legacy_category46_events, legacy_category7_events, legacy_exact_crash_selection, legacy_active_location_events,bridge,legacy_service_quotas,visual_slot,legacy_service_locations,survival,terminal,source_adrenaline,source_stimulant,step4b,campfires,progress,fuel_pack_fuel,world_rules,source_map_options,source_locked_house_doors);
 }
 
 } // namespace minidayz::persistence

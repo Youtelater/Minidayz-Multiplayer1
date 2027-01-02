@@ -22,6 +22,7 @@
 #include "minidayz/perks.hpp"
 #include "minidayz/source_unity_map_rules.hpp"
 #include <cstdint>
+#include <vector>
 
 namespace minidayz::persistence {
 
@@ -105,6 +106,9 @@ struct BasicSavedGame {
     // Unity 3.0.2 map options (16/32/64, extract chernarus64, locations).
     // Optional trailer; older saves default to the classic 16x16 map.
     minidayz::SourceMapOptions source_map_options{};
+    // Unity 3.0.2 lockpick house-door locks (object 349). Optional trailer
+    // stores sorted native runtime UIDs; older saves have no locked doors.
+    std::vector<std::uint64_t> source_locked_house_doors{};
     BasicSavedGame()=default;
     template<class II,class GG,class TT,class SS>
     BasicSavedGame(const BasicSavedGame<II,GG,TT,SS>& b) noexcept { *this=b; }
@@ -140,6 +144,7 @@ struct BasicSavedGame {
         source_fuel_pack_fuel=b.source_fuel_pack_fuel;
         source_world_rules=b.source_world_rules;
         source_map_options=b.source_map_options;
+        source_locked_house_doors=b.source_locked_house_doors;
         loaded_ammo=b.loaded_ammo;
         equipped_weapon_state=b.equipped_weapon_state;
         source_survival=b.source_survival;
@@ -193,7 +198,8 @@ bool write_saved_game(std::uint32_t seed,
                       const items::Step4bProgressSnapshot* progress = nullptr,
                       const float* fuel_pack_fuel = nullptr,
                       std::uint8_t world_rules = 0,
-                      const SourceMapOptions* source_map_options = nullptr) noexcept;
+                      const SourceMapOptions* source_map_options = nullptr,
+                      const std::vector<std::uint64_t>* source_locked_house_doors = nullptr) noexcept;
 
 bool write_saved_game_to_paths(std::uint32_t seed,
                                const PlayerState& player,
@@ -235,5 +241,6 @@ bool write_saved_game_to_paths(std::uint32_t seed,
                                const items::Step4bProgressSnapshot* progress = nullptr,
                                const float* fuel_pack_fuel = nullptr,
                                std::uint8_t world_rules = 0,
-                               const SourceMapOptions* source_map_options = nullptr) noexcept;
+                               const SourceMapOptions* source_map_options = nullptr,
+                               const std::vector<std::uint64_t>* source_locked_house_doors = nullptr) noexcept;
 } // namespace minidayz::persistence
