@@ -156,5 +156,14 @@ int main() {
     assert(source_flag_cloth_frame(0.5f)==2);
     assert(source_flag_cloth_frame(0.75f)==0);
     assert(source_flag_cloth_frame(-1.0f)==0);
+    assert(kSourceFlagClothWidth==14);
+    assert(kSourceFlagClothHeight==13);
+    assert(std::strcmp(kSourceFlagClothAtlasSheet,"source_flag_cloth_dye")==0);
+    assert(source_flag_cloth_atlas_frame(0,0)==0);
+    assert(source_flag_cloth_atlas_frame(1,2)==5);
+    assert(source_flag_cloth_atlas_frame(7,1)==22);
+    assert(source_flag_cloth_atlas_frame(13,2)==41);
+    assert(source_flag_cloth_atlas_frame(14,2)==2);
+    assert(source_flag_cloth_atlas_frame(3,4)==10);
     return 0;
 }

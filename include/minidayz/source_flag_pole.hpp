@@ -39,7 +39,12 @@ inline constexpr std::uint16_t kSourceFlagPoleAnimationIndex=0u;
 inline constexpr std::uint16_t kSourceFlagRaisedAnimationIndex=1u;
 inline constexpr const char* kSourceFlagClothAnimation="wave";
 inline constexpr std::uint32_t kSourceFlagClothFrames=3;
+inline constexpr std::uint16_t kSourceFlagClothWidth=14;
+inline constexpr std::uint16_t kSourceFlagClothHeight=13;
 inline constexpr float kSourceFlagClothFps=4.0f;
+// Derived texture atlas: 14 dye states x 3 wave frames, built from the
+// original flag_cloth.png with the decoded Adjust HSL shader.
+inline constexpr const char* kSourceFlagClothAtlasSheet="source_flag_cloth_dye";
 inline constexpr float kSourceFlagHangRange=60.0f;
 inline constexpr float kSourceFlagToolRange=80.0f;
 inline constexpr std::uint8_t kSourceFlagMaxDye=13;
@@ -138,6 +143,14 @@ inline std::uint32_t source_flag_cloth_frame(float seconds) noexcept {
     if(!std::isfinite(seconds)||seconds<=0.0f)return 0u;
     return static_cast<std::uint32_t>(seconds*kSourceFlagClothFps)%
            kSourceFlagClothFrames;
+}
+
+// Select the dyed wave frame from the generated flag cloth atlas.
+inline std::uint32_t source_flag_cloth_atlas_frame(
+        std::uint8_t dye,std::uint32_t wave) noexcept {
+    if(dye>kSourceFlagMaxDye)dye=0u;
+    return static_cast<std::uint32_t>(dye)*kSourceFlagClothFrames+
+           wave%kSourceFlagClothFrames;
 }
 
 } // namespace minidayz::world_source

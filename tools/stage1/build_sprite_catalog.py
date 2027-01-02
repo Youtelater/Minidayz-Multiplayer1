@@ -11,6 +11,9 @@ import hashlib, json, re, shutil, subprocess, sys, tempfile
 from collections import OrderedDict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flag_cloth_dye
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data/stage1/construct_project_parsed.json"
 ASSETS = ROOT / "assets/gfx"
@@ -318,6 +321,55 @@ def main() -> int:
                 if result.returncode or not destination.is_file():
                     raise SystemExit(f"tex3ds failed building source sprite atlas {source.name}, page {page}")
                 print(f"{source.name} page {page}: {len(page_items)} exact source frames -> romfs/gfx/{destination.name}")
+        # Unity 3.0.2 object 1540 flag cloth: decode the source Adjust HSL
+        # effect (event 7013934960280697) into 14 dye x 3 wave frames. Frame
+        # order is dye*3 + wave, matching source_flag_cloth_atlas_frame().
+        cloth_override = overrides.get(1540)
+        if not cloth_override or len(cloth_override["animations"]) != 1:
+            raise SystemExit("Missing Unity 3.0.2 flag cloth object 1540 frames")
+        cloth_frames = []
+        for fr in cloth_override["animations"][0][7]:
+            sheet_path = str(fr[0]).replace("\\\\", "/")
+            if not sheet_path.endswith("flag_cloth.png"):
+                raise SystemExit("Unexpected flag cloth source sheet: " + sheet_path)
+            cloth_frames.append((int(fr[2]), int(fr[3]), int(fr[4]), int(fr[5])))
+        if len(cloth_frames) != flag_cloth_dye.CLOTH_FRAMES:
+            raise SystemExit("Unexpected flag cloth wave frame count")
+        cloth_source = ASSETS / "flag_cloth.png"
+        if not cloth_source.is_file():
+            raise SystemExit("Missing original flag cloth artwork: assets/gfx/flag_cloth.png")
+        cloth_dir = temp / "source_flag_cloth_dye"
+        cloth_dir.mkdir()
+        cloth_entries = []
+        with Image.open(cloth_source) as base_image:
+            base_image.load()
+            for dye in range(flag_cloth_dye.MAX_DYE + 1):
+                dyed = flag_cloth_dye.dye_cloth_image(base_image, dye)
+                for frame, (x, y, w, h) in enumerate(cloth_frames):
+                    crop = dyed.crop((x, y, x + w, y + h))
+                    name = f"cloth_{dye:02d}_{frame}.png"
+                    crop.save(cloth_dir / name, format="PNG")
+                    cloth_entries.append(name)
+        cloth_manifest = cloth_dir / "atlas.t3s"
+        cloth_manifest.write_text("--atlas -f rgba -z auto\n" + "\n".join(cloth_entries) + "\n", encoding="utf-8")
+        cloth_destination = OUT / "source_flag_cloth_dye.t3x"
+        cloth_stamp = OUT / "source_flag_cloth_dye.sha256"
+        cloth_fingerprint = hashlib.sha256(
+            (script_digest
+             + hashlib.sha256(Path(__file__).with_name("flag_cloth_dye.py").read_bytes()).hexdigest()
+             + hashlib.sha256(cloth_source.read_bytes()).hexdigest()
+             + json.dumps(cloth_frames, separators=(",", ":"))
+             + f"{flag_cloth_dye.MAX_DYE}:{flag_cloth_dye.CLOTH_FRAMES}").encode("utf-8")
+        ).hexdigest()
+        if not (cloth_destination.is_file() and cloth_stamp.is_file() and
+                cloth_stamp.read_text(encoding="ascii").strip() == cloth_fingerprint):
+            result = subprocess.run(["tex3ds", "-i", str(cloth_manifest), "-o", str(cloth_destination)], cwd=cloth_dir, check=False)
+            if result.returncode or not cloth_destination.is_file():
+                raise SystemExit("tex3ds failed building source flag cloth dye atlas")
+            cloth_stamp.write_text(cloth_fingerprint + "\n", encoding="ascii")
+            print(f"Flag cloth dye atlas: {len(cloth_entries)} dyed frames -> romfs/gfx/{cloth_destination.name}")
+        else:
+            print(f"Flag cloth dye atlas: unchanged; reusing cached {cloth_destination.name}")
     print(f"Generated {len(records)} frame references across {len(sheets)} original sheets.")
     return 0
 

@@ -45,6 +45,8 @@ public:
  void unload_sheet(std::size_t slot) noexcept; void unload_all() noexcept;
  bool draw_sprite(std::size_t slot,std::size_t image,float x,float y,float sx=1.0f,float sy=1.0f,float rotation=0.0f,float depth=0.5f,float opacity=1.0f,float rgb_multiplier=1.0f) noexcept;
  bool draw_source_sprite(std::uint16_t object,std::uint16_t animation,std::uint32_t frame,float x,float y,float scale_x=1.0f,float scale_y=1.0f,float depth=0.5f,float rotation=0.0f,float opacity=1.0f,float rgb_multiplier=1.0f,bool outline=false) noexcept;
+ // Draw the original object 1540 cloth with the decoded dye adjustment.
+ bool draw_source_flag_cloth(std::uint8_t dye,std::uint32_t wave,float x,float y,float scale_x=1.0f,float scale_y=1.0f,float depth=0.5f,float rotation=0.0f,float opacity=1.0f) noexcept;
  // Reserve actor textures without drawing them, so the source layer
  // pass can paint background before translucent actor artwork.
  void set_source_texture_reservation(bool reserve) noexcept { source_texture_reservation_=reserve; }

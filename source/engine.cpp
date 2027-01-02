@@ -23,6 +23,7 @@
 #include "minidayz/generated/source_night_light.hpp"
 #include "minidayz/source_night_mask.hpp"
 #include "minidayz/source_world_sprite_visibility.hpp"
+#include "minidayz/source_flag_pole.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -322,6 +323,24 @@ bool Renderer::draw_source_sprite(std::uint16_t object,std::uint16_t animation,s
      selected->origin_x,selected->origin_y,sx,sy,rotation);
  return draw_sprite(slot,selected->image,origin.x,origin.y,
                      sx*selected->texture_scale_x,sy*selected->texture_scale_y,rotation,depth,opacity,rgb_multiplier);
+}
+bool Renderer::draw_source_flag_cloth(std::uint8_t dye,std::uint32_t wave,
+                                      float x,float y,float sx,float sy,
+                                      float depth,float rotation,
+                                      float opacity) noexcept {
+ using namespace world_source;
+ if(!std::isfinite(opacity)||opacity<=0.0f)return true;
+ const auto slot=acquire_source_sprite_page(kSourceFlagClothAtlasSheet);
+ if(slot==kMaxSheets)return false;
+ if(source_texture_reservation_){
+  sprite_cache_drawn_this_frame_[slot]=true;
+  return true;
+ }
+ const auto origin=terrain::source_sprite_draw_origin(
+     x,y,kSourceFlagClothWidth,kSourceFlagClothHeight,0.0f,0.0f,
+     sx,sy,rotation);
+ return draw_sprite(slot,source_flag_cloth_atlas_frame(dye,wave),
+                     origin.x,origin.y,sx,sy,rotation,depth,opacity);
 }
 // Reserve an original source atlas for a later foreground overlay without
 // submitting fake off-screen geometry. A scene with >32 distinct textures

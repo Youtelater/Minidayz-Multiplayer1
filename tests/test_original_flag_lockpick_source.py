@@ -2,9 +2,12 @@
 """Verify focused Unity 3.0.2 wiring for Lockpick 795 and Flag Pole Kit 796."""
 import json
 import struct
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/stage1"))
+import flag_cloth_dye
 
 def require(path: Path, needles: tuple[str, ...]) -> None:
     text = path.read_text(encoding="utf-8")
@@ -86,6 +89,26 @@ require(ROOT / "include/minidayz/source_flag_pole.hpp", (
     "struct SourceFlagClothColor",
     "source_flag_cloth_color(",
     "source_flag_cloth_frame(",
+    "kSourceFlagClothWidth=14",
+    "kSourceFlagClothHeight=13",
+    'kSourceFlagClothAtlasSheet="source_flag_cloth_dye"',
+    "source_flag_cloth_atlas_frame(",
+))
+require(ROOT / "tools/stage1/build_sprite_catalog.py", (
+    "import flag_cloth_dye",
+    "source_flag_cloth_dye.t3x",
+    "source_flag_cloth_dye.sha256",
+    "dye_cloth_image(",
+    "cloth_{dye:02d}_{frame}.png",
+))
+require(ROOT / "include/minidayz/engine.hpp", (
+    "bool draw_source_flag_cloth(",
+))
+require(ROOT / "source/engine.cpp", (
+    '#include "minidayz/source_flag_pole.hpp"',
+    "bool Renderer::draw_source_flag_cloth(",
+    "acquire_source_sprite_page(kSourceFlagClothAtlasSheet)",
+    "source_flag_cloth_atlas_frame(dye,wave)",
 ))
 require(ROOT / "source/main.cpp", (
     '#include "minidayz/source_lockpick.hpp"',
@@ -120,7 +143,8 @@ require(ROOT / "source/main.cpp", (
     "add_source_flag_item(",
     "source_flag_wait_.runtime_uid",
     "source_flag_cloth_elapsed_",
-    "kSourceFlagClothObject,0,wave",
+    "renderer.draw_source_flag_cloth(",
+    "placement->source_variable_4,wave",
     "kSourceFlagClothOffsetX",
     "kSourceFlagClothOffsetY",
     "world_.set_source_flag_pole_raised(",
@@ -215,6 +239,36 @@ def png_size(path: Path) -> tuple[int, int]:
 
 assert png_size(ROOT / "assets/gfx/flag_pole.png") == (64, 43)
 assert png_size(ROOT / "assets/gfx/flag_cloth.png") == (42, 13)
+
+# Decoded hsladjust shader: exact dye triangles and processed cloth pixels.
+assert flag_cloth_dye.source_flag_cloth_color(0) == (0.0, 0.0, 160.0)
+assert flag_cloth_dye.source_flag_cloth_color(1) == (0.0, 100.0, 100.0)
+assert flag_cloth_dye.source_flag_cloth_color(7) == (50.0, 100.0, 100.0)
+assert flag_cloth_dye.source_flag_cloth_color(13) == (0.0, 0.0, 45.0)
+assert flag_cloth_dye.source_flag_cloth_color(99) == (0.0, 0.0, 160.0)
+base_pixel = (178, 45, 36, 255)
+expected = {
+    0: (255, 255, 255, 255),
+    1: (178, 45, 36, 255),
+    2: (178, 116, 36, 255),
+    4: (98, 178, 36, 255),
+    7: (36, 169, 178, 255),
+    13: (0, 0, 0, 255),
+}
+for dye, rgb in expected.items():
+    got = flag_cloth_dye.apply_hsladjust(*base_pixel, dye)
+    assert got == rgb, (dye, got, rgb)
+assert flag_cloth_dye.apply_hsladjust(120, 29, 22, 255, 0) == (224, 224, 224, 255)
+assert flag_cloth_dye.apply_hsladjust(0, 0, 0, 0, 7) == (0, 0, 0, 0)
+assert flag_cloth_dye.apply_hsladjust(178, 45, 36, 128, 13)[3] == 128
+from PIL import Image
+with Image.open(ROOT / "assets/gfx/flag_cloth.png") as cloth:
+    dye7 = flag_cloth_dye.dye_cloth_image(cloth, 7)
+    assert dye7.size == (42, 13)
+    assert dye7.getpixel((0, 3)) == (36, 169, 178, 255)
+    assert dye7.getpixel((7, 0)) == (0, 0, 0, 0)
+    dye1 = flag_cloth_dye.dye_cloth_image(cloth, 1)
+    assert dye1.tobytes() == cloth.convert("RGBA").tobytes()
 
 catalog = json.loads((ROOT / "data/stage1/unity_302_item_catalog.json").read_text(encoding="utf-8"))
 items = {int(row["item_id"]): row for row in catalog["items"]}

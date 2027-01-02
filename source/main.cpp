@@ -7611,8 +7611,8 @@ public:
                    placement->source_variable_0!=0){
                     const auto wave=minidayz::world_source::source_flag_cloth_frame(
                         source_flag_cloth_elapsed_);
-                    (void)renderer.draw_source_sprite(
-                        minidayz::world_source::kSourceFlagClothObject,0,wave,
+                    (void)renderer.draw_source_flag_cloth(
+                        placement->source_variable_4,wave,
                         px+minidayz::world_source::kSourceFlagClothOffsetX,
                         py-minidayz::world_source::kSourceFlagClothOffsetY,
                         1.0f,1.0f,layer_depth,0.0f,
